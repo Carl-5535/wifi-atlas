@@ -1,0 +1,133 @@
+/* A column is a playback step. The duration summary below uses real proportions. */
+[data-lesson=csma] .lab,.csma-summary{--good:#18675e;--bad:#b64018;--violet:#625298}
+.csma-options{gap:12px 22px}
+.csma-options .reroll{height:40px;color:#a63b13;font-weight:600}
+.csma-options .choice-row button{padding-inline:12px}
+.csma-board{display:block;padding:19px 24px;text-align:left}
+.csma-now>div,.csma-head,.csma-legend,.csma-legend span,.csma-play,.csma-jumps,.csma-key,.csma-key>div,.csma-access{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px}
+.csma-now>div,.csma-head{justify-content:space-between}
+.csma-now h3,.csma-head h3{font-size:17px;line-height:1.5}
+.csma-now b,.csma-head>span{font:600 15px var(--mono);color:var(--muted)}
+.csma-now b small{font:400 13px var(--mono);margin-right:16px}
+.csma-now p,.csma-summary p,.csma-result p,.csma-fixed,.csma-access p{font-size:14px;line-height:1.7;color:#505450}
+.csma-now p{margin:4px 0 10px;min-height:3.4em}
+.csma-timeline{display:flex;gap:5px;width:100%;text-align:center}
+.csma-timeline button,.csma-lanes{display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:3px 2px 4px}
+.csma-lanes{flex:0 0 67px}
+.csma-timeline button{flex:1 1 0;min-width:0;border-radius:9px}
+.csma-timeline b{font-size:12px;color:var(--muted);height:26px;line-height:26px}
+.csma-timeline button:hover{background:#d9dbd4}
+.csma-timeline button[aria-current=step]{background:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.csma-timeline button[aria-current=step] b{color:white}
+.csma-timeline span,.csma-lanes div{height:46px;display:flex;align-items:center;justify-content:center;border-radius:6px}
+.csma-lanes div{flex-direction:column;line-height:1.1}
+.csma-lanes strong{font-size:18px}
+.csma-lanes small{font:12px var(--mono);color:var(--muted);margin-top:3px}
+.csma-timeline span{font:600 17px var(--mono);background:#fff;border:1px solid #dedfd6}
+.csma-timeline .zero{background:#ffedd6;color:#9f430e;border-color:#edb584}
+.csma-timeline .fresh{background:#e8e4fa;color:#493e88;border-color:#c2b9de}
+.csma-timeline .finished{background:#efefeb;font:13px var(--sans);color:#696b68}
+.csma-timeline :is(.ack,.ba,.collision,.timeout,.send,.retry){font:600 13px var(--sans);border-color:transparent;color:white}
+.csma-board .frozen{background:repeating-linear-gradient(135deg,#edede7,#edede7 5px,#e1e2db 5px,#e1e2db 8px);border-color:#d5d8ce;color:#555b56}
+.csma-board .collision{background:var(--bad)}
+.csma-board .retry{background:var(--violet)}
+.csma-board .ack,.csma-board .ba,.csma-board .send{background:var(--good)}
+.csma-board .timeout{color:#963411;background:#ffe2d4;border-color:#f6b8a0}
+.csma-legend{margin:11px 0 18px;color:#555953;font-size:12px}
+.csma-legend span{gap:5px}
+.csma-legend small{margin-left:auto;font-size:12px}
+.csma-legend i,.csma-key i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.csma-legend .frozen{border:1px solid #cccdc6}
+.csma-play{gap:7px}
+.csma-play button{height:36px;min-width:36px;border-radius:7px;border:1px solid #d7d8d2;background:var(--card);font-size:14px}
+.csma-play [data-control=play]{background:var(--ink);color:white;border-color:transparent;width:81px}
+.csma-play button:hover:enabled{border-color:var(--orange)}
+.csma-play button:disabled{color:#afb0a9;cursor:default}
+.csma-play input{accent-color:#d54515;cursor:pointer;flex:1;min-width:0;margin:0 9px;height:26px}
+.csma-play input:focus-visible{outline:2px solid var(--orange)}
+.csma-play output,.csma-play [data-control=speed]{font:600 14px var(--mono)}
+.csma-play output{min-width:9ch;text-align:center}
+.csma-jumps{margin-top:12px;font-size:13px;gap:2px 15px}
+.csma-jumps b{font-weight:400;color:var(--muted)}
+.csma-jumps button{color:#a03914;padding-block:5px}
+.csma-jumps button:hover,.csma-fixed a:hover{text-decoration:underline;text-underline-offset:3px}
+.csma-summary,.csma-result{padding:19px 25px 21px}
+.csma-summary,.csma-access{border-top:1px solid var(--line)}
+.csma-metrics{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px 16px;margin:17px 0 11px}
+.csma-metrics>div{display:flex;flex-direction:column;gap:4px}
+.csma-metrics span{font-size:13px;color:var(--muted)}
+.csma-metrics strong{font-size:clamp(26px,2.4vw,36px);letter-spacing:-.035em;line-height:1.25;font-variant-numeric:tabular-nums}
+.csma-metrics small{font:600 15px var(--mono);letter-spacing:0}
+.csma-metrics>div:first-child strong{color:var(--good)}
+.csma-metrics>div:last-child strong{color:var(--bad)}
+.csma-cost{display:flex;height:22px;overflow:hidden;border-radius:6px;margin:14px 0}
+.csma-summary .idle{background:#62778b}
+.csma-summary .crash{background:#ce4c1e}
+.csma-summary .data{background:#237668}
+.csma-summary .damage{background:#b57d18}
+.csma-summary .reverse{background:var(--violet)}
+.csma-key{font-size:13px;margin-bottom:11px;gap:8px 18px}
+.csma-key>div{gap:7px}
+.csma-key b{font:600 14px var(--mono)}
+.csma-stats{margin-top:15px;border-top:1px solid var(--line);font-size:14px}
+.csma-stats summary{display:flex;align-items:center;justify-content:space-between;padding:15px 0 0;cursor:pointer;font-weight:600}
+.csma-stats summary:focus-visible{outline:2px solid var(--orange)}
+.csma-stats[open] svg{transform:rotate(180deg)}
+.csma-stats table{border-collapse:collapse;width:100%;margin:12px 0;font-variant-numeric:tabular-nums}
+.csma-stats th,.csma-stats td{text-align:right;border-bottom:1px solid #e7e6e0;padding:6px 4px}
+.csma-stats th:first-child{text-align:left}
+.csma-stats td:nth-child(3){color:var(--bad)}
+.csma-stats td:nth-child(4){color:var(--violet)}
+.csma-access{padding:14px 25px;gap:10px 24px}
+.csma-access .rate-inline,.csma-result .rate-inline{font-size:14px}
+.csma-access p{font-size:13px;margin-top:3px}
+.csma-fixed{padding:0 25px 14px}
+.csma-fixed a{color:#a43d11;display:inline-flex;align-items:center;gap:6px}
+@media(max-width:1080px){
+  .csma-options{gap:10px 14px}
+  .csma-options .choice-row button{padding-inline:8px}
+}
+@media(max-width:740px){
+  .csma-board,.csma-summary,.csma-result,.csma-access{padding:15px}
+  .csma-fixed{padding-inline:15px}
+  .csma-options .choice-row button{padding-inline:4px}
+  .csma-options .reroll{font-size:12px;height:34px}
+  .csma-lanes{flex-basis:48px}
+  .csma-timeline,.csma-timeline button,.csma-lanes{gap:3px}
+  .csma-timeline span,.csma-lanes div{height:41px}
+  .csma-timeline b{font-size:11px}
+  .csma-lanes small{font-size:11px}
+  .csma-now h3,.csma-head h3{font-size:16px}
+  .csma-now>div{gap:4px 9px}
+  .csma-now p,.csma-summary p,.csma-result p,.csma-fixed{font-size:13px}
+  .csma-now p{min-height:5.1em}
+  .csma-metrics strong{font-size:23px}
+  .csma-metrics small,.csma-now b,.csma-head>span{font-size:13px}
+  .csma-legend{gap:4px 10px;margin:9px 0 14px}
+  .csma-legend small{margin-left:0}
+}
+@media(max-width:550px){
+  .csma-now b{flex-basis:100%;display:flex;flex-direction:row-reverse;justify-content:space-between}
+  .csma-now b small{margin:0}
+  .csma-stats{font-size:12px}
+  .csma-play{display:grid;grid-template-columns:auto auto auto 1fr auto}
+  .csma-play input{grid-row:1;grid-column:1/-1;margin:0;width:100%}
+  .csma-play output{min-width:0;font-size:12px}
+  .csma-jumps{gap:0 12px;font-size:12px}
+  .csma-metrics{grid-template-columns:1fr 1fr}
+  .csma-metrics>div:last-child{grid-column:1/-1;flex-direction:row;align-items:baseline;gap:9px}
+  .csma-metrics>div:last-child strong{font-size:18px}
+  .csma-board{padding-inline:12px}
+  .csma-options .choice-row:nth-child(2){order:2;flex-basis:100%}
+}
+@media(max-width:370px){
+  .csma-board,.csma-result,.csma-summary{padding-inline:9px}
+  .csma-play{gap:4px}
+  .csma-play [data-control=play]{width:62px;gap:3px}
+  .csma-play button{min-width:32px}
+  .csma-metrics{gap:10px}
+  .csma-metrics strong{font-size:20px}
+  .csma-metrics small{font-size:11px}
+  .csma-legend{gap:4px 7px}
+  .csma-options .choice-row button{padding-inline:2px}
+}

@@ -5,6 +5,12 @@ const byId = id => timeline.find(g => g.id === id);
 const initial = byId('be');
 const pad = n => String(n).padStart(2, '0');
 const iconPaths = {
+  locate: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/>',
+  phone: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 5h4m-3 14h2"/>',
+  shield: '<path d="M12 2 3 6v6c0 4 4 8 9 10 5-2 9-6 9-10V6zM8 12l3 3 5-6"/>',
+  tune: '<path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h5m4 0h9"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>',
+  eye: '<path d="M2 12q10-16 20 0-10 16-20 0Z"/><circle cx="12" cy="12" r="3"/>',
+  reset: '<path d="M3 4v6h6M3 10a9 9 0 1 1 1.6 7"/>',
   search: '<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>',
   book: '<path d="M12 6Q8 3 2 4.5v15Q8 18 12 21q4-3 10-1.5v-15Q16 3 12 6v15"/>',
   close: '<path d="M5 5l14 14M5 19 19 5"/>',
@@ -36,13 +42,9 @@ if (/Mac/.test(navigator.platform)) document.querySelector('kbd').textContent = 
 
 let page, current = initial, playTimer = null, paused = false;
 let compareIds = ['ax', 'be'];
-let filter = '全部';
 let branch = branches[0];
 const pageNames = {timeline: '演进历程', features: '技术图谱', compare: '代际对比', branches: '应用分支'};
 const sprite = g => `<span class="device sprite-${g.art}" style="--x:${g.art%3*50}%;--y:${Math.floor(g.art/3)*50}%" aria-hidden="true"></span>`;
-const groups = ['全部', ...new Set(Object.values(features).map(f => f[2]))];
-const groupIcons = { '天线与链路': 'waves', '调制与编码': 'grid', '频谱与带宽': 'bandwidth', '信道接入': 'layers' };
-const stagesOf = key => timeline.filter(g => g.features.includes(key));
 const hotPositions = [
   [[327,175],[474,182],[412,306]], [[319,242],[466,193],[378,309]],
   [[248,264],[484,159],[413,310]], [[330,150],[500,165],[424,303]],
@@ -191,18 +193,6 @@ function togglePlay() {
 function libraryTitle(title, subtitle) {
   return `<div class="page-heading"><h1>${title}</h1><p>${subtitle}</p></div>`;
 }
-function featuresPage() {
-  const items = Object.entries(features).filter(([, f]) => filter === '全部' || filter === f[2]);
-  app.innerHTML = `<section class="wrap subpage">
-    ${libraryTitle('技术图谱','从最初的单天线到多链路操作，按技术方向探索 Wi-Fi 的演进。')}
-    <div class="filters">${groups.map(group => `<button data-filter="${group}" aria-pressed="${filter === group}">${group}</button>`).join('')}</div>
-    <div class="features-grid">${items.map(([id, f]) => `<button class="feature-card" data-feature="${id}">
-      <span class="meta">${icon(groupIcons[f[2]],18)}${f[2]}${icon('external',18)}</span>
-      <strong>${f[0]}</strong>${f[1]}
-      <small>${stagesOf(id).map(g=>g.name).join(' · ')}${f[5]?' · 交互演示':''}</small>
-    </button>`).join('')}</div>
-  </section>`;
-}
 function comparePage() {
   const pair = compareIds.map(byId);
   const specs = [
@@ -286,28 +276,22 @@ function detailPanel(g, selected = g.features[0]) {
     <div class="filters detail-tabs">${g.features.map(k=>`<button data-tab="${k}" aria-pressed="${k===selected}">${features[k][0]}</button>`).join('')}</div>
     <article class="article"><h2>${f[0]}</h2>${featureArticle(selected)}</article>
     ${g.note ? `<div class="note">${g.note}</div>` : ''}
-    <a class="inline-link" href="#features" data-dismiss>查看完整技术图谱 ${icon('right',18)}</a>`);
+    <a class="inline-link" href="#features/${selected}" data-dismiss>查看 ${f[0]} 交互演示 ${icon('right',18)}</a><br><a class="inline-link" href="#features" data-dismiss>查看完整技术图谱 ${icon('right',18)}</a>`);
 }
-function featurePanel(id) {
-  const f = features[id];
-  if (page==='features') history.replaceState(null,'','#features/'+id);
-  openPanel(f[2], `<article class="article standalone"><h2>${f[0]}</h2>${featureArticle(id)}</article>
-    <h3>相关时间节点</h3><div class="filters">${stagesOf(id).map(g=>`<a href="#timeline/${g.id}" data-dismiss>${g.name} ${icon('right',16)}</a>`).join('')}</div>`);
-}
-
 function searchPanel() {
   openPanel('搜索图鉴', `<label class="search-field">${icon('search',21)}<input type="search" placeholder="搜索代际、标准或技术，如 MLO" aria-label="搜索图鉴" autocomplete="off"></label><div class="results" aria-live="polite"></div>`, 'search-panel');
   const input = panel.querySelector('input');
   const results = panel.querySelector('.results');
   const index = [
     ...timeline.map(g=>['演进历程',g.name,g.year+' · IEEE '+g.standard,`href="#timeline/${g.id}" data-dismiss`,g.title+' '+(g.id==='ab'?'802.11b':'')]),
-    ...Object.entries(features).map(([id,f])=>['技术图谱', f[0],f[1],`data-result="${id}"`,f[2]]),
+    ...courseOrder.map(id=>[features[id][2],features[id][0],features[id][1],`href="#features/${id}" data-dismiss`,[id,protocolTopics[id]?.[5],beaconTopics.has(id)?'Beacon 信标':''].join(' ')]),
     ...branches.map(b=>['应用分支', b.name, b.rows?.map(r=>r[0]).join(' · ') || b.headline, `href="#branches/${b.id}" data-dismiss`,b.rows?.flat().join(' ') || ''])
   ];
   const normalize = v => v.toLowerCase().replace(/[\s.‑-]/g,'');
   function filterResults() {
     const term = normalize(input.value);
     const matches = index.filter(([group,name,caption,,keywords])=>normalize(group+name+caption+keywords).includes(term));
+    if (term) matches.sort((a,b)=>Number(normalize(b[1])===term)-Number(normalize(a[1])===term));
     results.innerHTML = matches.map(([group,name,caption,attr])=>{
       const tag = attr.startsWith('href')?'a':'button';
       return `<${tag} ${attr}><span><strong>${name}</strong><small>${caption}</small></span><span>${group} ${icon('right',16)}</span></${tag}>`;
@@ -325,6 +309,7 @@ function searchPanel() {
 
 const render = {timeline: timelinePage, features: featuresPage, compare: comparePage, branches: branchesPage};
 function route() {
+  stopCsma();
   stopPlay();
   if (panel.open) panel.close();
   const [name,id] = location.hash.slice(1).split('/');
@@ -341,7 +326,6 @@ function route() {
     else item.removeAttribute('aria-current');
   });
   render[page]();
-  if (page==='features' && Object.hasOwn(features,id)) featurePanel(id);
   window.scrollTo(0,0);
 }
 function updateCompare() {
@@ -367,13 +351,8 @@ document.addEventListener('click',e=>{
   if (d.era) {
     stopPlay();
     showEra(byId(d.era));
-  } else if (d.filter) {
-    filter = d.filter;
-    featuresPage();
-    app.querySelector('[data-filter][aria-pressed=true]').focus({preventScroll:true});
   } else if (d.feature) {
-    if (page==='timeline') detailPanel(current,d.feature);
-    else featurePanel(d.feature);
+    location.hash='features/'+d.feature;
   } else if (d.tab) {
     detailPanel(current,d.tab);
     panel.querySelector('[data-tab][aria-pressed=true]').focus({preventScroll:true});
@@ -381,9 +360,6 @@ document.addEventListener('click',e=>{
     const demo = btn.closest('.demo');
     demo.querySelectorAll('[data-demo]').forEach(x=>x.setAttribute('aria-pressed',x===btn));
     demo.querySelector('.demo-view').innerHTML = demoView(demo.dataset.type,d.demo);
-  } else if (d.result) {
-    featurePanel(d.result);
-    panel.querySelector('.round').focus();
   } else if (d.branch) {
     branch = branches.find(b=>b.id===d.branch);
     history.replaceState(null,'','#branches/'+d.branch);
@@ -414,11 +390,6 @@ document.addEventListener('keydown',e=>{
     e.preventDefault();
     step(e.key==='ArrowRight'?1:-1);
     if (e.target.matches('.era')) app.querySelector('.era[aria-pressed=true]').focus({preventScroll:true});
-  }
-});
-panel.addEventListener('close',()=>{
-  if (!panel.open && page==='features' && location.hash.startsWith('#features/')) {
-    history.replaceState(null,'','#features');
   }
 });
 document.addEventListener('visibilitychange',()=>{ if (document.hidden) stopPlay(true); });

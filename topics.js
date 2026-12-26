@@ -1,0 +1,83 @@
+// 学习目录按机制组织，时间轴继续保留每代的代表性技术。
+const syllabus = [
+  ['discovery','6 GHz 发现','waves','终端去哪里找网络，在哪里收到线索？',['psc','rnr','fd','upr']],
+  ['location','定位与测距','locate','怎样用信号的往返时间估算两台设备之间的距离？',['ftm']],
+  ['spectrum','信道与频谱','bandwidth','从选频到切换，看看接入点怎样使用信道。',['band6','bw320','dfs','csa','acs','band5','dual','bond','wide']],
+  ['access','网络与接入','home','从网络名称、速率集到终端接入和切换。',['bss','mbssid','legacy','compat','csma','roam']],
+  ['security','安全与认证','shield','区分身份认证、数据保护与管理帧保护。',['wpa2','wpa3','rsn','pmf']],
+  ['spatial','天线与链路','layers','对照单链路、多链路和多条空间流。',['mlo','siso','mimo','mu','uhr']],
+  ['resource','多用户调度','chip','设备如何分享频率、空间和时间？',['ofdma','mru','twt','mapc']],
+  ['modulation','调制与编码','grid','观察扩频、子载波和星座图怎样承载比特。',['dsss','cck','ofdm','qam64','qam256','qam1024','qam4096']],
+  ['rate','速率与吞吐量','speed','从连接速率到应用吞吐量，看看报文聚合、确认和重传分别花了多少时间。',['mcs','gi','nss','phy','amsdu','ampdu','blockack','throughput']]
+];
+
+// 简称、标题、原理、读图提示、关联的时间轴节点、检索别名
+const protocolTopics = {
+  csma: ['CSMA/CA','载波侦听与冲突避免','几台终端都想向同一个 AP 发数据。跟着每个时隙看，谁先数到零，谁要暂停，谁又会撞在一起？','终端通过物理载波侦听和虚拟载波侦听（NAV）判断信道忙闲。需要退避时，它从 0 到 CW 的整数中随机选一个，只在满足等待条件后的完整空闲时隙里递减。别的终端占用信道时，保留剩余计数。发送失败的一方扩大竞争窗口，重新抽取退避值。',['n','ac','ax','be'],'CSMA/CA CSMACA CSMA CA DCF 竞争窗口 CWmin CWmax 碰撞 冻结 随机退避 重传 ACK DIFS backoff contention 吞吐量'],
+  throughput: ['Throughput','吞吐量与逐项损耗','同样的连接速率，应用每秒能收到多少数据？用同一批报文，逐项加入封装、信道等待、确认和重传，再看真正留给应用的部分。','吞吐量取决于统计哪些字节，以及传完这些字节用了多长时间。每台终端交付八份不重复的 MSDU。先算 MAC 层有效吞吐量，再只统计交给应用的载荷。选择 CSMA/CA 后，所有终端共享信道，合计吞吐量按整轮交付的总比特数除以总耗时计算。PHY Rate 已经计入调制、编码率和保护间隔，无需再次扣除。',['n','ac','ax','axe','be'],'Throughput Goodput PHY Rate 有效吞吐量 实际吞吐量 应用层 速率损耗 开销 UDP TCP ACK A-MSDU A-MPDU Block ACK 重传 丢包 空口效率'],
+  amsdu: ['A-MSDU','报文聚合','把多个上层报文装进同一个 MAC 帧，能省下重复的帧头和确认。要是中间一个报文出错，其他报文还能留下吗？','MAC 从上层接收的每份数据叫 MSDU。A-MSDU 把多份 MSDU 放入同一个 MPDU 的帧体，共用外层 MAC 头、序列号和帧校验序列（FCS）。本例的发送端、接收端和业务标识 TID 相同。接收端看到 QoS Control 中的 A-MSDU Present 标志后，按子帧头逐份拆出数据。',['n','ac','ax','be'],'Aggregate MAC Service Data Unit A-MSDU 聚合帧 子帧 帧聚合 报文聚合 吞吐量 丢包 重传 FCS'],
+  ampdu: ['A-MPDU','多帧聚合','一次占用信道，连续发送多个能单独校验的 MAC 帧。点选一个或多个出错位置，观察接收端留下了哪些帧、发送端需要补发哪些帧。','带有 MAC 头、帧体和 FCS 的完整帧叫 MPDU。A-MPDU 在每个 MPDU 前放置分隔符，让接收端在同一个物理层传输单元（PPDU）中找到各帧的边界。每帧独立校验，接收端用 Block ACK 一次报告多个序列号的接收状态。',['n','ac','ax','be'],'Aggregate MAC Protocol Data Unit A-MPDU 帧聚合 多帧聚合 报文聚合 Delimiter PPDU FCS 吞吐量 丢包 选择性重传'],
+  blockack: ['Block ACK','块确认与选择性重传','接收端用一张位图告诉发送端哪些 MPDU 已经收到。点选出错的报文，看位图、补发队列和有效吞吐量一起变化。','这里假设双方已通过 ADDBA 为同一 TID 建立块确认会话，使用即时压缩块确认。位图从起始序列号 SSN 开始编号，位 i 对应 (SSN + i) mod 4096。在已发送的范围内，1 表示已确认，0 表示尚未确认。一个 MPDU 即使装有多个 MSDU，也只占一个确认位。',['n','ac','ax','be'],'BlockAck Block ACK BA BAR ADDBA 块确认 块应答 批量确认 压缩位图 bitmap 起始序列号 SSN 重传窗口 丢包 选择性重传 吞吐量'],
+  mcs: ['MCS','调制与编码方案','同样是 1024-QAM，为什么 MCS 11 比 MCS 10 快？选一个档位，看看每个星座点能表示多少比特，又有多少用来纠错。','MCS 是调制方式与编码率的组合索引。提高调制阶数会让星座点靠得更近，提高编码率则会减少纠错冗余。信道条件变差时，发送端可以降低 MCS，减少重传。这里展示 Wi-Fi 6 和 Wi-Fi 7 的常规档位，不含双载波调制或重复传输。',['ax','axe','be'],'Modulation and Coding Scheme MCS 0 MCS 11 MCS 13 BPSK QPSK QAM 码率 编码率 星座图'],
+  gi: ['GI','保护间隔','同一份信号沿不同路径到达，晚到的回波可能混入下一个符号。改变保护间隔，观察接收机在哪一段时间取样，以及速率如何变化。','发送端把有效符号的末尾复制到开头，形成循环前缀（CP）。接收机跳过前缀，对后面 12.8 μs 的信号做 FFT。只要取样窗口内的各条路径都来自同一符号，延迟的副本就相当于这个符号的循环移位。',['ax','axe','be'],'Guard Interval GI 循环前缀 CP FFT 多径 回波 保护时间 符号间干扰 ISI'],
+  nss: ['NSS','空间流数量','接入点有四条发射链，手机就能同时收四条数据流吗？调整收发两端的能力和信道条件，看看八份数据需要分几轮发送。','NSS 表示同一时间、同一频率资源上传输的独立数据流数。发送端可以把一条流加权后送到多根天线。接收端要从叠加信号中分离多条流，还需要足够多的独立信道。这里看单个用户，MU-MIMO 则可以把空间流分给不同用户。',['n','ac','ax','axe','be'],'Number of Spatial Streams SS 空间流数 射频链 MIMO 信道秩 1x1 2x2 4x4'],
+  phy: ['PHY Rate','物理层速率计算器','设备显示的 1201 Mbps 是怎么算出来的？选择一组链路参数，看看每个 OFDM 符号能传多少数据，再除以发送它所需的时间。','这里计算单链路、单用户占用完整连续信道时的数据字段速率，假设各流采用相同 MCS，不使用打孔、双载波调制或重复传输。前导码、帧头、信道竞争、确认和重传都会占用空口时间，因此应用吞吐量通常更低。',['ax','axe','be'],'PHY Rate 速率计算器 协商速率 连接速率 链路速率 理论速率 吞吐量 MCS GI NSS HE EHT Mbps 1201'],
+  ofdm: ['OFDM','正交频分复用','把一串数据分给许多子载波，让它们在同一个符号里并行传输。相邻子载波的频谱会重叠，接收机如何分开它们？','发送端先把比特映射成星座点，用 IFFT 把各子载波合成时域波形，再加上循环前缀。接收端去掉前缀，用 FFT 取回各频点的符号，并借助导频跟踪相位变化。OFDMA 进一步规定哪些子载波交给哪些用户。',['ax'],'Orthogonal Frequency Division Multiplexing FFT IFFT 子载波 正交 导频 保护间隔 GI 循环前缀 CP 频偏 多径 干扰'],
+  ofdma: ['OFDMA','正交频分多址','把 OFDM 的子载波按规则组成资源单元（RU）。接入点可以把不同 RU 分给多台终端，让它们在同一段时间里各用一部分频率。','许多终端都只有短报文时，一次调度可以省去多次单独传输的开销。只有一个大文件要传时，整段信道给一个用户可能更合适。划分 RU 本身不会提高单流峰值，实际收益还取决于填充、触发和确认开销。',['be'],'Orthogonal Frequency Division Multiple Access RU Resource Unit 资源单元 HE-SIG-B Basic Trigger 触发帧 HE TB PPDU 上行 下行 OFDMA RA UORA 随机接入 MCS 速率'],
+  mu: ['MU-MIMO','多用户多输入多输出','两台终端可以在同一时刻、同一组子载波上传输不同数据。接入点利用它们到各根天线的信道差异，把不同用户的空间流分开。','Wi-Fi 5 引入下行 MU-MIMO，Wi-Fi 6 增加上行 MU-MIMO。下行由接入点在发送前做预编码，上行由接入点在接收时分离信号。可用空间流数还受射频链数、终端能力和信道独立性限制。',['ax','axe','be'],'Multi User MIMO MUMIMO 多用户 空间复用 波束成形 Beamforming Sounding 信道探测 CSI NDPA NDP BFRP 反馈 预编码 MU-RTS 上行 下行 空间流 HE MU PPDU SU-MIMO'],
+  ftm: ['802.11mc','FTM 精细时间测量','手机可以用 Wi-Fi 信号的往返时间（RTT）估算自己离接入点有多远。手机是测距发起方（Initiator），接入点是应答方（Responder）。','FTM（Fine Timing Measurement）纳入了 IEEE 802.11-2016。单次测距得到的是距离。要估算平面位置，可以结合多个已知位置的接入点及其测距结果。墙面反射、遮挡和时间戳误差都会影响结果。',[],'IEEE 802.11mc 11mc FTM Wi-Fi RTT Fine Timing Measurement Responder Initiator Extended Capabilities ExtCap IE 127 Bit 70 Bit 71 室内定位 测距 应答方 发起方'],
+  psc: ['PSC','优先扫描信道','手机寻找 6 GHz 网络时，可以先扫描一组约定的 20 MHz 信道。接入点把主信道放在其中，手机就有机会更早发现它。','在常规 6 GHz 信道表中，PSC 的编号为 5 + 16n。完整的 1 至 233 示例共有 59 个 20 MHz 信道和 15 个 PSC。实际可用范围由当地法规和设备能力决定。非 PSC 也可能通过 RNR 等方式被发现。',['axe','be'],'Preferred Scanning Channel 主信道'],
+  rnr: ['RNR','精简邻居报告','终端在 2.4 或 5 GHz 读取信标或探测响应中的 RNR，就可以得知邻近 6 GHz BSS 的工作信道，再有目标地前往该频段。','RNR 是信息元素，编号为 201（0xC9）。报告可包含工作类别、信道和邻居信息。不同 SSID 也能被通告。同名、异名或关闭 MLO 都不能单独证明是否存在 RNR。',['axe','be'],'Reduced Neighbor Report 带外发现 IE 201 TBTT'],
+  fd: ['FILS Discovery','快速发现帧','接入点可以在两次 Beacon 之间发送精简的 FILS Discovery 帧。短暂停留的终端更有机会听到提示，再决定是否继续获取完整信息。','抓包时寻找 Public Action 中的 FILS Discovery，留意 Short SSID 或 SSID。这里讨论的是网络发现，和使用 FILS 认证接入是两件事。',['axe','be'],'FD 带内发现 Fast Initial Link Setup'],
+  upr: ['UPR','主动广播探测响应','接入点不等客户端发出 Probe Request，便周期性地广播 Probe Response。它提供的网络信息通常比精简的发现帧更丰富。','判断 UPR 要结合广播目的地址、周期及前后是否有对应请求。单独看到一个 Probe Response 不足以下结论。与 FILS Discovery 对照时，记得一次只启用一种带内辅助方式。',['axe','be'],'Unsolicited Broadcast Probe Response UBPR 带内发现'],
+  dfs: ['DFS','动态频率选择','某些 5 GHz 信道需要与雷达系统共享频谱。接入点按监管要求检查信道，在检测到雷达后停止使用受影响的频谱。','判断一个宽信道是否涉及 DFS，要查看整个占用范围。信道可用性检查（CAC）的时长取决于频率和监管域。这里假设没有可复用的预检查结果。',['ac','ax'],'CAC 雷达 避让 Dynamic Frequency Selection'],
+  csa: ['CSA','信道切换公告','接入点准备换信道时，可以在旧信道的 Beacon 中告诉终端要去哪个信道、何时切换，以及等待期间是否需要暂停发送。','802.11h 引入了 CSA。接入点可能因为 DFS 检测到雷达而换信道，也可能为了减轻干扰而主动切换。CSA 用来通知终端跟随接入点。仅凭这条公告无法确定切换原因，也无法确认每个终端都已跟上。',['ac','ax'],'Channel Switch Announcement IEEE 802.11h 信道切换通知 换信道 切信道 换频 倒计时 频谱管理 TBTT IE 37 Channel Switch Mode New Channel Number Channel Switch Count'],
+  acs: ['ACS','自动信道选择','接入点可依据频谱调查等数据评估候选信道。ACS 是设备侧选频策略，具体算法由实现决定。','固定信道直接指定主信道。随机选取只在候选中抽取，可能重复。ACS 会参考测量结果，实际还可能考虑噪声、相邻信道、带宽和 DFS 等约束。',['n','ac','ax'],'Automatic Channel Selection 自动选频 随机选频'],
+  bss: ['SSID / BSS','网络名称与基本服务集','SSID 是网络名称。基础设施网络中的每个 BSS 有自己的标识 BSSID。一台无线电可用多个虚拟接入点（VAP）承载多个 BSS。','同一 SSID 可由不同的 BSSID 提供。手机列表常合并同名网络，所以列表中的名称数、BSS 数和物理无线电数可能各不相同。隐藏名称也不会关闭 BSS。',['legacy','g'],'VAP BSSID 虚拟接入点 服务集'],
+  mbssid: ['MBSSID','多 BSSID 通告','同一信道的多个 BSS 可以共用一组 Beacon。发送 BSSID 在其中携带其他非发送 BSSID 的配置摘要。','Multiple BSSID 元素让终端从一组信标恢复多个配置。非发送 BSSID 仍然存在，各自保留身份和安全参数。示意未使用增强型多 BSSID 的轮播机制。',['ax','axe'],'Multiple BSSID EMA 多 SSID'],
+  legacy: ['802.11b','传统速率与空口时间','同样大小的数据以更低速率发送，会占用更长的空口时间。2.4 GHz 上的 802.11b 传统速率为 1、2、5.5 和 11 Mbps。','Supported Rates 与 Extended Supported Rates 一起描述传统速率集。Basic 标记表示加入该 BSS 必须支持的速率。去掉传统速率可能影响旧设备。仅看无线芯片能力无法判断当前 BSS 的通告。',['ab','g'],'legacy_rates basic rates supported rates DSSS CCK 低速率'],
+  wpa2: ['WPA2-PSK','预共享密钥认证','在个人网络中，接入点和终端预先拥有相同的凭据。关联后，双方通过四次握手确认密钥并建立会话保护。','读 RSN 元素时应分开看认证与密钥管理方式（AKM）、单播套件和组播套件。常见的 WPA2 个人网络组合为 PSK 和 AES-CCMP。',['g','n'],'AES CCMP Personal WPA2 PSK 四次握手'],
+  wpa3: ['WPA3-SAE','对等实体同时认证','WPA3 个人网络使用 SAE。双方在关联前完成 Commit 和 Confirm 交换，关联后仍要进行四次握手。','6 GHz 个人口令网络使用 SAE、H2E 和必需的 PMF。H2E 是 SAE 的密码元素生成方式。SAE-EXT-KEY 是另一种 AKM 标识，不能从它直接推断数据加密套件。',['ax','axe','be'],'Personal H2E SAE-EXT-KEY Hash-to-Element'],
+  rsn: ['RSN','读懂安全套件','RSN 信息元素把组数据套件、成对数据套件、认证与密钥管理方式以及安全能力分别通告。先读每个字段，再判断终端是否有兼容的组合。','CCMP 和 GCMP 是数据保护套件。CCMP 通常指 CCMP-128，另有 CCMP-256、GCMP-256 等选项。仅凭 6 GHz 或 WPA3 标签无法确定使用了哪种套件。Beacon 给出候选，实际选择还要核对关联过程。',['n','ax','be'],'RSNE AES GCMP CCMP-256 GCMP-256 密码套件 AKM pairwise group cipher'],
+  pmf: ['PMF','受保护的管理帧','连接建立后，PMF 能保护解除认证、解除关联等管理帧。终端能否加入网络，还取决于接入点是否要求启用 PMF。','查看 RSN Capabilities 中的 MFPC（具备能力）和 MFPR（要求启用）。PMF 必需时客户端也要支持。普通 Beacon 不会仅因开启 PMF 就全部加密。',['ax','axe','be'],'802.11w MFPC MFPR Protected Management Frames']
+};
+const chapters = {};
+for (const section of syllabus) {
+  for (const id of section[4]) {
+    chapters[id] = section;
+    const extra = protocolTopics[id];
+    if (extra) features[id] = [extra[0],extra[1],section[1],extra[2],extra[3]];
+    else features[id][2] = section[1];
+  }
+}
+const courseOrder = syllabus.flatMap(section => section[4]);
+const stageTopics = id => timeline.filter(g=>g.features.includes(id) || protocolTopics[id]?.[4].includes(g.id));
+
+const reading = {
+  dcf: ['DCF 信道接入','https://www.nsnam.org/docs/models/html/wifi-design.html'],
+  cw: ['竞争窗口与退避计数','https://github.com/nsnam/ns-3-dev-git/blob/master/src/wifi/model/txop.cc'],
+  ifs: ['IEEE 802.11 帧间隔示例','https://www.ieee802.org/1/files/public/docs2008/avb-phkl-802-11-qos-overview-0811-1.pdf#page=7'],
+  snap: ['LLC / SNAP · RFC 1042','https://www.rfc-editor.org/rfc/rfc1042.html'],
+  ipv4: ['IPv4 · RFC 791','https://www.rfc-editor.org/rfc/rfc791.html#section-3.1'],
+  udp: ['UDP · RFC 768','https://www.rfc-editor.org/rfc/rfc768.html'],
+  tcp: ['TCP · RFC 9293','https://www.rfc-editor.org/rfc/rfc9293.html#section-3.1'],
+  macFrame: ['MSDU 与 MPDU 结构','https://www.mathworks.com/help/wlan/gs/wlan-mac-frame-structure.html'],
+  baMap: ['Block ACK 位图与起始序列号','https://www.mathworks.com/help/wlan/ref/wlanmacframeconfig.html'],
+  aggregation: ['帧聚合与选择性重传','https://community.cisco.com/legacyfs/online/legacy/1/1/3/68311-white_paper_c11-427843_v1.pdf#page=16'],
+  rate: ['Wi-Fi 6 / 7 速率表','https://www.cisco.com/c/en/us/support/docs/wireless-mobility/wireless-lan-wlan/212892-802-11ac-wireless-throughput-testing-and.html'],
+  mcs: ['EHT 调制和编码率','https://www.mathworks.com/help/wlan/ref/wlanehtrecoveryconfig.html'],
+  mimo: ['空间复用原理','https://www.mathworks.com/help/comm/ug/what-is-mimo.html'],
+  ofdm: ['OFDM 符号与子载波','https://helpfiles.keysight.com/csg/89600B/Webhelp/Subsystems/wlan-ofdm/content/ofdm_80211-overview.htm'],
+  he: ['802.11ax 符号与保护间隔','https://www.cisco.com/c/en/us/products/collateral/wireless/white-paper-c11-740788.html'],
+  ru: ['RU 分配与混合传输','https://www.mathworks.com/help/wlan/ug/802-11ax-downlink-ofdma-and-multi-user-mimo-throughput-simulation.html'],
+  sounding: ['信道探测与压缩反馈','https://www.mathworks.com/help/wlan/ug/802-11ax-compressed-beamforming-packet-error-rate-simulation.html'],
+  trigger: ['上下行多用户帧交换','https://www.arubanetworks.com/assets/wp/WP_802.11AX.pdf#page=18'],
+  ftm: ['FTM 时序与往返时间计算','https://pmc.ncbi.nlm.nih.gov/articles/PMC7731165/'],
+  csa: ['CSA 字段定义','https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h#L844-L857'],
+  discovery: ['Cisco · 6 GHz 网络发现','https://blogs.cisco.com/networking/something-new-ap-discovery-methods-for-6ghz-wi-fi-part-2'],
+  eid: ['Linux · 802.11 信息元素编号','https://github.com/torvalds/linux/blob/master/include/linux/ieee80211.h'],
+  security: ['Cisco · 6 GHz 认证和 PMF','https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9800-series-wireless-controllers/220712-configure-and-verify-wi-fi-6e-wlan-layer.html'],
+  dfs: ['Linux Wireless · DFS 与 CAC','https://wireless.docs.kernel.org/en/latest/en/developers/dfs/etsi.html'],
+  fields: ['Wireshark · 802.11 字段定义','https://github.com/wireshark/wireshark/blob/master/epan/dissectors/packet-ieee80211.c'],
+  bits: ['Linux · 802.11 位定义','https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h']
+};

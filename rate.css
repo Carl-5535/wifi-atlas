@@ -1,0 +1,170 @@
+/* Shared navigation and live link summary. */
+.rate-nav{grid-template-columns:repeat(4,minmax(0,1fr))}
+.rate-inline{display:inline-flex;align-items:center;gap:4px;color:#ac390f;font-weight:600;font-size:14px;margin-right:10px}
+.rate-inline:hover,.rate-strip:hover b{text-decoration:underline;text-underline-offset:4px}
+.rate-related,.rate-related a{display:flex;align-items:center;gap:6px}
+.rate-related{flex-wrap:wrap;gap:8px 24px;margin-top:16px;color:#9e370f;font-size:14px}
+.rate-related a:hover{text-decoration:underline;text-underline-offset:4px}
+.rate-strip{width:100%;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px 18px;padding:12px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card)}
+.rate-strip span{font-size:14px;color:var(--muted)}
+.rate-strip strong{font:700 19px var(--mono)}
+.rate-strip b{display:flex;gap:5px;align-items:center;color:#af390c;font-size:13px}
+.rate-nav+.lab .scope-line{flex-wrap:wrap;gap:3px 10px}
+.rate-nav+.lab .scope-line span:first-child{font-family:var(--sans)}
+.rate-nav+.lab .choice-row button{padding-inline:12px;min-width:36px}
+.rate-nav+.lab .choice-row button:disabled{cursor:not-allowed}
+
+/* MCS ladder and I/Q plane. */
+.mcs-scale{width:100%}
+.mcs-scale>div:last-child{display:grid;grid-template-columns:repeat(14,1fr);gap:5px;margin-top:9px}
+.mcs-scale button{flex-direction:column;justify-content:flex-end;font:600 15px var(--mono);height:83px;background:#f3f3ef;border-radius:6px;padding:8px 0}
+.mcs-scale button i{width:48%;border-radius:2px 2px 0 0;background:#498481}
+.mcs-scale button:nth-last-child(-n+2){background:#e9efee}
+.mcs-scale button:hover{background:#fce3d6}
+.mcs-scale button[aria-pressed=true]{background:var(--ink);color:white}
+.mcs-scale button[aria-pressed=true] i{background:#ff733e}
+.mcs-example{width:min(100%,639px);display:grid;grid-template-columns:216px 1fr;gap:clamp(20px,4vw,60px);align-items:center}
+.mcs-example figure{margin:0}
+.iq-plot{display:block;width:100%;background:var(--card);border-radius:8px;border:1px solid #d7dbd3}
+.mcs-example figcaption{font-size:13px;color:#50524c;margin-top:5px}
+.mcs-code{text-align:left;font-size:14px}
+.mcs-code h3{font-size:23px;margin-bottom:14px;letter-spacing:-.04em}
+.mcs-code h3 span{color:#c53d0c;font:600 20px var(--mono);margin-left:9px}
+.mcs-code strong{font:700 19px var(--mono)}
+.code-cells{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin:7px 0 5px}
+.code-cells i,.mcs-code small:before{height:25px;border-radius:3px;background:#ed622a}
+.code-cells .info,.mcs-code small:first-of-type:before{background:#286d6a}
+.mcs-code small{font-size:13px;margin-right:18px}
+.mcs-code small:before{content:"";display:inline-block;height:9px;width:9px;margin-right:6px}
+.mcs-code p,.rate-paths p,.nss-example p,.phy-console p,.phy-equation p{font-size:13px;line-height:1.7;color:var(--muted);margin-top:6px}
+.code-sum{border-top:1px solid #d5d5cd;margin-top:15px;padding-top:12px;font:16px var(--mono)}
+
+/* Two views of GI use different time scales. */
+.rate-paths,.guard-list,.nss-example{width:min(100%,695px)}
+.rate-paths .gi-chart{margin:0;text-align:left;padding:12px 0 0}
+.rate-paths .gi-chart>div>div{text-align:center}
+.rate-paths p b{color:#1b6666;display:inline-block}
+.rate-paths p .late{color:#b73a0b}
+.guard-list{border-top:1px solid #d4d5ce;padding-top:14px}
+.guard-row{display:grid;grid-template-columns:48px 1fr 68px 108px;align-items:center;margin-top:9px;gap:6px;font:14px var(--mono);color:var(--muted)}
+.guard-row>b{text-align:left}
+.guard-row>div{display:flex;background:#e9e9e3;border-radius:3px;overflow:hidden}
+.guard-row i{background:#cc633a}
+.guard-row div span{width:80%;background:#567c7a;color:#fff;font-size:12px;line-height:24px}
+.guard-row strong{text-align:right}
+.guard-row.chosen{color:#ac3609;font-weight:700}
+.guard-row.chosen i{background:var(--orange)}
+.guard-row.chosen div span{background:#215e5b}
+
+/* One column is one transmission interval, one row is one independent stream. */
+.nss-limit,.nss-limit b,.nss-limit span{display:flex;align-items:center;gap:7px}
+.nss-limit{margin-bottom:17px}
+.nss-limit span{flex:1;color:#2b6865;font-size:14px;justify-content:center}
+.nss-limit span:before,.nss-limit span:after{content:"";border-top:1px dashed #8d9b94;flex:1}
+.nss-grid{display:grid;grid-template-columns:43px repeat(8,1fr);align-items:center;gap:4px;margin:7px 0;font:14px var(--mono)}
+.nss-grid b{font-size:13px;color:#5a5b56;font-weight:500}
+.nss-grid span,.nss-grid i{height:32px;border-radius:4px}
+.nss-grid span{display:grid;place-items:center;background:#2a6b68;font-size:16px;font-weight:bold;color:#fff}
+.nss-grid span:nth-child(-n+18){background:#c7410d}
+.nss-grid i{background:repeating-linear-gradient(-45deg,#e3e4dd,#e3e4dd 3px,#eeefe9 3px,#eeefe9 6px)}
+[data-lesson=nss] .readings>div:first-child{width:37%}
+[data-lesson=nss] .readings dd{font-size:clamp(15px,1.55vw,20px)}
+
+/* PHY calculator. */
+.phy-console{display:grid;grid-template-columns:45% 1fr;border-block:1px solid var(--line)}
+.phy-console .lab-controls{display:grid;gap:12px;padding:21px 25px}
+.phy-console .choice-row{align-items:stretch}
+.phy-console .choice-row>div{display:flex}
+.rate-nav+.lab .phy-console .choice-row button{min-width:0;flex:1;padding:7px 2px}
+.rate-range label,.rate-range>div{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+.rate-range label b{font:700 15px var(--mono);color:#b63a0e}
+.rate-range input{accent-color:#d94814;width:100%;min-width:0;height:32px;margin:0 12px;cursor:pointer}
+.rate-range input:focus-visible{outline:2px solid var(--orange)}
+.phy-console .drawing{border:0;border-left:1px solid var(--line);text-align:left;gap:19px}
+.phy-speed,.phy-widths,.phy-console p{width:100%;max-width:385px}
+.phy-speed>span{font-weight:600;font-size:15px}
+.phy-speed div{font:600 clamp(17px,1.6vw,21px) var(--mono);color:#b73c10;margin:2px 0 4px}
+.phy-speed strong{font:700 clamp(40px,4.9vw,66px)/1.1 var(--sans);letter-spacing:-.055em;color:var(--ink);font-variant-numeric:tabular-nums}
+.phy-speed small{font-size:14px;color:#4b504b}
+.phy-widths{border-block:1px solid #d6d6cd;padding:14px 0}
+.phy-widths>div:not(.scope-line){display:grid;grid-template-columns:28px 1fr 68px;align-items:center;gap:9px;font:15px var(--mono);margin-top:8px;color:#4e5854}
+.phy-widths b:last-child{text-align:right}
+.phy-widths>div:not(.scope-line)>span{background:#e5e7e1;border-radius:3px}
+.phy-widths i{display:block;height:11px;background:#53827f;border-radius:3px}
+.phy-widths .chosen i{background:var(--orange)}
+.phy-widths .chosen b{color:#b43407}
+.phy-console p{margin:0}
+.phy-equation{padding:20px 25px}
+.phy-equation h3{font-size:17px;color:var(--ink)}
+.rate-fraction{width:min(100%,655px);margin:14px auto 18px}
+.rate-fraction>div{display:grid;grid-template-columns:1fr 20px 1fr 20px 1fr 20px 1fr;align-items:center;text-align:center}
+.rate-fraction>div+div{grid-template-columns:1fr 20px 1fr;max-width:330px;margin:0 auto}
+.rate-fraction>div:first-child{border-bottom:2px solid #525652;padding-bottom:9px;margin-bottom:9px}
+.rate-fraction a{display:block;background:#f3f4ef;border-radius:6px;padding:7px 2px;line-height:1.5}
+.rate-fraction a:hover{background:#f9e8db;color:#9e350f}
+.rate-fraction a span{display:block;color:#545954;font-size:13px}
+.rate-fraction svg{vertical-align:middle;color:#ac380d}
+.rate-fraction b{font:600 18px var(--mono)}
+.rate-fraction i{font-style:normal;color:#636760}
+.rate-math{font-size:15px;line-height:1.9;padding-left:22px;margin:0;color:#434541}
+.rate-math b{font-family:var(--mono);overflow-wrap:anywhere}
+.rate-math li::marker{color:#bd3d0e;font-weight:600}
+@media(max-width:1100px){
+  .phy-console .lab-controls{padding:18px 16px}
+  .phy-console .drawing{padding:18px}
+  .rate-nav a{gap:6px}
+  .rate-nav+.lab .choice-row button{min-width:32px;padding-inline:8px}
+}
+@media(max-width:740px){
+  .rate-nav a{white-space:nowrap;font-size:13px}
+  .rate-nav a span{font-size:11px}
+  .rate-nav+.lab .choice-row{flex:1 0 46%}
+  .rate-nav+.lab .choice-row button{min-width:0;padding-inline:2px}
+  .rate-strip{padding:10px 6px;gap:5px 10px}
+  .rate-strip span{font-size:12px;flex-basis:100%}
+  .rate-strip strong{font-size:16px}
+  .mcs-scale>div:last-child{grid-template-columns:repeat(7,1fr);gap:4px}
+  .mcs-scale button{font-size:13px;height:70px;gap:4px;padding:4px 0}
+  .mcs-example{grid-template-columns:36% 1fr;gap:15px}
+  .mcs-code h3{font-size:19px;margin-bottom:8px}
+  .mcs-code h3 span,.mcs-code strong{font-size:16px}
+  .code-cells{gap:2px}
+  .code-cells i{height:19px}
+  .guard-row{grid-template-columns:43px 1fr 56px 85px;font-size:12px;gap:3px}
+  .guard-row div span{font-size:10px}
+  .nss-grid{grid-template-columns:30px repeat(8,1fr);gap:3px}
+  .nss-grid span,.nss-grid i{height:26px;font-size:14px}
+  .nss-grid b{font-size:11px}
+  .nss-limit,.nss-limit b,.nss-limit span{font-size:12px;gap:4px}
+  .phy-console{grid-template-columns:1fr}
+  .phy-console .lab-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 14px;padding:14px}
+  .phy-console .choice-row:nth-child(2),.rate-range,.phy-console .choice-row:nth-child(4){grid-column:1/-1}
+  .phy-console .choice-row:last-child{grid-area:1/2}
+  .phy-console .drawing{border:0;border-top:1px solid var(--line);padding:18px 15px;gap:12px}
+  .phy-speed,.phy-widths,.phy-console p{max-width:none}
+  .phy-speed strong{font-size:42px}
+  .phy-equation{padding:15px}
+  .rate-fraction>div{grid-template-columns:1fr 14px 1fr 14px 1fr 14px 1fr}
+  .rate-fraction a span{font-size:12px}
+  .rate-fraction b{font-size:15px}
+  .rate-math{font-size:14px}
+  .rate-math b{font-size:13px}
+}
+@media(max-width:540px){
+  .rate-nav+.lab .choice-row{flex:1 0 100%}
+  [data-lesson=nss] .lab-controls .choice-row:nth-child(-n+2){flex-basis:42%}
+  .phy-console .lab-controls{grid-template-columns:1fr}
+  .phy-console .choice-row:last-child{grid-area:auto}
+  .mcs-example{grid-template-columns:100%}
+  .iq-plot{width:min(100%,184px);margin:auto}
+  .mcs-example figcaption,.mcs-code p{font-size:12px}
+  .rate-fraction a span{font-size:10px}
+  .rate-fraction a svg{display:none}
+  .rate-fraction b{font-size:13px}
+  .rate-fraction a{border-bottom:1px solid #dbaf9d}
+  .rate-fraction>div:first-child{grid-template-columns:1fr 11px 1fr 11px 1fr 11px 1fr;font-size:12px}
+  .rate-fraction>div+div{max-width:65%}
+  .guard-row{grid-template-columns:42px 1fr 90px}
+  .guard-row>span{display:none}
+  .mcs-scale .scope-line span{font-size:11px}
+}
