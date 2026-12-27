@@ -1,9 +1,11 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {readFileSync}=require('node:fs');
-const {join}=require('node:path');
 const {runInNewContext}=require('node:vm');
-const source=['data','topics','frames','case-models','exchanges','operation-examples','packet-examples'].map(n=>readFileSync(join(__dirname,'..',n+'.js'),'utf8')).join('\n');
+const {readScripts}=require('./site-files.cjs');
+const source=readScripts(
+  'content/data','content/topics','frames/frames','cases/case-models','frames/exchanges',
+  'frames/operation-examples','frames/packet-examples'
+);
 const {packetModel,packetDetails,packetExamples,wifiCrc,hexBytes}=runInNewContext(
   source+'\n({packetModel,packetDetails,packetExamples,wifiCrc,hexBytes})',{document:{addEventListener(){}},icon:()=>''});
 const get=(p,k)=>p.fields.find(f=>f.key===k);

@@ -1,6 +1,8 @@
 # Wi-Fi 演进图鉴
 
-双击 [index.html](index.html) 即可浏览。页面、交互演示和设备插图均可离线运行，无需构建或安装依赖。参考资料中的外部链接需要联网。请保留随项目提供的 PDF 文件名，以便在参考资料中直接打开原始海报。
+下载并解压完整项目，双击 [index.html](index.html) 即可离线浏览，无需安装依赖或启动服务器。复制站点时，请把 [src/](src/)、[assets/](assets/) 和[原始海报 PDF](The-history-and-future-of-Wi-Fi_po_en_3609-6206-82_v0300.pdf) 与入口文件放在同一目录。只有打开外部参考链接时才需要联网。
+
+[页面架构](#页面架构) · [交互式技术页](#交互式技术页) · [项目结构](#项目结构) · [继续扩充内容](#继续扩充内容) · [运行检查](#运行检查)
 
 [桌面预览](preview/desktop.png) · [手机预览](preview/mobile.png) · [技术图谱预览](preview/topics.png) · [信标对照预览](preview/beacon.png)
 
@@ -177,17 +179,77 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 
 [数据碰撞预览](preview/rts.png) · [CTS 与 NAV 预览](preview/rts-on.png) · [Throughput 预约开销预览](preview/rts-throughput.png)
 
+## 项目结构
+
+[首页入口](index.html)直接加载各功能目录下的脚本和样式。同一功能的 JavaScript 和 CSS 放在一起。浏览器按 `defer` 脚本在页面中的顺序执行，新增脚本时将它放在依赖项之后，保留 [app.js](src/site/app.js) 在最后启动页面。CSS 中的图片路径相对于样式文件，页面里的图片和海报路径相对于 `index.html`。
+
+| 想修改的内容 | 目录 | 入口文件 |
+| --- | --- | --- |
+| 全站导航、搜索、配色和图标 | [src/site/](src/site/) | [app.js](src/site/app.js) · [style.css](src/site/style.css) · [icons.js](src/site/icons.js) |
+| 时间轴、技术分组、正文和观察依据 | [src/content/](src/content/) | [data.js](src/content/data.js) · [topics.js](src/content/topics.js) · [observations.js](src/content/observations.js) |
+| 代际和场景筛选、技术卡片、详情布局 | [src/pages/](src/pages/) | [catalog.js](src/pages/catalog.js) · [explore.js](src/pages/explore.js) · [learn.js](src/pages/learn.js) · [learn.css](src/pages/learn.css) |
+| 主实验、参数对照、信标差异 | [src/labs/](src/labs/) | [labs.js](src/labs/labs.js) · [studio.js](src/labs/studio.js) · [beacon.js](src/labs/beacon.js) |
+| 场景配套实验 | [src/cases/](src/cases/) | [case-models.js](src/cases/case-models.js) 计算，[case-view.js](src/cases/case-view.js) 绘制，[cases.css](src/cases/cases.css) 控制布局 |
+| 逐字节阅读器和合成报文 | [src/frames/](src/frames/) | [帧字段与偏移](src/frames/frames.js) · [多帧交换](src/frames/exchanges.js) · [网络通告](src/frames/operation-examples.js) · [示例入口](src/frames/packet-examples.js) |
+| 收发和计算过程 | [src/trails/](src/trails/) | [trails.js](src/trails/trails.js) 管理步骤、模式和字段定位，[trails.css](src/trails/trails.css) 控制布局 |
+
+[assets/](assets/) 存放设备插图、站点标志和绘图提示词。[docs/](docs/) 存放设计规范和报文解读，[preview/](preview/) 存放桌面与手机截图，[tests/](tests/) 存放测试、合成样本生成器和引用清单。
+
+### 查找实验代码
+
+| 功能 | 实现 | 对应测试 |
+| --- | --- | --- |
+| 发送时间轴、滑块、漫游信号与对照 | [studio.js](src/labs/studio.js) · [studio.css](src/labs/studio.css) | [时间轴和图表单位](tests/studio.test.cjs) |
+| 目录筛选、阅读路径、趋势与代际对比 | [explore.js](src/pages/explore.js) · [explore.css](src/pages/explore.css) · [catalog.css](src/pages/catalog.css) | [分类与地址](tests/catalog.test.cjs) |
+| OFDM 时域、频谱与取样 | [ofdm.js](src/labs/ofdm.js) · [experiments.css](src/labs/experiments.css) | [正交性与频偏泄漏](tests/ofdm.test.cjs) |
+| OFDMA、MU-MIMO、保护间隔与帧交换 | [multiuser.js](src/labs/multiuser.js) · [multiuser.css](src/labs/multiuser.css) · [radio.js](src/labs/radio.js) · [radio.css](src/labs/radio.css) | [RU 与空间流调度](tests/multiuser.test.cjs) |
+| MCS、GI、NSS 和整带速率 | [rate.js](src/labs/rate.js) · [rate.css](src/labs/rate.css) | [速率组合与跨页参数](tests/rate.test.cjs) |
+| 聚合、确认与重传 | [aggregation.js](src/labs/aggregation.js) · [aggregation.css](src/labs/aggregation.css) | [帧长、耗时和位图](tests/aggregation.test.cjs) |
+| 吞吐量损耗和实测对照 | [throughput.js](src/labs/throughput.js) · [throughput.css](src/labs/throughput.css) | [开销、超时和载荷](tests/throughput.test.cjs) |
+| CSMA/CA 共享信道时间轴 | [csma.js](src/labs/csma.js) · [csma.css](src/labs/csma.css) | [退避、冻结和重传](tests/csma.test.cjs) |
+| RTS/CTS 与隐藏节点 | [rts.js](src/labs/rts.js) · [rts.css](src/labs/rts.css) | [碰撞、NAV 和保护耗时](tests/rts.test.cjs) |
+
+过程面板按主题分成八份模型，分别是[网络发现与测距](src/trails/discovery-trails.js)、[信道和频谱](src/trails/spectrum-trails.js)、[竞争与省电](src/trails/queue-trails.js)、[调制](src/trails/signal-trails.js)、[性能](src/trails/performance-trails.js)、[安全接入](src/trails/access-trails.js)、[聚合与调度](src/trails/delivery-trails.js)、[关联、漫游与多链路](src/trails/link-trails.js)。
+
+### 跨页参数
+
+整带速率计算器与 OFDMA 共用 MCS 表和 `phyRate()`。`simulateBatch()` 根据速率计算每批报文的发送和补发时间，`contentionRun()` 将这些事件排入共享信道时间轴。RTS/CTS 复用这条时间轴和播放器，分别调用 `throughputModel()` 比较开关保护的结果。
+
+- [聚合示例](index.html#features/amsdu/512-4-12-100-0)的前五个参数依次为每份字节数、每组报文数、首发错误位掩码（最低位对应 A）、首组起始序列号和速率预设索引。下划线后可附加发送方式、传输层协议、自定义 PHY 参数和百分比视图。
+- [竞争示例](index.html#features/throughput/512-8-0-100-0!3-1)的 `!3-1` 表示 3 台终端和种子 1。种子 0、1 对应两种预设开局。
+- [隐藏节点示例](index.html#features/rts/512-8-0-100-0!2-17908-h1)的 `-h1` 中，`h` 表示 A、B 互相听不到，`v` 表示互相可听，末位 1 或 0 表示是否开启保护。
+
 ## 继续扩充内容
 
-修改后先提供本地预览和变更说明，待仓库所有者明确通过 review 后再提交和推送。
+修改界面或新增交互前，先阅读[页面与交互设计规范](docs/design.md)。修改后提供本地预览和变更说明，待仓库所有者明确通过 review 后再提交和推送。
 
-运行 `node --test tests/*.test.cjs` 完成模型、分类和原始字节测试。可选的 `python tests/check_frames.py` 需要 Python、Scapy 2.6.1 和 Node.js，调用 [合成样本生成器](tests/frame-samples.cjs) 做独立解码和校验。此项不采集流量，不需要无线网卡。字段布局、报文交互和信标参数分别见 [帧阅读器](frames.js)、[多帧交换](exchanges.js)、[信道和网络通告](operation-examples.js) 与 [示例入口](packet-examples.js)。
+### 增加技术条目
 
-[过程组件](trails.js) 统一处理步骤、模式切换和字段定位。模型按主题拆为[网络发现与测距](discovery-trails.js)、[信道和频谱](spectrum-trails.js)、[竞争与省电](queue-trails.js)、[调制](signal-trails.js)、[性能](performance-trails.js)、[安全接入](access-trails.js)、[聚合与调度](delivery-trails.js)、[关联、漫游与多链路](link-trails.js)。运行 `python tests/check_trails.py` 可用上述依赖复核合成字节、嵌套元素、分隔符、EAPOL、HE 元数据和预设的校验错误。
+1. 在 [topics.js](src/content/topics.js) 的 `protocolTopics` 填写简称、中文标题、原理、读图提示、关联节点和检索别名。在 `syllabus` 对应分组列入条目键。已有时间轴内容可复用 [data.js](src/content/data.js) 的 `features` 条目。
+2. 在 [icons.js](src/site/icons.js) 的 `topicIcons` 登记图标，在 [catalog.js](src/pages/catalog.js) 和 [explore.js](src/pages/explore.js) 核对代际与场景归属。卡片、路径和详情共用同一个条目键。
+3. 在 [labs.js](src/labs/labs.js) 的 `labFor()` 绑定主实验。需要信标对照时，在 [beacon.js](src/labs/beacon.js) 中登记条目和字段，让演示和对照表共用选择状态。
+4. 在 [observations.js](src/content/observations.js) 中记录算例、判断依据与出处。在 [trails.js](src/trails/trails.js) 的 `trailIndex` 关联过程模型。涉及报文时，用 [frames.js](src/frames/frames.js) 的有序字段生成原始字节、结构与偏移。
+5. 若需在时间轴展示，将条目键加入对应节点的 `features` 列表。前 3 项决定设备图上的标注。单纯的相关技术可只关联时间节点。例如 [OFDM 相关节点](preview/ofdm-links-mobile.png)合并了 802.11a/b、802.11g 和 Wi-Fi 4、5、6、6E、7。
+6. 通过 `index.html#features/条目键` 验证直达、刷新、重置和移动端排版，补充分类、帧和算例测试。
 
-已有 Playwright 和 Chromium 时，可运行 `node tests/browser-check.cjs`，验证离线打开、六种宽度、目录返回、全部场景、步骤切换、帧字段联动及旧链接。可用环境变量 `PW_CHANNEL=chrome` 选择本机安装的 Chrome。
+### 增加年代与分支
 
-修改界面或新增交互前，先阅读[页面与交互设计规范](docs/design.md)。新增技术页沿用相同的布局、控件和报文阅读方式。
+- 在 [data.js](src/content/data.js) 的 `timeline` 中按时间插入新节点。保留已有 `id` 以兼容旧链接。默认显示的节点由 [app.js](src/site/app.js) 中的 `initial` 控制。
+- `art` 对应 [设备图集](assets/devices.png) 中从左到右、从上到下的 0 至 8 号插图。Wi-Fi 7 的主视图使用[高清单图](assets/router.png)。`hotPositions` 使用 720 × 500 的图板坐标。插图由内置 imagegen 制作，[生成提示词](assets/prompts.md) 可供延续画风。
+- 在 `branches` 中增加场景。每个 `rows` 条目依次填写标准编号、名称、频段、带宽和应用说明。
+
+## 运行检查
+
+在项目根目录执行。浏览站点本身无需安装以下测试工具。
+
+| 命令 | 环境和检查范围 |
+| --- | --- |
+| `node --test tests/*.test.cjs` | Node.js，离线检查入口资源、文档链接、模型、分类、字节和源码引用。可单独运行 `node --test tests/rate.test.cjs` 等测试。 |
+| `node tests/browser-check.cjs` | Playwright 和 Chromium，离线检查六种宽度、手机触控、场景切换、字段联动和旧链接。可用环境变量 `PW_CHANNEL=chrome` 选择本机 Chrome。 |
+| `python tests/check_frames.py` | Python、Scapy 2.6.1 和 Node.js，独立解码[合成帧](tests/frame-samples.cjs)，核对字段与 FCS。 |
+| `python tests/check_trails.py` | 同上，检查[过程样本](tests/trail-samples.cjs)的嵌套元素、分隔符、EAPOL、HE 元数据和预设的校验错误。 |
+
+两项 Python 检查只读取本地合成样本，无需无线网卡。
 
 ### 核对源码引用
 
@@ -196,38 +258,6 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 - [GitHub Actions](.github/workflows/checks.yml) 在推送到 `main`、提交 PR 或手动触发时依次执行上述检查。
 
 新增行号引用时，用标签或完整提交号固定版本。在清单的对应文件下登记行号及预期字段。比如 [Basic Trigger 的逐用户字段](preview/trigger-bytes.png)需要同时核对 AID、RU 和空间流，分别给出对应字段名。修改版本后按源码原文重新定位，再运行联网检查。
-
-### 增加技术条目
-
-代际、场景和筛选地址在 [catalog.js](catalog.js) 与 [explore.js](explore.js)。帧的原始字节、结构和偏移来自 [frames.js](frames.js) 的有序字段。配套实验由 [case-models.js](case-models.js) 计算，[case-view.js](case-view.js) 绘制。每个技术键在 [observations.js](observations.js) 中维护一份独立实例和出处。新增条目时同步更新分类、帧和算例测试。浏览站点本身无需安装依赖。
-
-1. 在 [topics.js](topics.js) 的 `protocolTopics` 中填写简称、中文标题、原理、读图提示、关联节点和检索别名。在 `syllabus` 对应分组列入条目键。已有时间轴内容可复用 [data.js](data.js) 的 `features` 条目。
-2. 在 [labs.js](labs.js) 的 `labFor()` 中绑定相应演示。需要信标对照时，在 [beacon.js](beacon.js) 中登记条目并添加字段。演示和对照表共用选择状态。
-3. [learn.js](learn.js) 处理技术目录、详情和交互，[learn.css](learn.css) 负责图表与响应式版式。原有首页和导航逻辑位于 [app.js](app.js)，全站样式位于 [style.css](style.css)。
-4. 若需在时间轴展示，另将条目键加入对应节点的 `features` 列表。前 3 项决定设备图上的标注。单纯的相关技术可只关联时间节点，不占用标注。例如 [OFDM 相关节点](preview/ofdm-links-mobile.png)合并了 802.11a/b、802.11g 和 Wi-Fi 4、5、6、6E、7。
-5. 通过 `index.html#features/条目键` 验证直达、刷新、重置和移动端排版，补充相关参考资料。
-
-[studio.js](studio.js) 和 [studio.css](studio.css) 负责参数对照、可选图形、滑块和信标差异筛选。[explore.js](explore.js) 和 [explore.css](explore.css) 负责阅读路线、目录筛选、演进趋势、代际图表和场景入口。`node --test tests/studio.test.cjs` 可检查发送时间轴、位图回绕、漫游信号和图表单位。运行 `node --test tests/*.test.cjs` 可执行全部模型测试。
-
-OFDM 的时域、频谱与取样交互在 [ofdm.js](ofdm.js)，共用布局和波形图样式见 [experiments.css](experiments.css)。运行 `node --test tests/ofdm.test.cjs` 可验证子载波间隔、正交性、波形叠加与频偏泄漏。
-
-OFDMA 和 MU-MIMO 的调度图与交互在 [multiuser.js](multiuser.js) 和 [multiuser.css](multiuser.css)，保护间隔、可展开示例与帧交换流程见 [radio.js](radio.js) 和 [radio.css](radio.css)。运行 `node --test tests/multiuser.test.cjs` 可验证 RU 速率与填充、空间流调度和 CSMA/CA 终端跟踪。三个条目的内容与别名在 [topics.js](topics.js) 中维护。
-
-四个速率页面由 [rate.js](rate.js) 和 [rate.css](rate.css) 实现。整带计算器与 OFDMA 示例共用 MCS 表和 `phyRate()`。修改公式或地址参数后，可在项目根目录运行 `node --test tests/rate.test.cjs` 校验所有可选组合和跨页参数。浏览网站本身无需 Node.js。
-
-聚合和重传示例由 [aggregation.js](aggregation.js) 和 [aggregation.css](aggregation.css) 实现。`simulateBatch()` 复用物理层速率模型。可运行 `node --test tests/aggregation.test.cjs` 校验帧长、耗时、重传范围和位图。地址中的前五个参数依次为每份字节数、每组报文数、首发错误位掩码（最低位对应 A）、首组起始序列号和速率预设索引。下划线后可选的参数记录发送方式、传输层协议、自定义 PHY 参数及百分比视图。
-
-[throughput.js](throughput.js) 和 [throughput.css](throughput.css) 负责逐项损耗图和实测对照。`node --test tests/throughput.test.cjs` 可核对 MAC 层与原聚合模型的一致性、超时与补发是否重复计费、TCP 反向报文耗时和应用层载荷。
-
-[csma.js](csma.js) 和 [csma.css](csma.css) 实现共享信道时间轴。`contentionRun()` 复用 `simulateBatch()` 返回的发送与补发序列。报文参数末尾可选的 `!3-1` 表示 3 台终端和种子 1，种子 0、1 对应两种预设开局。运行 `node --test tests/csma.test.cjs` 可校验倒计时、冻结与窗口变化、重传、链接还原和跨页面耗时。
-
-[rts.js](rts.js) 和 [rts.css](rts.css) 复用 CSMA/CA 的事件序列与播放器，并用两次 `throughputModel()` 计算保护开关的对照结果。链接可附加 `-h1` 等参数，`h` 表示 A、B 互相听不到，`v` 表示互相可听，末位 1 或 0 表示是否开启保护。运行 `node --test tests/rts.test.cjs` 核对错时起发、同槽碰撞、NAV、计时与跨页参数。
-
-### 增加年代与分支
-
-- 在 `timeline` 中按时间插入新节点。保留已有 `id` 以兼容旧链接。默认显示的节点由 `app.js` 中的 `initial` 控制。
-- `art` 对应 [设备图集](assets/devices.png) 中从左到右、从上到下的 0 至 8 号插图。Wi-Fi 7 的主视图使用[高清单图](assets/router.png)。`hotPositions` 使用 720 × 500 的图板坐标。插图由内置 imagegen 制作，[生成提示词](assets/prompts.md) 可供延续画风。
-- 在 `branches` 中增加场景。每个 `rows` 条目依次填写标准编号、名称、频段、带宽和应用说明。
 
 ## 内容口径
 

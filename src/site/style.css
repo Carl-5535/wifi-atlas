@@ -84,7 +84,7 @@ nav a:hover,.refs-btn:hover,.search-btn:hover{color:var(--hot)}
 .r2{stroke-dasharray:2 4}
 .r3{opacity:.55}
 .device-shadow{position:absolute;left:18%;top:64%;width:61%;height:21%;transform:rotate(6deg);background:radial-gradient(closest-side,#3325132b,transparent);filter:blur(9px)}
-.device{display:block;width:72px;aspect-ratio:1;background:url(assets/devices.png) var(--x) var(--y)/300% 300% no-repeat;mix-blend-mode:multiply;pointer-events:none}
+.device{display:block;width:72px;aspect-ratio:1;background:url(../../assets/devices.png) var(--x) var(--y)/300% 300% no-repeat;mix-blend-mode:multiply;pointer-events:none}
 .plate .device,.main-device{position:absolute;pointer-events:none;mix-blend-mode:normal;filter:contrast(1.035)}
 .plate .device,.plate .underlay{position:absolute;width:55%;top:7.8%;left:22.5%;aspect-ratio:1}
 .plate .underlay{background:white}

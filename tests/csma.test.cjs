@@ -1,11 +1,9 @@
 // Run from the repository root with node --test tests/csma.test.cjs.
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {readFileSync}=require('node:fs');
-const {join}=require('node:path');
 const {runInNewContext}=require('node:vm');
-const source=['rate.js','aggregation.js','throughput.js','csma.js']
-  .map(file=>readFileSync(join(__dirname,'..',file),'utf8')).join('\n');
+const {readScripts}=require('./site-files.cjs');
+const source=readScripts('labs/rate','labs/aggregation','labs/throughput','labs/csma');
 const {csmaState,csmaHash,aggregationHash,aggregationState,throughputModel,nextWindow,useTrafficLink}=runInNewContext(
   source+'\n({csmaState,csmaHash,aggregationHash,aggregationState,throughputModel,nextWindow,useTrafficLink})',
   {document:{addEventListener(){}}}

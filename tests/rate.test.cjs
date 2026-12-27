@@ -1,11 +1,9 @@
 // Run with node --test tests/rate.test.cjs. No browser or packages needed.
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {readFileSync}=require('node:fs');
-const {join}=require('node:path');
 const {runInNewContext}=require('node:vm');
-
-const source=readFileSync(join(__dirname,'..','rate.js'),'utf8');
+const {readScripts}=require('./site-files.cjs');
+const source=readScripts('labs/rate');
 const {phyRate,rateNumber,rateHash,rateState}=runInNewContext(
   source+'\n({phyRate,rateNumber,rateHash,rateState})',
   {document:{addEventListener(){}}}

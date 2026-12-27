@@ -1,10 +1,11 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {readFileSync}=require('node:fs');
-const {join}=require('node:path');
 const {runInNewContext}=require('node:vm');
-const source=['icons','data','topics','beacon','explore','catalog','rate','aggregation','labs','observations']
-  .map(file=>readFileSync(join(__dirname,'..',file+'.js'),'utf8')).join('\n');
+const {readScripts}=require('./site-files.cjs');
+const source=readScripts(
+  'site/icons','content/data','content/topics','labs/beacon','pages/explore','pages/catalog',
+  'labs/rate','labs/aggregation','labs/labs','content/observations'
+);
 const {stageTopics,spectrumPlan,generationKeys,generationGroups,catalogHash,readCatalog,catalogIds,courseOrder,beaconTopics,
   studyPaths,scenarioIds,features,chapters,searchRoutes,pathContent,aggregationState,trafficLink,linkKey}=runInNewContext(
   source+'\n({stageTopics,spectrumPlan,generationKeys,generationGroups,catalogHash,readCatalog,catalogIds,courseOrder,beaconTopics,studyPaths,scenarioIds,features,chapters,searchRoutes,pathContent,aggregationState,trafficLink,linkKey})',

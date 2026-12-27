@@ -1,8 +1,8 @@
 // Plain source URLs in HTML/Markdown, or a shared base plus a literal in lesson scripts.
-const {readdirSync,readFileSync}=require('node:fs');
+const {readdirSync}=require('node:fs');
 const {join}=require('node:path');
+const {root,readSiteFile,sourceFiles}=require('./site-files.cjs');
 const sources=require('./source-links.json');
-const root=join(__dirname,'..');
 
 function rawUrl(base){
   const github=base.match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/blob\/(v\d+(?:\.\d+)+|[a-f0-9]{40})\/([\w./-]+)$/);
@@ -19,9 +19,9 @@ function range(fragment,gitiles){
 }
 
 function localLinks(){
-  const files=['README.md','index.html',...readdirSync(root).filter(f=>f.endsWith('.js')),
+  const files=['README.md','index.html',...sourceFiles().filter(f=>f.endsWith('.js')),
     ...readdirSync(join(root,'docs')).filter(f=>f.endsWith('.md')&&f!=='coverage.md').map(f=>'docs/'+f)];
-  const texts=files.map(file=>[file,readFileSync(join(root,file),'utf8')]);
+  const texts=files.map(file=>[file,readSiteFile(file)]);
   const bases=new Map(),links=new Map();
   for(const [file,text] of texts){
     if(!file.endsWith('.js')) continue;

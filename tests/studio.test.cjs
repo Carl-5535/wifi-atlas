@@ -1,11 +1,8 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {readFileSync}=require('node:fs');
-const {join}=require('node:path');
 const {runInNewContext}=require('node:vm');
-
-const source=['rate','aggregation','studio','explore']
-  .map(file=>readFileSync(join(__dirname,'..',file+'.js'),'utf8')).join('\n');
+const {readScripts}=require('./site-files.cjs');
+const source=readScripts('labs/rate','labs/aggregation','labs/studio','pages/explore');
 const labState={bytes:512,group:4,loss:68,ssn:4092,speed:0};
 const {simulateBatch,batchTransmissions,transmissionIndex,aggregationDetail,roamSignal,specLabel,specValue}=runInNewContext(
   source+'\n({simulateBatch,batchTransmissions,transmissionIndex,aggregationDetail,roamSignal,specLabel,specValue})',

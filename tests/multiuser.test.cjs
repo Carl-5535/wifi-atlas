@@ -1,10 +1,8 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {readFileSync}=require('node:fs');
-const {join}=require('node:path');
 const {runInNewContext}=require('node:vm');
-const source=['rate','aggregation','throughput','csma','rts','multiuser']
-  .map(file=>readFileSync(join(__dirname,'..',file+'.js'),'utf8')).join('\n');
+const {readScripts}=require('./site-files.cjs');
+const source=readScripts('labs/rate','labs/aggregation','labs/throughput','labs/csma','labs/rts','labs/multiuser');
 const {allocationModel,mimoSchedule,csmaAttempts,stationPhase,throughputModel,rtsState}=runInNewContext(
   source+'\n({allocationModel,mimoSchedule,csmaAttempts,stationPhase,throughputModel,rtsState})',
   {document:{addEventListener(){}}}

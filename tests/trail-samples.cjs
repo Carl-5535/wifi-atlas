@@ -1,10 +1,12 @@
 // Fixtures for local inspections only. No captures, local identity or radio APIs.
-const {readFileSync}=require('node:fs');
-const {join}=require('node:path');
 const {runInNewContext}=require('node:vm');
-const source=['icons','data','topics','rate','frames','case-models','exchanges','operation-examples','packet-examples','access-trails','delivery-trails','link-trails',
-  'discovery-trails','spectrum-trails','queue-trails','signal-trails','performance-trails','trails'
-].map(n=>readFileSync(join(__dirname,'..',n+'.js'),'utf8')).join('\n');
+const {readScripts}=require('./site-files.cjs');
+const source=readScripts(
+  'site/icons','content/data','content/topics','labs/rate','frames/frames','cases/case-models',
+  'frames/exchanges','frames/operation-examples','frames/packet-examples','trails/access-trails',
+  'trails/delivery-trails','trails/link-trails','trails/discovery-trails','trails/spectrum-trails',
+  'trails/queue-trails','trails/signal-trails','trails/performance-trails','trails/trails'
+);
 const study=runInNewContext(source+'\n({trailIndex,trailView,trailModel,accessFrame,eapolPacket,protectedNotice,delimiterCrc,aggregateStream,setupLink,linkAction,capabilityFrame,transitionPacket,reportPrefix,wifiCrc,cckSymbol})',{document:{addEventListener(){}}});
 module.exports=study;
 if(require.main===module){

@@ -1,9 +1,8 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {readFileSync}=require('node:fs');
-const {join}=require('node:path');
 const {runInNewContext}=require('node:vm');
-const source=['data','topics','rate','frames','case-models','case-view'].map(n=>readFileSync(join(__dirname,'..',n+'.js'),'utf8')).join('\n');
+const {readScripts}=require('./site-files.cjs');
+const source=readScripts('content/data','content/topics','labs/rate','frames/frames','cases/case-models','cases/case-view');
 const {studyCase,caseIndex,features,caseStudyView,noticeFrame,hexBytes,tailModel,roamModel,edcaModel}=runInNewContext(
   source+'\n({studyCase,caseIndex,features,caseStudyView,noticeFrame,hexBytes,tailModel,roamModel,edcaModel})',
   {document:{addEventListener(){}},icon:()=>''});

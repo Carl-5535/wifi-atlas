@@ -1,11 +1,9 @@
 // Run with node --test tests/rts.test.cjs. Uses the same scripts as the site.
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {readFileSync}=require('node:fs');
-const {join}=require('node:path');
 const {runInNewContext}=require('node:vm');
-const source=['rate','aggregation','throughput','csma','rts']
-  .map(file=>readFileSync(join(__dirname,'..',file+'.js'),'utf8')).join('\n');
+const {readScripts}=require('./site-files.cjs');
+const source=readScripts('labs/rate','labs/aggregation','labs/throughput','labs/csma','labs/rts');
 const {rtsState,rtsHash,csmaState,csmaHash,aggregationState,aggregationHash,throughputModel,useTrafficLink,rtsPair,rtsSnapshot}=runInNewContext(
   source+'\n({rtsState,rtsHash,csmaState,csmaHash,aggregationState,aggregationHash,throughputModel,useTrafficLink,rtsPair,rtsSnapshot})',
   {document:{addEventListener(){}}}

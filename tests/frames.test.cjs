@@ -1,10 +1,9 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {readFileSync}=require('node:fs');
-const {join}=require('node:path');
 const {runInNewContext}=require('node:vm');
-const source=readFileSync(join(__dirname,'..','frames.js'),'utf8');
-const guide=readFileSync(join(__dirname,'..','docs','6ghz-discovery.md'),'utf8');
+const {readScripts,readSiteFile}=require('./site-files.cjs');
+const source=readScripts('frames/frames');
+const guide=readSiteFile('docs/6ghz-discovery.md');
 const {discoveryFrame,discoverySchedule,hexBytes,wifiCrc}=runInNewContext(
   source+'\n({discoveryFrame,discoverySchedule,hexBytes,wifiCrc})',{document:{addEventListener(){}}});
 const get=(frame,key)=>frame.fields.find(f=>f.key===key);

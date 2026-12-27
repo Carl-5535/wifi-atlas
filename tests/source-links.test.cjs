@@ -12,9 +12,10 @@ test('lesson and documentation line links match the pinned inventory in both dir
 test('an incorrect assembled URL and an orphaned reference report their locations',()=>{
   const links=localLinks();
   const valid=header+'#L925-L938';
+  const locations=links.get(valid);
   assert.ok(links.delete(valid));
-  links.set(header+'#L844-L857',['topics.js:80']);
-  assert.throws(()=>checkInventory(links),/topics\.js:80.*#L844-L857\nUnused source: .*#L925-L938/);
+  links.set(header+'#L844-L857',locations);
+  assert.throws(()=>checkInventory(links),/src\/content\/topics\.js:\d+.*#L844-L857\nUnused source: .*#L925-L938/);
 });
 
 test('raw sources use the selected revision, never a moving branch',()=>{

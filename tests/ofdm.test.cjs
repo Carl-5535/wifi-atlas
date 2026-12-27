@@ -1,9 +1,8 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {readFileSync}=require('node:fs');
-const {join}=require('node:path');
 const {runInNewContext}=require('node:vm');
-const ofdm=runInNewContext(readFileSync(join(__dirname,'..','ofdm.js'),'utf8')+'\nofdmModel',
+const {readScripts}=require('./site-files.cjs');
+const ofdm=runInNewContext(readScripts('labs/ofdm')+'\nofdmModel',
   {document:{addEventListener(){}}});
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' != '+b);
 
