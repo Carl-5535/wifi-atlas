@@ -136,12 +136,18 @@ function triggerFrame(v) {
   const g='控制头',h='公共信息';
   add(g,'fc','Frame Control',[36,0],'类型 1、子类型 2，帧类型为 Trigger。具体用途还要看 Common Info 的最低四位。');
   add(g,'duration','Duration/ID',[0,3],'示例预留 768 μs，包含后续交换的预算。此处不模拟完整 TXOP。');
-  add(g,'ra','Receiver Address',broadcastAddr,'本例一次调度两台终端，使用广播接收地址。是否轮到自己需查 AID12。',byOrder);
+  add(g,'ra','Receiver Address',broadcastAddr,'广播接收地址。是否有资格发送还需检查用户信息中的 AID12。',byOrder);
   add(g,'ta','Transmitter Address',exampleAp,'AP 在下行发出 Trigger，被选中的终端随后在上行发 HE TB。',byOrder);
   add(h,'length','Common Info · B0–15',wireLE(480*16,2),'B0–3 为 0，Basic Trigger。B4–15 为 UL Length 480，供响应方填写 L-SIG 长度，不能直接当成载荷字节数或微秒。');
   add(h,'uplink','Common Info · B16–31',[shared?146:18,128],`B16 无后续触发指示，B17 要求侦听，B18–19 为 0（20 MHz），B20–21 为 1（2× LTF、GI 1.6 μs）。B22 为 0，B23–25 取 ${+shared}。B26–27 清零。B28–33 的功率值跨到下一段。`,undefined,16);
   add(h,'power','Common Info · B32–47',[2,0],'连同上段最高四位，B28–33 取 40，AP 发射功率编码为 40 − 20 = 20 dBm。B34–35 填充因子编码和 B36 扩展消歧位清零。',undefined,32);
   add(h,'reserved','Common Info · B48–63',[192,127],'B37–52 的空间复用字段均取 0，B53 Doppler 为 0，B54–62 的 HE-SIG-A2 保留字段全置 1，B63 为 0。',undefined,48);
+  if(v===3){
+    add('随机接入','raUser','User Info',wireLE(53*2**13+2**21+2**26+2**31+50*2**32,5),
+      'B0～11 AID12 为 0，已关联终端可随机接入。B13～19 是起始编号 53，B26～30 编码 1 表示连续两块。B31 置位，本例没有更多随机块。');
+    add('随机接入','basicA','Basic Trigger Dependent User Info',[0],'Basic 触发的附加用户信息，本例全零。',oneByte);
+    return finish(true);
+  }
   for (let i=0;i<2;i++) {
     const user=i?'B':'A',group='用户 '+user,aid=i+3,ru=shared?61:53+(swap?1-i:i),start=shared?i:0;
     // Five little-endian octets, avoiding the 32-bit truncation of JS shifts.

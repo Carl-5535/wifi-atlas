@@ -27,7 +27,8 @@ const trailIndex={
   blockack:['窗口与多 TID 确认',ackTrail,0],
   ofdma:['上行触发与确认',scheduleTrail,0,[0,2]],mu:['探测反馈与用户分流',scheduleTrail,3,[1,3]],
   mlo:['从建链到链路切换',multiLinkTrail,0],
-  bss:['双方能力如何取交集',associationTrail,0],roam:['从邻居建议到 FT',handoffTrail,0]
+  bss:['双方能力如何取交集',associationTrail,0],roam:['从邻居建议到 FT',handoffTrail,0],
+  ...Object.fromEntries(Object.entries(extraLessons).map(([id,p])=>[id,[p.heading,(_,c)=>lessonProcess(p,c),0]]))
 };
 const trailKeywords={
   psc:'Preferred Scanning Channel 扫描表',ftm:'Follow Up Dialog Token 时钟偏差 RTT',
@@ -124,6 +125,13 @@ function trailStepIcon(step,calculation) {
 }
 function trailButton(step,i,trail) {
   const number=String(i+1).padStart(2,'0');
+  if(trail.ledger){
+    const status=step.warn?' · 异常':'';
+    return `<button data-trail-step="${i}" aria-pressed="${trail.index===i}" class="${step.warn?'interrupted':''}">
+      <span>${icon(trailStepIcon(step,trail.calculation),15)}${number}</span>
+      <b>${step.label}${step.frame?icon('field',14):''}</b><small>${step.role}</small>
+      <em>${step.value}${status}</em></button>`;
+  }
   const warning=step.warn?`class="interrupted" aria-label="${number} ${step.label}，异常"`:'';
   return `<button data-trail-step="${i}" aria-pressed="${trail.index===i}" ${warning}>
     <span>${icon(trailStepIcon(step,trail.calculation),15)}${number}</span>${step.label}</button>`;
@@ -140,8 +148,8 @@ function trailView(id,state) {
     <div class="trail-options">${trailChoices('mode',t.modes,mode,id)}${trailChoices('condition',t.conditions,t.condition)}</div>
     <div class="trail-canvas">
       ${t.seq?trailSequence(t):''}
-      ${t.figure}
-      <div class="trail-route" role="group" aria-label="按先后选择步骤">${steps.map((s,i)=>trailButton(s,i,t)).join('')}</div>
+      ${t.ledger?`<div class="ledger-title"><b>${t.figure}</b><small>点选步骤${steps.some(s=>s.frame)?' · '+icon('field',14)+' 可查报文':''}</small></div>`:t.figure}
+      <div class="trail-route${t.ledger?' ledger-steps':''}" role="group" aria-label="按先后选择步骤">${steps.map((s,i)=>trailButton(s,i,t)).join('')}</div>
       <div class="trail-detail" role="status">
         <div class="trail-stamp"><b>${trailRole(a.role)}</b><span>${a.value}</span></div>
         <p>${a.note}</p>
@@ -158,7 +166,7 @@ function trailView(id,state) {
     ${show?`<div class="trail-reader">${wireInspector(frame,state.field||a.key,state.selectedOctet??a.byte,state.wirePart)}</div>`:''}
     ${t.costs?trailCosts(t):''}
     <div class="case-takeaway">${icon('info',19)}${t.result}</div>
-    <p class="wire-note">${t.limit}</p>${caseSources(t.refs)}`;
+    <p class="wire-note">${t.limit}</p>${t.basis?`<p class="wire-note"><b>查阅依据</b>　${t.basis}</p>`:''}${caseSources(t.refs)}`;
 }
 function handleTrail(root,el,keyboard) {
   const host=root.querySelector('.protocol-trail'),d=el.dataset,id=root.dataset.lesson;

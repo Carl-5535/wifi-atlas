@@ -132,6 +132,7 @@ function renderStudio(root,input) {
   } else lab.replaceChildren(view.content);
   root.querySelector('.beacon-view').innerHTML=beaconView(id);
   mountStudio(root);
+  saveLessonSettings(id);
 }
 document.addEventListener('input',event=>{
   const input=event.target, root=input.closest('.lesson');

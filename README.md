@@ -13,7 +13,7 @@
 | 页面 | 直接打开的示例 | 读者可以做什么 |
 | --- | --- | --- |
 | 演进历程 | [从 1997 年开始](index.html#timeline/legacy) | 切换到[规格趋势](preview/trend.png)，点选柱条查看对应年代的设备和技术 |
-| 技术图谱 | [全部技术](index.html#features) | 按 9 个分类浏览 49 个条目，切换紧凑列表，筛选 21 个带信标对照的条目 |
+| 技术图谱 | [全部技术](index.html#features) | 按 11 个分类浏览 73 个条目，切换紧凑列表，筛选 22 个带信标对照的条目 |
 | 代际对比 | [Wi-Fi 6 与 Wi-Fi 7](index.html#compare/ax,be) | 选取常用组合、交换位置、对比[峰值和带宽](preview/compare.png)，也可只看差异 |
 | 应用分支 | [物联网](index.html#branches/iot) | 在四种[应用场景](preview/branches.png)中挑选感兴趣的问题，跳转到相关技术页 |
 
@@ -21,7 +21,7 @@
 
 ## 交互式技术页
 
-49 个技术页都可以先看一个小例子。打开 [OFDMA](index.html#features/ofdma)，切换「轮流发」和「同时发」，看三台手机收到各自的消息需要几轮。点「概念对照」可比较 OFDM、OFDMA、MU-MIMO 和 Multi-RU。图下的追问解释少发几轮为什么不保证更快。
+73 个技术页都可以先看一个小例子，共有 166 种演示条件和 31 组概念对照。打开 [OFDMA](index.html#features/ofdma)，切换「轮流发」和「同时发」，看三台手机收到各自的消息需要几轮。点「概念对照」可比较 OFDM、OFDMA、MU-MIMO 和 Multi-RU。图下的追问解释少发几轮为什么不保证更快。
 
 [桌面首屏](preview/intro-ofdma.png) · [手机首屏](preview/intro-ofdma-mobile.png) · [信号变弱与降档](preview/intro-mcs-mobile.png) · [概念对照](preview/concepts-mobile.png) · [按问题搜索](preview/search-mobile.png)
 
@@ -31,7 +31,7 @@
 
 按代际打开 [Wi-Fi 4](index.html#features/gen/n)、[Wi-Fi 5](index.html#features/gen/ac)、[Wi-Fi 6](index.html#features/gen/ax)、[Wi-Fi 6E](index.html#features/gen/axe)、[Wi-Fi 7](index.html#features/gen/be)、[Wi-Fi 8 草案](index.html#features/gen/bn)。目录先列变化，再列沿用和通用机制。筛选 [Wi-Fi 6 的 Beacon 对照](index.html#features/gen/ax/beacon/compact) 后，可进入详情再用面包屑或浏览器后退返回。[查看代际目录](preview/generation.png)
 
-从[技术图谱](index.html#features)选择 12 条场景路径中的任意一条。路径链接、[技术卡片](preview/topic-cards.png)和技术页标题使用相同的[技术图标](preview/topic-icons.png)，切换到紧凑列表时也能看到。从编号链接进入后，面包屑显示路径进度，页底按当前场景切换步骤。返回图谱时保留选择。[查看手机布局](preview/topics-mobile.png)
+从[技术图谱](index.html#features)选择 18 条场景路径中的任意一条。路径链接、[技术卡片](preview/topic-cards.png)和技术页标题使用相同的[技术图标](preview/topic-icons.png)，切换到紧凑列表时也能看到。从编号链接进入后，面包屑显示路径进度，页底按当前场景切换步骤。返回图谱时保留选择。[查看手机布局](preview/topics-mobile.png)
 
 | 从遇到的问题开始 | 直接打开 |
 | --- | --- |
@@ -39,16 +39,32 @@
 | 多台设备和邻居共用信道 | [信道竞争](index.html#features/path/airtime) · [密集部署](index.html#features/path/dense) · [多用户传输](index.html#features/path/users) |
 | 连接速率与应用体验 | [信号变弱](index.html#features/path/signal) · [聚合与重传](index.html#features/path/packets) · [下载慢](index.html#features/path/slow) |
 | 唤醒、并发和延迟 | [待机耗电](index.html#features/path/sleep) · [双频并发](index.html#features/path/links) · [通话卡顿](index.html#features/path/latency) |
+| 看得见网络却连不上、邻居抢信道、加了节点反而慢 | [双向覆盖](index.html#features/path/coverage) · [邻频干扰](index.html#features/path/overlapping) · [中继降速](index.html#features/path/relay) |
+| 数据有错、信号会变、设备怎样加入网络 | [传输出错](index.html#features/path/errors) · [信号变化](index.html#features/path/wave) · [自动入网](index.html#features/path/join) |
 
 「下载慢」使用同一组无线参数和报文。修改 PHY 后，点计算器的吞吐量链接可继续带入新的速率。
 
 进入带有「保存对照」的页面时，可以记下主实验参数，调整图表后并排查看结果，再用「恢复参数」回到之前的状态。对照只保留在当前页面，重置、刷新或离开页面就会清除。配套实验单独设置参数，也可单独重置。带 Beacon 的页面可以直接跳到字段表，表中存在相同项时可以选择「只看差异」。
 
+### 新增的三组技术
+
+| 先看一个现象 | 可以继续比较的技术 |
+| --- | --- |
+| 第一组 · [多加一个节点，时间花在哪里？](preview/intro-mesh.png) | [Mesh 回程](index.html#features/mesh) · [2.4 GHz 信道重叠](index.html#features/overlap) · [同频与邻频干扰](index.html#features/interference) · [双向链路预算](index.html#features/budget) · [路径损耗](index.html#features/pathloss) · [空口公平](index.html#features/fairness) · [单帧确认与去重](index.html#features/retry) · [三地址与四地址](index.html#features/macaddr) · [广播、组播与单播](index.html#features/multicast) · [信标与 TSF](index.html#features/tsf) |
+| 第二组 · [两条路只差三厘米，信号怎么变了？](preview/intro-fading-mobile.png) | [多径衰落](index.html#features/fading) · [前导码](index.html#features/preamble) · [信道估计与均衡](index.html#features/equalizer) · [前向纠错](index.html#features/fec) · [STBC](index.html#features/stbc) · [DCM](index.html#features/dcm) · [EVM](index.html#features/evm) · [CSI](index.html#features/csi) |
+| 第三组 · [两次测量有差别，能说明什么？](preview/intro-sensing-mobile.png) | [Wi-Fi 感知](index.html#features/sensing) · [UORA](index.html#features/uora) · [R-TWT](index.html#features/rtwt) · [DPP 扫码配网](index.html#features/dpp) · [Passpoint](index.html#features/passpoint) · [随机 MAC](index.html#features/privacy) |
+
+- [手机端的确认与重传](preview/intro-retry-mobile.png)把「数据丢了」换成「回话丢了」，看同一条消息为什么能发两次、只交付一次。
+- [双向链路预算实验](preview/budget-lab.png)把两端发射功率分开调，分别计算手机和路由器还差多少才能听清。
+- [UORA 收发步骤](preview/trail-uora.png)把触发帧里的分配与手机本地的退避计数分开。点「报文解析」，在[协议树](preview/packet-uora.png)中核对 AID12 和随机接入块数。
+
+新增 24 项中，13 项附合成报文或接收元数据，另 11 项用频谱、波形、计算或教学日志说明。感知示例比较两次报告中的五个频点。报告缺失时不计算变化，测量设置和实例编号只在日志中配对。
+
 ### 逐步核对一次收发或计算
 
-48 个技术页在过程层开头提供逐步讲解。RNR 页的发现过程由主实验「从一个频段发现另一个频段」中的时序图承载，报文解析提供 13/16 B 邻居记录变体。例如在 [MLO 详情页](preview/lesson-mlo.png)点「从建链到链路切换」，可直接查看[每一步的收发方向和判断依据](preview/trail-mlo.png)。附有报文时，点「报文解析」展开本步的关键字段。可以切换条件，也可单独重置，主实验参数保持不变。
+72 个技术页在过程层开头提供逐步讲解。RNR 页的发现过程由主实验「从一个频段发现另一个频段」中的时序图承载，报文解析提供 13/16 B 邻居记录变体。例如在 [MLO 详情页](preview/lesson-mlo.png)点「从建链到链路切换」，可直接查看[每一步的收发方向和判断依据](preview/trail-mlo.png)。附有报文时，点「报文解析」展开本步的关键字段。可以切换条件，也可单独重置，主实验参数保持不变。
 
-步骤的橙色底线标出当前选择，三角符号和虚线边框标出异常。路由器和手机图标标出收发双方。字段旁的橙色短条表示它在当前示例字节中的位置，精确范围看「偏移」。展开字节后，阅读器内的位置条会随所选字段变化。
+步骤的橙色底线或左侧色条标出当前选择，三角符号和虚线边框标出异常。路由器和手机图标标出收发双方。字段旁的橙色短条表示它在当前示例字节中的位置，精确范围看「偏移」。展开字节后，阅读器内的位置条会随所选字段变化。
 
 | 专题 | 可以对照的现象 |
 | --- | --- |
@@ -84,7 +100,7 @@
 
 需要复核编码时，点「查看原始字节」展开 Packet Bytes。橙色标出字段，深框圈出所选字节。选择子字段后，位图另标相关位。点字节、偏移下拉框或完整字段表，可反向定位协议树。点「返回所选字段」继续阅读中文解读。UPR 还可比较只见一帧、连续监听和收到请求后三种记录。
 
-29 个技术页提供独立合成报文，另有 FD、UPR 的时间轴和 CSMA/CA 的 WMM 报文。TWT 页同时提供 TIM 与个体 TWT 协商。共 32 页有独立或实验内的报文入口。其他技术页中的收发步骤有报文或接收元数据时也共用同一套解析。Beacon 筛选只统计有信标对照表的页面，二者范围不同。
+29 个技术页提供独立合成报文，另有 FD、UPR 的时间轴和 CSMA/CA 的 WMM 报文。TWT 页同时提供 TIM 与个体 TWT 协商。共 32 页有独立或实验内的报文入口。计入收发步骤中的报文和接收元数据后，共有 53 个页面使用同一套解析。Beacon 筛选只统计有信标对照表的页面，二者范围不同。
 
 | 从哪里打开 | 可以核对的变化 |
 | --- | --- |
@@ -107,17 +123,17 @@
 
 拖动 [PSC 频块](index.html#features/psc) 或 [FTM 手机距离](index.html#features/ftm) 可连续查看数值变化。[256-QAM](index.html#features/qam256) 支持点选星座图和方向键移动。[漫游](index.html#features/roam) 的路线、信号变化和切换位置是教学示例，实际行为取决于终端策略和环境。
 
-当前共有 9 类、49 项技术。每项都有独立地址，可直接在浏览器收藏或分享。示意图根据本地选择即时更新，不读取真实网络数据。
+当前共有 11 类、73 项技术。每项都有独立地址，可直接在浏览器收藏或分享。示意图根据本地选择即时更新，不读取真实网络数据。
 
 - [6 GHz 发现](index.html#features/group/discovery) 包含 PSC、RNR、FILS Discovery 和 UPR。
-- [定位与测距](index.html#features/group/location) 通过 [802.11mc · FTM](index.html#features/ftm) 演示往返时间与距离的关系，区分模拟测距和匿名信标样本。[查看测距预览](preview/ftm.png)
+- [定位与感知](index.html#features/group/location) 通过 [802.11mc · FTM](index.html#features/ftm) 演示往返时间与距离的关系，区分模拟测距和匿名信标样本。[查看测距预览](preview/ftm.png)
 - [信道与频谱](index.html#features/group/spectrum) 展示主信道、宽信道中心、DFS 及选频方式。打开 [CSA 信道切换公告](index.html#features/csa) 可逐帧查看切换时机、发送限制与公告字节。[查看切换预览](preview/csa.png)
 - [网络与接入](index.html#features/group/access) 介绍 SSID、BSS、多 BSSID 通告、速率集、CSMA/CA、RTS/CTS 与漫游。
 - [安全与认证](index.html#features/group/security) 对照 WPA2、WPA3、RSN 和 PMF。
 - [天线与链路](index.html#features/group/spatial)、[多用户调度](index.html#features/group/resource)和[调制与编码](index.html#features/group/modulation) 展示多链路、资源分配及信号传输。
 - [速率与吞吐量](index.html#features/group/rate) 从调制、符号时长和空间流算出物理层速率，再比较聚合、确认与重传对有效吞吐量的影响。
 
-21 个页面带有 Beacon 对照。橙色列显示当前选择，带下划线的列名可以切换。没有对应开关位的机制会展示相关元素、独立帧或选频结果。表中只列说明原理所需的字段，位编号从 0 开始。字段定义可查阅 [IEEE 802.11 公开头文件](https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h)和 [Wireshark 解析器](https://github.com/wireshark/wireshark/blob/master/epan/dissectors/packet-ieee80211.c)。
+22 个页面带有 Beacon 对照。橙色列显示当前选择，带下划线的列名可以切换。没有对应开关位的机制会展示相关元素、独立帧或选频结果。表中只列说明原理所需的字段，位编号从 0 开始。字段定义可查阅 [IEEE 802.11 公开头文件](https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h)和 [Wireshark 解析器](https://github.com/wireshark/wireshark/blob/master/epan/dissectors/packet-ieee80211.c)。
 
 ### 从 OFDM 到多用户传输
 
@@ -208,6 +224,7 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 | 全站导航、搜索、配色和图标 | [src/site/](src/site/) | [app.js](src/site/app.js) · [style.css](src/site/style.css) · [icons.js](src/site/icons.js) |
 | 时间轴、技术分组、正文和观察依据 | [src/content/](src/content/) | [data.js](src/content/data.js) · [topics.js](src/content/topics.js) · [observations.js](src/content/observations.js) |
 | 代际和场景筛选、技术卡片、详情布局 | [src/pages/](src/pages/) | [catalog.js](src/pages/catalog.js) · [explore.js](src/pages/explore.js) · [learn.js](src/pages/learn.js) · [learn.css](src/pages/learn.css) |
+| 分层演示、参数实验与过程 | [src/lessons/](src/lessons/) | [覆盖与交付](src/lessons/air.js) · [信号与编码](src/lessons/signals.js) · [接入与感知](src/lessons/services.js) · [模型与参数](src/lessons/engine.js) · [示例报文](src/frames/lesson-packets.js) · [测试](tests/lessons.test.cjs) |
 | 简明演示、概念对照与日常问法 | [src/content/](src/content/) · [src/pages/](src/pages/) | [示例数据](src/content/primers.js) · [交互](src/pages/primer.js) · [样式](src/pages/primer.css) · [搜索](src/pages/search.js) · [测试](tests/primers.test.cjs) |
 | 主实验、参数对照、信标差异 | [src/labs/](src/labs/) | [labs.js](src/labs/labs.js) · [studio.js](src/labs/studio.js) · [beacon.js](src/labs/beacon.js) |
 | 场景配套实验 | [src/cases/](src/cases/) | [case-models.js](src/cases/case-models.js) 计算，[case-view.js](src/cases/case-view.js) 绘制，[cases.css](src/cases/cases.css) 控制布局 |
@@ -236,6 +253,7 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 
 整带速率计算器与 OFDMA 共用 MCS 表和 `phyRate()`。`simulateBatch()` 根据速率计算每批报文的发送和补发时间，`contentionRun()` 将这些事件排入共享信道时间轴。RTS/CTS 复用这条时间轴和播放器，分别调用 `throughputModel()` 比较开关保护的结果。
 
+- [同频回程](index.html#features/mesh/1-1)的两段数字分别选择连接方式和接入速率。[链路预算](index.html#features/budget/0-93-0)的三段数字分别对应手机发送选项、损耗 93 dB 和路由器发送选项。选项从 0 开始计数。重置后移除参数，简明演示和过程层始终各用独立输入。
 - [聚合示例](index.html#features/amsdu/512-4-12-100-0)的前五个参数依次为每份字节数、每组报文数、首发错误位掩码（最低位对应 A）、首组起始序列号和速率预设索引。下划线后可附加发送方式、传输层协议、自定义 PHY 参数和百分比视图。
 - [竞争示例](index.html#features/throughput/512-8-0-100-0!3-1)的 `!3-1` 表示 3 台终端和种子 1。种子 0、1 对应两种预设开局。
 - [隐藏节点示例](index.html#features/rts/512-8-0-100-0!2-17908-h1)的 `-h1` 中，`h` 表示 A、B 互相听不到，`v` 表示互相可听，末位 1 或 0 表示是否开启保护。
@@ -245,6 +263,8 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 修改界面或新增交互前，先阅读[页面与交互设计规范](docs/design.md)。修改后提供本地预览和变更说明，待仓库所有者明确通过 review 后再提交和推送。
 
 ### 增加技术条目
+
+若三层共用一套计算，可按 [Mesh 示例](src/lessons/air.js)在 [src/lessons/](src/lessons/) 中登记一个模型。`extraLessons` 自动生成目录资料、简明演示、主实验、固定算例和分步过程。仍需登记分类、图标、场景、搜索、概念对照与引用，补充测试。需要定制主实验或配套过程时，按下列文件分别登记。
 
 1. 在 [topics.js](src/content/topics.js) 的 `protocolTopics` 填写简称、中文标题、原理、读图提示、关联节点和检索别名。在 `syllabus` 对应分组列入条目键。已有时间轴内容可复用 [data.js](src/content/data.js) 的 `features` 条目。
 2. 在 [icons.js](src/site/icons.js) 的 `topicIcons` 登记图标，在 [catalog.js](src/pages/catalog.js) 和 [explore.js](src/pages/explore.js) 核对代际与场景归属。卡片、路径和详情共用同一个条目键。在 [primers.js](src/content/primers.js) 为它写一条简明说明、一个可切换示例和一个追问，再登记到适用的概念对照组。

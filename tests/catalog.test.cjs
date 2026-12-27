@@ -1,9 +1,9 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {runInNewContext}=require('node:vm');
-const {readScripts}=require('./site-files.cjs');
+const {readScripts,lessonFiles}=require('./site-files.cjs');
 const source=readScripts(
-  'site/icons','content/data','content/topics','labs/beacon','pages/explore','pages/catalog',
+  'site/icons','content/data',...lessonFiles,'content/topics','labs/beacon','pages/explore','pages/catalog',
   'labs/rate','labs/aggregation','labs/labs','content/observations'
 );
 const {stageTopics,spectrumPlan,generationKeys,generationGroups,catalogHash,readCatalog,catalogIds,courseOrder,beaconTopics,
@@ -112,7 +112,8 @@ test('each use case links to its canonical worked examples, including security a
   const withoutTrail=new Set(courseOrder);withoutTrail.delete('rnr');
   assert.deepEqual(new Set(Object.keys(trailIndex)),withoutTrail);
   const expected={discovery:'bss',airtime:'csma',dense:'acs',signal:'mcs',users:'ofdma',sleep:'twt',
-    roam:'roam',security:'rsn',links:'mlo',latency:'uhr',slow:'throughput',packets:'ampdu'};
+    roam:'roam',security:'rsn',links:'mlo',latency:'uhr',slow:'throughput',packets:'ampdu',
+    coverage:'budget',overlapping:'overlap',relay:'mesh',errors:'fec',wave:'sensing',join:'dpp'};
   assert.deepEqual(new Set(scenarioIds),new Set(Object.keys(expected)));
   for(const [name,lesson] of Object.entries(expected)){
     const index=scenarioIds.indexOf(name);

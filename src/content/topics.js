@@ -1,18 +1,21 @@
 // 学习目录按机制组织，时间轴继续保留每代的代表性技术。
 const syllabus = [
   ['discovery','6 GHz 发现','waves','终端去哪里找网络，在哪里收到线索？',['psc','rnr','fd','upr']],
-  ['location','定位与测距','locate','怎样用信号的往返时间估算两台设备之间的距离？',['ftm']],
-  ['spectrum','信道与频谱','bandwidth','接入点可以根据干扰情况选择信道，换信道前可通过 CSA 通知终端。',['band6','bw320','dfs','csa','acs','band5','dual','bond','wide']],
-  ['access','网络与接入','home','从网络名称、速率集到终端接入和切换。',['bss','mbssid','legacy','compat','csma','rts','roam']],
-  ['security','安全与认证','shield','区分身份认证、数据保护与管理帧保护。',['wpa2','wpa3','rsn','pmf']],
-  ['spatial','天线与链路','layers','对照单链路、多链路和多条空间流。',['mlo','siso','mimo','mu','uhr']],
-  ['resource','多用户调度','chip','设备如何分享频率、空间和时间？',['ofdma','mru','twt','mapc']],
-  ['modulation','调制与编码','grid','观察扩频、子载波和星座图怎样承载比特。',['dsss','cck','ofdm','qam64','qam256','qam1024','qam4096']],
+  ['location','定位与感知','locate','信号可以测量距离，也可以反映周围环境的变化。',['ftm','sensing']],
+  ['spectrum','信道与频谱','bandwidth','接入点可以根据干扰情况选择信道，换信道前可通过 CSA 通知终端。',['band6','bw320','dfs','csa','acs','band5','dual','bond','wide','overlap','interference']],
+  ['access','网络与接入','home','从网络名称、速率集到终端接入和切换。',['bss','mbssid','legacy','compat','csma','rts','roam','tsf','mesh']],
+  ['security','安全与认证','shield','区分身份认证、数据保护与管理帧保护。',['wpa2','wpa3','rsn','pmf','dpp','passpoint','privacy']],
+  ['spatial','天线与链路','layers','对照单链路、多链路和多条空间流。',['mlo','siso','mimo','mu','uhr','stbc']],
+  ['resource','多用户调度','chip','设备如何分享频率、空间和时间？',['ofdma','mru','twt','mapc','fairness','uora','rtwt']],
+  ['modulation','调制与编码','grid','观察扩频、子载波和星座图怎样承载比特。',['dsss','cck','ofdm','qam64','qam256','qam1024','qam4096','fec','dcm','evm']],
+  ['propagation','信号与传播','pulse','信号在路上怎样变化，接收机怎样还原它？',['budget','pathloss','fading','preamble','csi','equalizer']],
+  ['delivery','帧与交付','layers','看地址、确认与收件人，追踪一份消息的去向。',['macaddr','retry','multicast']],
   ['rate','速率与吞吐量','speed','固定物理层速率，对照聚合、确认和重传分别占用多少时间。',['mcs','gi','nss','phy','amsdu','ampdu','blockack','throughput']]
 ];
 
 // 简称、标题、原理、读图提示、关联的时间轴节点、检索别名
 const protocolTopics = {
+  ...Object.fromEntries(Object.entries(extraLessons).map(([id,p])=>[id,extraTopic(p)])),
   roam:['漫游','802.11k、v、r 与切换时延','终端决定何时换接入点。邻居报告可以缩小扫描范围，切换建议可以影响候选选择，快速过渡可以缩短重新接入的时间。','802.11k 的 Neighbor Report 列出候选 BSS 和信道。802.11v 的 BSS Transition Management（BTM）可向终端提出切换建议。802.11r 的 Fast BSS Transition（FT）要求双方支持兼容的安全配置和移动域。三者可分别使用，收到建议不能证明终端已经漫游。',['n','ac','ax','axe','be','bn'],'802.11k 802.11v 802.11r kvr 11k 11v 11r FT BTM 漫游断音 roam neighbor report 快速过渡'],
   rts: ['RTS/CTS','隐藏节点与信道预约','A 和 B 都能听到 AP，却可能听不到彼此。比较开启和关闭 RTS/CTS 时的碰撞次数、预约开销和应用吞吐量。','RTS（请求发送）和 CTS（允许发送）是两种控制帧。发送方先按 CSMA/CA 竞争信道，赢得机会后发出 RTS。AP 回送 CTS，旁听到 CTS 的终端根据 Duration 更新网络分配向量（NAV），在预约期内推迟发送。RTS 也可能碰撞。实际网络中是否启用保护，还取决于帧长、设备策略和信道条件。',['legacy','n','ac','ax','be'],'RTS/CTS RTS CTS RTSCTS Request to Send Clear to Send 隐藏节点 隐藏终端 隐蔽站 Hidden Node Hidden Terminal 预约 虚拟载波侦听 NAV Duration 碰撞 吞吐量'],
   csma: ['CSMA/CA','载波侦听与冲突避免','终端只在信道空闲时倒数。改变终端数量和初始退避值，逐时隙检查冻结、碰撞与重传。','终端通过物理载波侦听和虚拟载波侦听（NAV）判断信道忙闲。需要退避时，它从 0 到 CW 的整数中随机选一个，只在满足等待条件后的完整空闲时隙里递减。别的终端占用信道时，保留剩余计数。发送失败的一方扩大竞争窗口，重新抽取退避值。',['n','ac','ax','be'],'CSMA/CA CSMACA CSMA CA DCF 竞争窗口 CWmin CWmax 碰撞 冻结 随机退避 重传 ACK DIFS backoff contention 吞吐量'],
@@ -56,6 +59,7 @@ const courseOrder = syllabus.flatMap(section => section[4]);
 const stageTopics = id => timeline.filter(g=>g.features.includes(id) || protocolTopics[id]?.[4].includes(g.id));
 
 const reading = {
+  timeUnit:extraRefs.beacon,
   hidden: ['INET · 隐藏节点实验','https://inet.omnetpp.org/docs/showcases/wireless/hiddennode/doc/index.html'],
   duration: ['IEEE 802.11 工作组 · RTS 与 CTS 帧格式','https://www.ieee802.org/11/Documents/DocumentArchives/1996_docs/1196079R2_scan.pdf#page=4'],
   dcf: ['DCF 信道接入','https://www.nsnam.org/docs/models/html/wifi-design.html'],

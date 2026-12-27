@@ -296,6 +296,7 @@ function csaLab() {
     timeline+metrics(['当前信道','CH '+(phase===last?target:36)],['距离切换',wait],['终端发送',active&&mode?'暂停':'正常']),note);
 }
 function labFor(id) {
+  if (Object.hasOwn(extraLessons,id)) return extraLab(extraLessons[id]);
   if (id==='csma') return csmaLab();
   if (id==='rts') return csmaLab(true);
   if (isAggregation(id)) return aggregationLab(id);

@@ -1,0 +1,59 @@
+/* The same labelled drawing is used at the three independent levels. */
+.brief-board:has(.lesson-plot,.lesson-values),.lesson-chart{container-type:inline-size}
+.lesson-plot{display:block;margin:auto;width:100%;max-width:530px;height:auto;overflow:visible;font:600 14px var(--sans);font-variant-numeric:tabular-nums}
+.lesson-chart{width:100%;border:1px solid var(--line);border-radius:9px;padding:14px min(4%,22px);--teal:#146e60}
+.lesson-values{width:100%;border-collapse:collapse;text-align:center;table-layout:fixed;line-height:1.45;font-size:15px;font-variant-numeric:tabular-nums}
+.lesson-values th,.lesson-values td{padding:7px 2px;overflow-wrap:anywhere}
+.lesson-values th{font-weight:500;color:var(--muted);font-size:13px;text-align:center}
+.lesson-values td{font-weight:600;border-top:1px solid #d9ddd2}
+.lesson-values td:first-child{text-align:left;color:#146e60}
+.lesson-values th:first-child{text-align:left}
+.lesson-values:has(th:nth-child(6)) :is(th,td){padding-inline:1px;white-space:nowrap}
+
+.lesson-inactive{min-width:0;width:100%;border:0;margin:0;padding:0}
+.lesson-inactive :is(input,button):disabled{opacity:.65;cursor:not-allowed}
+.lesson-inactive p{margin:8px 0 0;color:var(--muted);font:14px/1.6 var(--sans)}
+.lesson-math{display:grid;gap:5px 14px;grid-template-columns:auto minmax(0,1fr);font:14px/1.75 var(--sans);max-width:100%;overflow-wrap:anywhere}
+.lesson-math b{color:var(--teal,#146e60);display:flex;align-items:baseline;gap:6px}
+.lesson-math b svg{align-self:start;margin-top:4px}
+.lesson-math p{margin:0}
+.lab .drawing:has(.lesson-chart){display:flex;flex-direction:column;align-items:stretch;gap:17px}
+.lesson-chart+.readings dd{overflow-wrap:anywhere;white-space:normal;font-variant-numeric:tabular-nums}
+.trail-canvas .lesson-chart{margin-bottom:14px}
+@container(max-width:700px){
+  .brief-modes:has(button:nth-child(3)) button{white-space:normal;min-width:0;flex-basis:0;line-height:1.35}
+}
+@container(max-width:340px){
+  .brief-modes:has(button:nth-child(4)){display:grid;grid-template-columns:1fr 1fr}
+}
+@container (max-width:530px){
+  .lesson-values,.lesson-values th{font-size:13px}
+  .lesson-chart .brief-key{font-size:12px}
+  .lesson-math{grid-template-columns:1fr}
+  .lesson-chart+.readings dd{font-size:14px}
+}
+@container (max-width:335px){
+  .lesson-values:has(th:nth-child(6)) td,.lesson-values:has(th:nth-child(6)) th{font-size:12px;padding-inline:0}
+  .lesson-plot{font-size:16px}
+  .lesson-chart .brief-steps b{font-size:13px}
+}
+
+.ledger-title,.ledger-title small,.ledger-steps button b{display:flex;align-items:center;gap:5px}
+.ledger-title{justify-content:space-between;flex-wrap:wrap;line-height:1.5}
+.ledger-title b{font-size:16px;color:#146e60}
+.ledger-title small{font-size:12px;color:var(--muted)}
+.protocol-trail .trail-canvas .ledger-steps{display:grid;grid-template-columns:1fr;gap:4px;margin-top:10px}
+.ledger-steps button{display:grid;grid-template-columns:42px minmax(6em,1fr) minmax(0,1.1fr) minmax(0,1.4fr);gap:4px 10px;align-items:center;min-height:45px;text-align:left;overflow-wrap:anywhere}
+.ledger-steps button em{font-style:normal;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.ledger-steps button small{font-size:13px;line-height:1.5}
+.ledger-steps button span{justify-content:start}
+.ledger-steps button[aria-pressed=true]{box-shadow:inset 3px 0 var(--orange)}
+@container(max-width:540px){
+  .trail-route.ledger-steps button{grid-template-columns:34px minmax(0,1fr) minmax(0,1.3fr);gap:3px 6px;min-height:52px;padding:7px}
+  .ledger-steps button small{grid-column:2/-1;grid-row:2;font-size:12px}
+  .ledger-steps button b{flex-wrap:wrap}
+}
+
+.lesson .brief-board table.lesson-values :is(th,td){width:auto;text-align:center}
+.lesson .brief-board table.lesson-values :is(th,td):first-child{width:25%;text-align:left;padding-left:3px}
+.lesson .brief-board table.lesson-values:has(th:nth-child(6)) :is(th,td):first-child{width:16%}

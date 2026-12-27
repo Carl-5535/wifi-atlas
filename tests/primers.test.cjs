@@ -1,16 +1,16 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {runInNewContext}=require('node:vm');
-const {readScripts}=require('./site-files.cjs');
+const {readScripts,lessonFiles}=require('./site-files.cjs');
 
-const source=readScripts('site/icons','content/data','content/topics','labs/labs','labs/rate',
+const source=readScripts('site/icons','content/data',...lessonFiles,'content/topics','labs/labs','labs/rate',
   'labs/aggregation','labs/throughput','labs/multiuser','labs/beacon','content/observations',
   'pages/explore','pages/catalog','pages/primer','content/primers','pages/search');
 const api=runInNewContext(source+'\n({primers,courseOrder,primerView,primerScene,comparisonFor,topicComparisons,studyPaths,pathSteps,scenarioIds,pathLink,searchIndex,searchMatches,searchText,readCatalog,catalogHash})',
   {document:{addEventListener(){}},caseIndex:{},trailKeywords:{},labState:Object.freeze({})});
 const {primers,courseOrder,primerView,primerScene,comparisonFor,topicComparisons,studyPaths,pathSteps,scenarioIds,pathLink}=api;
 
-test('all 49 introductions include a distinct usable drawing, feedback and a boundary',()=>{
+test('all 73 introductions include a distinct usable drawing, feedback and a boundary',()=>{
   assert.deepEqual(new Set(Object.keys(primers)),new Set(courseOrder));
   for(const id of courseOrder) {
     const {intro,question,follow,explain,start,choices,show}=primers[id];

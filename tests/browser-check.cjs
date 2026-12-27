@@ -84,6 +84,59 @@ async function check() {
           document.querySelector('.sample-evidence').open=true;
           document.querySelectorAll('.extra-wire,.sample-wire,.wire-raw,.wire-table').forEach(node=>node.open=true);
           check(id);
+          if(Object.hasOwn(extraLessons,id)){
+            const item=extraLessons[id],root=document.querySelector('.lesson');
+            if(!root.querySelector('.protocol-trail').innerText.includes(item.basis))failed.push([id,'basis']);
+            const use=s=>root.querySelector(s).click();
+            const advanced=s=>root.querySelector('.lab '+s);
+            const probe=(i,part)=>{
+              const section=root.querySelector(part);
+              for(const el of section.querySelectorAll('button,td,th,.readings dd,.lesson-math,.ledger-title,.trail-detail')){
+                if(el.clientWidth&&el.scrollWidth>el.clientWidth+2)failed.push([id,i,part,el.innerText.slice(0,50)]);
+              }
+              if(document.body.scrollWidth>innerWidth+1||/undefined|NaN|Infinity/.test(section.innerText))failed.push([id,i,part]);
+            };
+            for(const i of item.options.keys()){
+              use('.lab [data-choice=variant][data-value="'+i+'"]');
+              const slider=advanced('input[data-adjust=setting]');
+              const inactive=item.inactive?.(i);
+              const options=[...root.querySelectorAll('.lab [data-adjust=setting],.lab [data-choice=setting]')];
+              if(!options.length||options.some(el=>el.matches(':disabled')!==!!inactive))failed.push([id,'disabled',i]);
+              if(inactive){
+                if(advanced('.lesson-inactive p')?.textContent!==inactive)failed.push([id,'reason',i]);
+                probe(i,'.lab');
+              }else for(const j of item.range?[slider.min,slider.max]:item.values.keys()){
+                if(slider){
+                  slider.value=j;
+                  slider.dispatchEvent(new Event('input',{bubbles:true}));
+                  if(!slider.isConnected)failed.push([id,'lost slider']);
+                }else use('.lab [data-choice=setting][data-value="'+j+'"]');
+                probe(i,'.lab');
+                const m=item.run(i,Number(j));
+                if(!advanced('.conclusion').innerText.includes(m.result))failed.push([id,'result',i,j]);
+              }
+              const saved=JSON.stringify(labState);
+              use('[data-trail-condition="'+i+'"]');
+              const t=trailModel(id,{condition:i});
+              for(const [n,step] of t.steps.entries()){
+                use('[data-trail-step="'+n+'"]');
+                if(root.querySelector('.trail-detail p').textContent!==step.note) failed.push([id,'step',i,n]);
+                const inspect=root.querySelector('[data-trail-inspect]');
+                if(!!inspect!==!!step.frame)failed.push([id,'inspection',i,n]);
+                if(inspect&&[320,1366].includes(innerWidth)){
+                  inspect.click();
+                  if(root.querySelector('.trail-reader select')?.value!==step.key)failed.push([id,'packet',i,n]);
+                  // Rendering replaces the button along with the inspector.
+                  use('[data-trail-inspect]');
+                  if(root.querySelector('.trail-reader'))failed.push([id,'collapse',i,n]);
+                }
+                probe(i,'.protocol-trail');
+              }
+              if(saved!==JSON.stringify(labState))failed.push([id,'state leak']);
+            }
+            use('[data-reset]');
+            if(location.hash!=='#features/'+id)failed.push([id,'reset link']);
+          }
           for(const old of document.querySelectorAll('[data-variant]')) {
             document.querySelector('[data-variant="'+old.dataset.variant+'"]').click();
             check(id);
@@ -181,6 +234,28 @@ async function check() {
       assert.equal(await page.locator('.evidence-level[open]').count(),0);
       await click('.brief [data-brief="0"]');
       assert.equal(await page.evaluate(()=>labState.ssn),4092);
+      await open('/budget','.lesson-chart');
+      await click('[data-studio=pin]');
+      await find('.lab [data-choice=secondary][data-value="0"]').press('Enter');
+      await find('[data-adjust=setting]').press('ArrowRight');
+      assert.equal(page.url(),url+'#features/budget/0-93-0');
+      assert.equal(await find('[data-adjust=setting]').evaluate(el=>el===document.activeElement),true);
+      await click('[data-studio=restore]');
+      assert.equal(page.url(),url+'#features/budget');
+      await click('.lab [data-reset]');
+      assert.equal(await find('.studio-ref').isVisible(),false);
+      await page.goto(url+'#features/mesh/1-1');
+      await ready('[data-lesson=mesh] .experiment-level[open] .lesson-chart');
+      assert.match(await find('.lab .conclusion').innerText(),/9 毫秒/);
+      await page.reload();
+      assert.match(await find('.lab .conclusion').innerText(),/9 毫秒/);
+      await click('.search-btn');
+      await find('.search-field input').fill('扫码配网');
+      await page.keyboard.press('Enter');
+      await ready('[data-lesson=dpp]');
+      await expand('.evidence-level');
+      await find('[data-trail-inspect]').press('Enter');
+      assert.equal(await find('.trail-reader select').inputValue(),'dppType');
       await open('/ofdm','.milestones');
       for(const key of ['ab','g','n','ac','ax','axe','be']){
         const link=find('.milestones a[href="#timeline/'+key+'"]');
@@ -553,6 +628,16 @@ async function check() {
     await mobile.locator('.crumbs a').first().tap();
     await mobile.locator('.path-links').waitFor();
     assert.equal(mobile.url(),url+'#features/path/sleep');
+    await mobile.goto(url+'#features/path/relay');
+    await mobile.locator('.path-links a').first().tap();
+    await mobile.locator('[data-lesson=mesh] [data-brief="2"]').tap();
+    assert.match(await mobile.locator('.brief-feedback').innerText(),/4 毫秒/);
+    await mobile.locator('.evidence-level>summary').tap();
+    await mobile.locator('[data-trail-inspect]').tap();
+    assert.equal(await mobile.locator('.trail-reader select').inputValue(),'ra');
+    await mobile.locator('.lesson-nav a').last().tap();
+    await mobile.locator('[data-lesson=macaddr] [data-brief="2"]').tap();
+    assert.match(await mobile.locator('.brief-live').innerText(),/地址 4/);
     await mobile.close();
     assert.deepEqual(errors,[]);
     console.log('Offline browser checks passed for '+keys.length+' lessons, six viewport widths, all scenarios and interactive examples.');

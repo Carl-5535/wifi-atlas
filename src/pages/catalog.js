@@ -2,21 +2,23 @@
 // The topic ID and its model stay unique across every route.
 const generationGuide={
   n:{name:'Wi-Fi 4',standard:'802.11n',summary:'一个终端可同时接收多条空间流。合并相邻信道增加带宽，聚合报文分摊每次发送的固定开销。',
-    first:['mimo','bond','amsdu','ampdu','mcs','nss'],enhanced:['gi','blockack']},
+    first:['stbc','mimo','bond','amsdu','ampdu','mcs','nss'],enhanced:['gi','blockack']},
   ac:{name:'Wi-Fi 5',standard:'802.11ac',summary:'5 GHz 支持 80 MHz、可选 160 MHz 和 256-QAM。下行 MU-MIMO 让 AP 同时向多台终端发送数据。',
     first:['wide','qam256','mu'],enhanced:['mimo','ampdu','mcs','nss']},
   ax:{name:'Wi-Fi 6',standard:'802.11ax',summary:'OFDMA 按频率分配资源。MU-MIMO 增加上行方向，AP 也可以同时接收多台终端的数据。TWT 把约定唤醒的机制带到更多网络。',
-    first:['ofdma','qam1024'],enhanced:['mu','twt','gi','mbssid','mcs']},
+    first:['ofdma','qam1024','uora','dcm'],enhanced:['mu','twt','gi','mbssid','mcs']},
   axe:{name:'Wi-Fi 6E',standard:'802.11ax',summary:'沿用 Wi-Fi 6 的物理层，扩展到 6 GHz。先用 PSC 缩小扫描范围，结合低频段 RNR 和目标信道上的发现帧寻找网络。',
     first:['band6','psc','upr'],enhanced:['rnr','fd','mbssid']},
   be:{name:'Wi-Fi 7',standard:'802.11be',summary:'多链路操作把多条链路纳入同一次连接。320 MHz 扩展带宽，4096-QAM 提高每个符号的比特数，Multi-RU 允许一个用户使用多个资源单元。',
-    first:['mlo','bw320','qam4096','mru'],enhanced:['ofdma','mcs','ampdu']},
+    first:['mlo','bw320','qam4096','mru','rtwt'],enhanced:['ofdma','mcs','ampdu']},
   bn:{name:'Wi-Fi 8',standard:'P802.11bn',summary:'研究重点是减少丢包和偶发长延迟。多 AP 协同示例用简化时隙解释思路，具体行为须以正式标准为准。',
     first:['uhr','mapc'],enhanced:[],draft:true}
 };
-const sharedMechanisms=['bss','roam','csma','rts','phy','throughput','ofdm','siso','qam64','acs','dfs','csa','band5','dual','rsn','wpa2','legacy','compat','dsss','cck'];
+const sharedMechanisms=['bss','roam','csma','rts','phy','throughput','ofdm','siso','qam64','acs','dfs','csa','band5','dual','rsn','wpa2','legacy','compat','dsss','cck',
+  'budget','pathloss','overlap','interference','fairness','mesh','tsf','retry','macaddr','multicast',
+  'preamble','equalizer','fec','evm','fading','csi'];
 // Companion amendments and security profiles are not inventions of a PHY generation.
-const companionTopics={n:['pmf'],ac:['ftm'],ax:['wpa3']};
+const companionTopics={n:['pmf'],ac:['ftm','passpoint'],ax:['wpa3','dpp'],be:['privacy','sensing']};
 const generationKeys=Object.keys(generationGuide);
 const generationRefs={
   n:['IEEE 802.11n-2009','https://standards.ieee.org/ieee/802.11n/3952/'],
@@ -25,9 +27,11 @@ const generationRefs={
   axe:['Wi-Fi Alliance · 6E 认证公告',sources[4][2]],
   be:['IEEE 802.11be-2024','https://standards.ieee.org/ieee/802.11be/7516/']
 };
-const scenarioIds=['packets','airtime','users','discovery','roam','sleep','dense','slow','signal','security','links','latency'];
+const scenarioIds=['packets','airtime','users','discovery','roam','sleep','dense','slow','signal','security','links','latency',
+  'coverage','overlapping','relay','errors','wave','join'];
 const scenarioIcons={packets:'ampdu',airtime:'clock',users:'users',discovery:'search',roam:'roam',sleep:'twt',
-  dense:'mapc',slow:'downlink',signal:'pulse',security:'shield',links:'mlo',latency:'uhr'};
+  dense:'mapc',slow:'downlink',signal:'pulse',security:'shield',links:'mlo',latency:'uhr',
+  coverage:'budget',overlapping:'overlap',relay:'mesh',errors:'fec',wave:'csi',join:'passpoint'};
 const catalogTitle=key=>generationGuide[key]?.name||'技术图谱';
 const draftSource=`<a href="https://www.ieee802.org/11/email/stds-802-11-tgbn/msg06422.html" target="_blank" rel="noopener noreferrer">IEEE TGbn · D2.2 发布通知 ${icon('external',13)}</a>`;
 const draftNotice=`${draftSource} · 2026-12-26 核对。版本信息仅用于说明制定进度。`;

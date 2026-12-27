@@ -1,5 +1,5 @@
 // Enumerate the same constructors used by all four packet readers.
-const {wireTreeModel,packetExamples,packetModel,trailIndex,discoveryFrame,noticeFrame}=require('./trail-samples.cjs');
+const {extraLessons,wireTreeModel,packetExamples,packetModel,trailIndex,discoveryFrame,noticeFrame}=require('./trail-samples.cjs');
 function samples(visit){
   for(const [id,[,variants]] of Object.entries(packetExamples)){
     for(const i of variants.keys()){
@@ -55,9 +55,12 @@ function ticks(){
 if(require.main===module&&process.argv.includes('--ticks')){
   process.stdout.write(JSON.stringify(ticks()));
 }else if(require.main===module){
-  const records=[];
+  // Append the new lessons last so existing shared PDML node IDs stay stable.
+  const records=[],lessons=[];
   samples(({fields,bytes},id)=>{
-    records.push([id,Buffer.from(bytes).toString('hex'),fields.map(f=>[f.key,f.offset,f.octets.length])]);
+    const [source,topic]=id.split('/');
+    const batch=source==='trail'&&Object.hasOwn(extraLessons,topic)?lessons:records;
+    batch.push([id,Buffer.from(bytes).toString('hex'),fields.map(f=>[f.key,f.offset,f.octets.length])]);
   });
-  process.stdout.write(JSON.stringify(records));
+  process.stdout.write(JSON.stringify(records.concat(lessons)));
 }

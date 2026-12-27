@@ -1,8 +1,8 @@
 // Pipe the synthetic fixtures to the offline decoder only. No capture input.
 const {runInNewContext}=require('node:vm');
-const {readScripts}=require('./site-files.cjs');
+const {readScripts,lessonFiles}=require('./site-files.cjs');
 const source=readScripts(
-  'content/data','content/topics','frames/frames','cases/case-models','frames/exchanges',
+  'content/data',...lessonFiles,'content/topics','frames/frames','cases/case-models','frames/exchanges',
   'frames/operation-examples','frames/packet-examples'
 );
 const {discoveryFrame,packetModel,packetExamples,noticeFrame}=runInNewContext(

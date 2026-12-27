@@ -1,9 +1,9 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {runInNewContext}=require('node:vm');
-const {readScripts}=require('./site-files.cjs');
+const {readScripts,lessonFiles}=require('./site-files.cjs');
 const source=readScripts(
-  'content/data','content/topics','frames/frames','frames/packet-terms','frames/packet-decode','frames/packet-pdml','frames/packet-tree','cases/case-models','frames/exchanges',
+  'content/data',...lessonFiles,'content/topics','frames/frames','frames/packet-terms','frames/packet-decode','frames/packet-pdml','frames/packet-tree','cases/case-models','frames/exchanges',
   'frames/operation-examples','frames/packet-examples'
 );
 const {packetModel,packetDetails,packetExamples,wifiCrc,hexBytes}=runInNewContext(

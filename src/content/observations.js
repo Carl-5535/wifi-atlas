@@ -1,5 +1,6 @@
 // Each observation is a fixed example. Live controls and measurement state are independent.
 const sampleSources={
+  ...extraRefs,
   psc:['Cisco · 6 GHz PSC 与扫描','https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9166-series-access-points/220526-configure-and-verify-wi-fi-6e-band-opera.pdf#page=24'],
   rnrBits:['Linux 6.12 · RNR BSS Parameters','https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h#L4879-L4885'],
   fdControl:['802.11-2020 图 9-900 · 实现注释与位号','https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#2983'],
@@ -16,6 +17,7 @@ const sampleSources={
 };
 // English term, deployment context, reproducible example, limits, source key.
 const observationNotes={
+  ...Object.fromEntries(Object.entries(extraLessons).map(([id,p])=>[id,extraExample(p)])),
   psc:[
     'Preferred Scanning Channel',
     '6 GHz 的优先扫描信道按主 20 MHz 编号筛选。两端要支持同一频段，且当地允许使用。',

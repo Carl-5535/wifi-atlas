@@ -77,8 +77,8 @@ function lesson(id,linked) {
       ${radioLessons[id]?`<section class="radio-panel">${radioLessons[id].detail()}</section>`:''}
     </details>
     <details class="lesson-level evidence-level">
-      <summary>${icon('book',19)}${packetExamples[id]||['fd','upr','csma'].includes(id)?'收发过程与报文':'过程与依据'}<small>${proof}</small>${icon('down',18)}</summary>
-      ${caseJump(id)}
+      <summary>${icon('book',19)}${packetExamples[id]||extraLessons[id]?.wire||['fd','upr','csma'].includes(id)?'收发过程与报文':'过程与依据'}<small>${proof}</small>${icon('down',18)}</summary>
+      ${extraLessons[id]?'':caseJump(id)}
       ${trailIndex[id]?`<section class="case-panel protocol-trail" tabindex="-1" aria-label="${trailIndex[id][0]}">${trailView(id,{})}</section>`:''}
       ${caseIndex[id]?'<section class="case-panel worked-example" tabindex="-1" aria-label="配套实验"></section>':''}
       ${['fd','upr'].includes(id)?'<section class="case-panel discovery-reader" aria-label="发现帧逐字段解读"></section>':''}
@@ -101,7 +101,7 @@ function featuresPage() {
   const [,route,key]=location.hash.split('/');
   const id=route==='802.11mc'?'ftm':Object.hasOwn(chapters,route)?route:null;
   const section=id?chapters[id]:route==='group'?syllabus.find(t=>t[0]===key):null;
-  labState=id==='rts'?rtsState(key):id==='csma'?csmaState(key):Object.hasOwn(rateLessons,id)?rateState(id,key):isAggregation(id)?aggregationState(key,id):{};
+  labState=extraLessons[id]?lessonSettings(extraLessons[id],key):id==='rts'?rtsState(key):id==='csma'?csmaState(key):Object.hasOwn(rateLessons,id)?rateState(id,key):isAggregation(id)?aggregationState(key,id):{};
   document.title=(id?features[id].slice(0,2).join(' '):section?.[1]||'技术图谱')+' · Wi-Fi 演进图鉴';
   app.innerHTML=`<div class="wrap learn-wrap">${directory(section?.[0],id)}${id?lesson(id,Boolean(key)&&currentPath<0):catalog(section)}</div>`;
   if (!id) filterCatalog(readCatalog(location.hash));
@@ -228,6 +228,7 @@ document.addEventListener('click',event=>{
   }
   if (!local) root.querySelector('.beacon-view').innerHTML=beaconView(id);
   if (!local) mountStudio(root);
+  saveLessonSettings(id);
   if (keyboard) {
     const selector=d.psc?`[data-psc="${d.psc}"]`:d.choice?`[data-choice="${d.choice}"][aria-pressed=true]`:'draw' in d?'[data-draw]':'[data-reset]';
     const focus=button.matches('.csa-next') ? lab.querySelector('.csa-next')

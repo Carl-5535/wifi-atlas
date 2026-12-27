@@ -1,5 +1,5 @@
 // Show only selected decoded fields. A missing element has no readable subfields.
-const beaconTopics = new Set(['psc','band6','bw320','rnr','fd','upr','bss','mbssid','legacy','compat','wpa2','wpa3','rsn','pmf','mlo','dfs','acs','ftm','csa','ofdma','mu']);
+const beaconTopics = new Set(['tsf','psc','band6','bw320','rnr','fd','upr','bss','mbssid','legacy','compat','wpa2','wpa3','rsn','pmf','mlo','dfs','acs','ftm','csa','ofdma','mu']);
 
 function csaBytes() {
   const {active,mode,target,count}=csaState();
@@ -34,7 +34,7 @@ function ftmBits() {
 }
 function beaconView(id) {
   if (!beaconTopics.has(id)) return '';
-  const switchKey = {rnr:'broadcast',fd:'mode',upr:'mode',pmf:'ap',rsn:'profile',wpa2:'auth',wpa3:'auth',
+  const switchKey = {tsf:'setting',rnr:'broadcast',fd:'mode',upr:'mode',pmf:'ap',rsn:'profile',wpa2:'auth',wpa3:'auth',
     mlo:'links',bss:'multi',mbssid:'multi',legacy:'legacy',compat:'legacy',acs:'policy',ftm:'responder',csa:'phase',
     ofdma:'randomAccess',mu:'beamformer'}[id];
   const table = (title,cols,active,rows,note,ref='bits',values=[]) => {
@@ -51,6 +51,11 @@ function beaconView(id) {
       <p>${note} <a href="${link[1]}" target="_blank" rel="noopener noreferrer">${link[0]} ${icon('external',13)}</a></p>
     </section>`;
   };
+  if(id==='tsf')return table('时间同步',['50 TU','100 TU','200 TU'],pick('setting',1),[
+    ['Beacon Interval','32 00','64 00','C8 00'],
+    ['目标周期','51.2 ms','102.4 ms','204.8 ms'],
+    ['Timestamp','8 B','8 B','8 B']
+  ],'前两字节指间隔字段的低、高字节。时间戳使用微秒，实际发出时刻可能比目标时刻晚。','timeUnit');
   if (id==='ofdma') return table('HE MAC Capabilities · OFDMA RA',['未通告支持','通告支持'],pick('randomAccess',0),[
     ['OFDMA RA Support · 位 26','0','1'],
     ['第 4 字节与 0x04 按位与','0x00','0x04']

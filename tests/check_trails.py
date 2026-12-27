@@ -42,7 +42,13 @@ def check_elements(data):
         if tag == 196:
             check_elements(value)
         if tag == 216 and value[0] & 12 == 8:
-            assert len(value) == 10 and value[1] & 32, key
+            assert value[1] & 32, key  # Last Broadcast Parameter Set
+            if key.startswith('rtwt/'):
+                assert len(value) == 13 and value[8] & 1, key
+                assert int.from_bytes(value[1:3], 'little') >> 7 & 7 == 4, key
+                assert value[10:] == bytes([1, 64, 0]), key
+            else:
+                assert len(value) == 10, key
         data = data[2 + data[1]:]
 
 
@@ -76,6 +82,10 @@ for key, sample in samples.items():
     seen.add(body)
     topic, m, c, step = key.split('/')
     label = sample['label']
+    if topic in ('fec','dcm','stbc'):
+        assert len(body) == 12 and body[:4] == bytes.fromhex('e0420600'), key
+        assert body[5] in (0, 16, 32, 128) and body[10] == (2 if body[5] == 128 else 1), key
+        continue
     if label == '读元数据':
         assert len(body) == 12 and body[0:4] == bytes.fromhex('60420600'), key
         assert body[5] & 15 == 4 and body[10] == 1, key
@@ -100,6 +110,10 @@ for key, sample in samples.items():
         assert int.from_bytes(body[2:4], 'little') == 0xc003, key
     if frame.type == 2 and frame.subtype == 12:
         assert len(body) == 30 and body[24] & 15 == 6, key
+    if frame.type == 2 and frame.subtype == 0 and topic in ('mesh','retry','macaddr','multicast'):
+        assert len(body) == (37 if body[1] & 3 == 3 else 31), key
+        assert body[-7:-4] == b'AA\x03' and frame.SC == 37 * 16, key
+        continue
     if frame.type == 2 and frame.subtype == 0:
         assert frame.haslayer(EAPOL) and frame[EAPOL].len == len(body)-40, key
         if frame[EAPOL].type == 3:

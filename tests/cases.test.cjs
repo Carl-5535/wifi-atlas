@@ -1,8 +1,8 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {runInNewContext}=require('node:vm');
-const {readScripts}=require('./site-files.cjs');
-const source=readScripts('content/data','content/topics','labs/rate','frames/frames','frames/packet-terms','frames/packet-decode','frames/packet-pdml','frames/packet-tree','cases/case-models','cases/case-view');
+const {readScripts,lessonFiles}=require('./site-files.cjs');
+const source=readScripts('content/data',...lessonFiles,'content/topics','labs/rate','frames/frames','frames/packet-terms','frames/packet-decode','frames/packet-pdml','frames/packet-tree','cases/case-models','cases/case-view');
 const {studyCase,caseIndex,features,caseStudyView,noticeFrame,hexBytes,tailModel,roamModel,edcaModel}=runInNewContext(
   source+'\n({studyCase,caseIndex,features,caseStudyView,noticeFrame,hexBytes,tailModel,roamModel,edcaModel})',
   {document:{addEventListener(){}},icon:()=>''});

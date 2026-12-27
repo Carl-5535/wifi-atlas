@@ -118,6 +118,14 @@ function wireTreeModel(frame) {
 function wireAction(row) {
   const k=localKey(row.f),g=wireOrigin(wireGroup(row.f));
   if(row.next)return row.next;
+  if(g==='随机接入')return '只扣除本终端有资格使用的随机资源数量，再用剩余退避计数决定能否发送。';
+  if(k==='fourth')return '将第四地址与当前发送者分开，找到这份数据最初的来源。';
+  if(g==='示例字段'){
+    if(/^(wake|trafficFlags|dlMap|ulMap)/.test(k))return '先检查受限时段和业务方向有效位，再把相应业务标识与协商记录对照。';
+    if(/^(wfaId|dpp|suiteId|attribute|dummyId)/.test(k))return '区分设备在场与认证完成。需要后续认证和配置结果才知道能否接入。';
+    if(k==='listenGap')return '监听间隔用于评估省电缓存安排，接入还要查看关联响应。';
+    return '结合令牌、返回状态和声明的长度，按本地服务资料核对实际回复。';
+  }
   if(k==='token'||k==='follow')return '核对发起方、接收方和令牌，避免把不同对话的响应配在一起。';
   if(k==='category'||k==='action')return '结合类别和动作码确认消息用途，再按该动作的格式读取后续字段。';
   if(k==='algo'||k==='transaction')return '对照另一方向的认证消息和状态码，确认这次交互能否继续。';

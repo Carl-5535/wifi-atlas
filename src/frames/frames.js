@@ -28,6 +28,7 @@ function wireFrame() {
   function add(group,key,name,octets,note,format='低字节在前',bitBase=0) {
     fields.push({group,key,name,octets,note,format,offset:bytes.length,bitBase});
     bytes.push(...octets);
+    return fields.at(-1);
   }
   function finish(showFcs) {
     const check=wifiCrc(bytes);

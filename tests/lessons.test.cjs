@@ -1,0 +1,216 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {runInNewContext}=require('node:vm');
+const {readScripts,lessonFiles}=require('./site-files.cjs');
+const {trailModel,wireTreeModel,wifiCrc}=require('./trail-samples.cjs');
+const source=readScripts('site/icons','content/data',...lessonFiles,'content/topics',
+  'labs/labs','labs/rate','labs/aggregation','labs/throughput','labs/multiuser',
+  'labs/beacon','content/observations','pages/explore','pages/catalog','pages/primer','content/primers','pages/search');
+const {lessonSettings,extraLessons,courseOrder,primers,studyPaths,searchIndex,searchMatches,catalogIds,beaconTopics,topicComparisons}=
+  runInNewContext(source+'\n({lessonSettings,extraLessons,courseOrder,primers,studyPaths,searchIndex,searchMatches,catalogIds,beaconTopics,topicComparisons})',
+    {document:{addEventListener(){}},caseIndex:{},trailKeywords:{}});
+const groups=[
+  'overlap budget pathloss interference fairness mesh retry macaddr multicast tsf',
+  'preamble equalizer fec stbc dcm evm fading csi',
+  'uora rtwt dpp passpoint privacy sensing'
+];
+const ids=groups.flatMap(s=>s.split(' '));
+const run=(id,i,v=extraLessons[id].setting,j)=>extraLessons[id].run(i,v,j);
+const vals=(...args)=>Array.from(run(...args).stats,([,v])=>v);
+const frame=(id,condition,index)=>trailModel(id,{condition}).steps[index].frame;
+const bytes=(id,condition,index)=>Buffer.from(frame(id,condition,index).bytes);
+test('all three stages have distinct pages, visible experiment results, process and standards',()=>{
+  assert.equal(courseOrder.length,73);
+  assert.equal(new Set(courseOrder).size,73);
+  assert.deepEqual(new Set(Object.keys(extraLessons)),new Set(ids));
+  assert.equal(studyPaths.length,18);
+  assert.equal(topicComparisons.length,31);
+  assert.equal(beaconTopics.size,22);
+  for(const id of ids){
+    const p=extraLessons[id];
+    assert.ok(studyPaths.some(path=>path[3].includes(id)),id);
+    assert.ok(p.application.length>30&&p.application!==p.example,id);
+    const def=p.range?Array.from({length:p.range[1]-p.range[0]+1},(_,i)=>i+p.range[0]):p.values.map((_,j)=>j);
+    const labStates=new Set();
+    let packet=false;
+    for(const i of p.options.keys()){
+      const t=trailModel(id,{condition:i});
+      assert.equal(t.condition,i);
+      assert.ok(t.basis.length>30&&t.basis!==p.limit,id);
+      assert.ok(t.steps.length>=2&&Object.keys(t.refs).length>=2,id);
+      assert.equal(primers[id].show(i).result,t.figure,id);
+      assert.ok(t.result.includes(run(id,i).math),id);
+      for(const step of t.steps){
+        if(!step.frame)continue;
+        packet=true;
+        const model=wireTreeModel(step.frame);
+        assert.ok(model.verified,id);
+        assert.ok(model.rows.some(row=>row.f.key===step.key&&row.display.name),id);
+        if(step.frame.fields.at(-1).key==='fcs')assert.equal(wifiCrc(step.frame.bytes),0x2144df1c);
+      }
+      // Every available control must change at least one visible outcome.
+      const visible=v=>{
+        const {diagram,label,guide,result,reason,stats,math,detail}=run(id,i,v);
+        return JSON.stringify({diagram,label,guide,result,reason,stats,math,detail});
+      };
+      assert.equal(visible(def[0])===visible(def.at(-1)),!!p.inactive?.(i),id+' / '+i);
+      for(const v of def)for(const j of p.second?p.second[1].keys():[undefined]){
+        const m=run(id,i,v,j);
+        assert.doesNotMatch(JSON.stringify(m),/undefined|NaN|Infinity|\[object Object\]/,id);
+        assert.equal(m.stats.length,3);
+        assert.ok(m.math.length>10&&m.reason&&m.diagram&&m.result,id);
+        labStates.add(JSON.stringify(m.stats)+m.math);
+      }
+    }
+    assert.ok(labStates.size>=2,id);
+    assert.equal(packet,!!p.wire,id);
+  }
+  for(const [gen,keys] of Object.entries({n:['stbc'],ax:['uora','dcm'],be:['rtwt','privacy','sensing']})){
+    for(const id of keys)assert.ok(catalogIds({gen}).includes(id),id);
+  }
+  for(const id of ['rtwt','uora','dcm'])assert.ok(!catalogIds({gen:'ac'}).includes(id));
+});
+test('search recognizes all new names, aliases, everyday questions and technical acronyms',()=>{
+  const index=searchIndex();
+  const best=q=>searchMatches(index,q)[0]?.[3].split('"')[1];
+  for (const id of ids) {
+    const p=extraLessons[id];
+    for(const term of [id,p.name,p.title,p.term])assert.equal(best(term),'#features/'+id,term);
+  }
+  for(const [phrase,key] of Object.entries({
+    '看到网络但发不出去':'coverage','1、6、11':'overlapping','Mesh 变慢':'relay','传输出错':'errors',
+    '有人经过':'wave','自动入网':'join','怎么扫码配网':'join','地址变了':'join'
+  }))assert.equal(best(phrase),'#features/path/'+key,phrase);
+  for(const [term,id] of Object.entries({'扫码配网':'dpp','BCC':'fec','LDPC':'fec','R-TWT':'rtwt','OBO':'uora','Hotspot 2.0':'passpoint','Wi-Fi Sensing':'sensing','802.11bf':'sensing','802.11bh':'privacy'})){
+    assert.equal(best(term),'#features/'+id,term);
+  }
+});
+test('parameter links round trip both knobs and discard incomplete or out-of-range inputs',()=>{
+  assert.deepEqual({...lessonSettings(extraLessons.budget,'1-96-0')},{variant:1,setting:96,secondary:0});
+  for(const key of [undefined,'0-0','1-90','0-91-5','0-94-0-8','0-NaN-0','2-79-1','0-106-0']){
+    assert.deepEqual({...lessonSettings(extraLessons.budget,key)},{});
+  }
+  assert.deepEqual({...lessonSettings(extraLessons.mesh,'2-1')},{variant:2,setting:1});
+});
+test('channel intersection, uplink and downlink margins, walls, and interference',()=>{
+  for(const i of [0,1,2])for(let n=1;n<=11;n++){
+    const a=2407+5*n,b=[2417,2437,2462][i];
+    const left=Math.max(a-10,b-10),right=Math.min(a+10,b+10);
+    assert.equal(vals('overlap',i,n)[2],Math.max(0,right-left)*5+'%');
+  }
+  assert.deepEqual(vals('budget',0),['8 dB','-2 dB','-2 dB']);
+  assert.equal(run('budget',1,92,0).result,'只有路由器听见');
+  assert.equal(run('budget',1,96,1).result,'双方都能听见');
+  assert.equal(run('budget',1,105).result,'两边都太弱');
+  assert.deepEqual(vals('pathloss',1),['66.42 dB','6 dB','-54.42 dBm']);
+  assert.equal(vals('pathloss',2,20)[2],'-66.44 dBm');
+  assert.equal(vals('interference',0,0)[0],'2 格');
+  assert.equal(vals('interference',0,1)[2],'0 份');
+  assert.equal(vals('interference',2,1)[2],'1 份');
+});
+test('compare with the same total airtime, count each hop and only deliver once',()=>{
+  for(const [v,rate] of [2,3,6].entries())for(const i of [0,1]){
+    const [x,y,z]=vals('fairness',i,v).map(parseFloat);
+    assert.equal(x+y,24);
+    assert.equal((x*6+y*rate)/24,z);
+    if(i)assert.equal(x,y);
+    else assert.equal(x*6,y*rate);
+  }
+  assert.deepEqual([0,1,2,3].map(i=>run('mesh',i).result),['3 毫秒送完','6 毫秒送完','4 毫秒送完','4 毫秒送完']);
+  assert.deepEqual([0,1,2,3].map(i=>parseFloat(vals('mesh',i,1)[2])),[6,4,5.14,5.14]);
+  assert.deepEqual(vals('retry',2),['2 次','1 次','1 次']);
+  assert.equal(run('retry',1,0).result,'交付 0 份');
+  assert.equal(run('retry',2,0).result,'交付 1 份');
+  assert.equal(run('multicast',2,3).result,'3 次约 817 微秒');
+  assert.equal(run('multicast',2,8).result,'8 次约 2178 微秒');
+  assert.equal(vals('multicast',1,8)[2],'0 次');
+});
+test('direction bits, fourth address, duplicate sequence and beacon clocks agree with the wire',()=>{
+  for (const [i,expected] of [[0,[1,2,9]],[1,[2,1,9]],[2,[3,1,9,2]]]) {
+    const p=bytes('macaddr',i,0);
+    assert.equal(p[1]&3,i+1);
+    assert.deepEqual([9,15,21,29].slice(0,expected.length).map(n=>p[n]),expected);
+  }
+  const a=bytes('retry',2,0),b=bytes('retry',2,2);
+  assert.equal(a[1]^b[1],8);
+  assert.equal(a.readUInt16LE(22),37*16);
+  assert.deepEqual(a.subarray(2,-4),b.subarray(2,-4));
+  assert.equal(frame('retry',2,1),null);
+  assert.equal(bytes('retry',2,3).length,14);
+  for(let i=0;i<=2;i++){
+    const beacon=bytes('tsf',i,3);
+    assert.equal(beacon.readUInt16LE(32),100);
+    assert.equal(Number(beacon.readBigUInt64LE(24)),1024000+(i+1)*102400);
+  }
+});
+test('known inputs recover amplitudes, characterize error energy and keep missing samples unknown',()=>{
+  assert.deepEqual(vals('preamble',0),['20 μs','40 μs','50%']);
+  assert.equal(vals('preamble',1,1)[1],'24 μs');
+  assert.equal(vals('equalizer',1,0)[1],'4.4');
+  assert.equal(vals('equalizer',1,1)[1],'4.2');
+  assert.equal(vals('equalizer',1,2)[1],'4.1');
+  assert.equal(vals('evm',1)[0],'0.4');
+  assert.equal(run('evm',1).result,'误差 22.36%');
+  assert.equal(vals('evm',2)[2],'2 个');
+  assert.deepEqual([0,1,2].map(i=>run('fading',i).result),['相对功率 324%','相对功率 164%','相对功率 4%']);
+  assert.equal(vals('fading',2,10)[2],'0');
+  assert.equal(vals('csi',1)[0],'0.4');
+  assert.equal(vals('csi',1)[1],'1.6');
+  assert.equal(vals('sensing',0)[2],'0');
+  assert.equal(vals('sensing',2)[2],'缺数据');
+  assert.equal(vals('sensing',1)[2],String(+((2*(Math.sqrt(1.36)-0.4)+2*(Math.sqrt(1.36+1.2/Math.sqrt(2))-Math.sqrt(1.36)))/5).toFixed(3)));
+});
+test('HE known flags distinguish coding, time-space and carrier diversity from toy examples',()=>{
+  for(const [id,index,bit] of [['fec',2,0],['fec',3,32],['stbc',2,128],['dcm',0,16]]){
+    const p=bytes(id,1,index);
+    assert.equal(p.length,12);assert.equal(p.readUInt16LE(0),0x42e0);
+    assert.equal(p[5],bit);
+    assert.equal(p[10],id==='stbc'?2:1);
+  }
+  for(const i of [0,1,2])for(const v of [0,1]){
+    assert.ok(run('fec',i,v).result.includes(i===2?'出错':'正确'));
+  }
+  assert.equal(vals('stbc',0,1)[2],'1 个');
+  assert.equal(vals('stbc',1,1)[2],'2 个');
+  assert.equal(vals('dcm',1,0)[2],'100%');
+  assert.equal(vals('dcm',1,1)[2],'50%');
+});
+test('scheduled service and random resource eligibility have different evidence',()=>{
+  const trigger=bytes('uora',0,0);
+  const user=trigger.readUIntLE(24,5);
+  assert.equal(user&4095,0);
+  assert.equal(user>>13&127,53);
+  assert.equal((user>>26&31)+1,2);
+  assert.equal(user>>>31,1);
+  assert.deepEqual([0,1,2].map(i=>vals('uora',i)[2]),['2 台','0 台','1 台']);
+  assert.equal(vals('uora',2,2)[1],'1');
+  assert.deepEqual(vals('uora',2,3),['5 个','0','2 台']);
+  const twt=bytes('rtwt',1,0).subarray(-19,-4);
+  assert.deepEqual([...twt.slice(0,3)],[216,13,8]);
+  assert.equal(twt.readUInt16LE(3)>>7&7,4);
+  assert.equal(twt[10]&1,1);
+  assert.deepEqual([...twt.slice(-3)],[1,64,0]);
+  assert.deepEqual([0,1,2].map(i=>vals('rtwt',i)[1]),['4 ms','2 ms','3 ms']);
+});
+test('discovery, service replies and private association addresses remain distinct from admission',()=>{
+  const p=bytes('dpp',1,1);
+  assert.equal(p.subarray(24,36).toString('hex'),'0409506f9a1a010d02102000');
+  assert.equal(p.length,72);
+  assert.equal(vals('dpp',1,1)[1],'完成');
+  assert.equal(vals('dpp',1,1)[2],'未完成');
+  assert.equal(vals('dpp',2)[1],'未交付');
+  const q=bytes('passpoint',1,0),a=bytes('passpoint',1,1);
+  assert.equal(q[26],a[26]);
+  assert.equal(q.readUInt16LE(q.length-6),268);
+  assert.equal(a.readUInt16LE(37),268);
+  assert.equal(a.readUInt16LE(39),10);
+  assert.equal(a[41],9);
+  assert.equal(a.subarray(42,-4).toString('ascii'),'home.test');
+  assert.equal(frame('passpoint',2,1),null);
+  assert.equal(vals('passpoint',1,1)[2],'0 家');
+  for(let i=0;i<3;i++){
+    const addresses=[0,1,2].map(n=>bytes('privacy',i,n).subarray(10,16));
+    assert.ok(addresses.every(a=>(a[0]&3)===2));
+    assert.equal(new Set(addresses.map(a=>a.toString('hex'))).size,i+1);
+  }
+});

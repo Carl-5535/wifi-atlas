@@ -252,6 +252,12 @@ function decodeWireField(frame,f) {
       meaning='合并相邻两段的功率编码，得到 '+value+'。';
     }
     next='结合本轮用户列表中的 AID 查找自己的分配。';
+  }else if(k==='raUser'){
+    cn='随机接入分配';filter='trigger.he.user_info';
+    add('AID12','随机接入对象',0,12,0,'0 表示已关联终端可随机接入。','trigger.he.user_info.aid12');
+    add('RU Allocation','起始资源单元',13,7,bit(13,7),'20 MHz 示例从编号 53 开始。','trigger.he.ru_allocation');
+    add('Number of RA-RU','随机块数编码',26,5,bit(26,5),'编码加一，这里连续两块。','trigger.he.ru_number_of_ra_ru');
+    add('No More RA-RU','后续无随机块',31,1,1,'本轮不必再找下一段随机块。','trigger.he.ru_no_more_ra_ru');
   }else if(/^user[AB]$/.test(k)){
     const aid=bit(0,12),ru=bit(13,7),mcs=bit(21,4),start=bit(26,3),streams=1+bit(29,3);
     name='User Info';value='AID '+aid+', RU '+ru+', MCS '+mcs;filter='trigger.he.user_info';
@@ -478,6 +484,9 @@ function decodeWireField(frame,f) {
     if(k==='timing')filter+='.gi';
     if(k==='mcs')filter+='.data_mcs';
   }
+  if(g==='随机接入'&&k==='basicA')cn='随机接入的额外限制';
+  if(f.cn)cn=f.cn;
+  if(f.filter)filter=f.filter;
   if(!meaning)meaning=f.note;
   return {f,name,cn,value:String(value),filter,meaning,next,parts,prefer};
 }
