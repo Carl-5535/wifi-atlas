@@ -151,7 +151,7 @@ function studioSlider(key,title,min,max,value,display) {
     <input id="tune-${key}" type="range" min="${min}" max="${max}" step="1" value="${value}" data-adjust="${key}"></div>`;
 }
 function studioResult(label,text) {
-  return `<div class="studio-focus" role="status"><strong data-outcome>${label}</strong>${text}</div>`;
+  return `<div class="studio-focus" role="status">${icon('info',18)}<strong data-outcome>${label}</strong>${text}</div>`;
 }
 function selectableSteps(board,notes) {
   const steps=Array.from(board.querySelectorAll('.steps span'));

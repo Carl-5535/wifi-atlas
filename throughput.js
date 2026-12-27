@@ -182,7 +182,7 @@ function throughputChart(model) {
     <p class="tp-note">橙色是本步损耗，绿色是剩余速率。最后一行汇总全部损耗。加入开销的顺序会影响各步差值，总损耗不变。显示值分别四舍五入。</p>
     <div class="tp-result">
       <strong>${bits/8} B × 8 ÷ ${time.toFixed(1)} μs ≈ ${app.toFixed(2)} Mbps</strong>
-      <p>${model.payload} B 的 MSDU 中，有 ${bits/8} B 是应用载荷。正向传输耗时 ${model.macTime.toFixed(1)} μs${model.back?'，反向 TCP 确认另用 '+model.backTime.toFixed(1)+' μs':''}。</p>
+      <p>${icon('info',17)}${model.payload} B 的 MSDU 中，有 ${bits/8} B 是应用载荷。正向传输耗时 ${model.macTime.toFixed(1)} μs${model.back?'，反向 TCP 确认另用 '+model.backTime.toFixed(1)+' μs':''}。</p>
     </div>
   </section>`;
 }

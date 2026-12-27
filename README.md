@@ -21,7 +21,7 @@
 
 按代际打开 [Wi-Fi 4](index.html#features/gen/n)、[Wi-Fi 5](index.html#features/gen/ac)、[Wi-Fi 6](index.html#features/gen/ax)、[Wi-Fi 6E](index.html#features/gen/axe)、[Wi-Fi 7](index.html#features/gen/be)、[Wi-Fi 8 草案](index.html#features/gen/bn)。目录先列变化，再列沿用和通用机制。筛选 [Wi-Fi 6 的 Beacon 对照](index.html#features/gen/ax/beacon/compact) 后，可进入详情再用面包屑或浏览器后退返回。[查看代际目录](preview/generation.png)
 
-从[技术图谱](index.html#features)选择 12 条场景路径中的任意一条。返回图谱时保留选择。[查看手机布局](preview/topics-mobile.png)
+从[技术图谱](index.html#features)选择 12 条场景路径中的任意一条。路径链接、[技术卡片](preview/topic-cards.png)和技术页标题使用相同的[技术图标](preview/topic-icons.png)，切换到紧凑列表时也能看到。返回图谱时保留选择。[查看手机布局](preview/topics-mobile.png)
 
 | 从遇到的问题开始 | 直接打开 |
 | --- | --- |
@@ -36,7 +36,9 @@
 
 ### 逐步核对一次收发或计算
 
-49 个技术页均在标题下提供过程入口。点选步骤查看方向、判断或中间值。附有报文时，点「查看字节」定位原始值。可以切换条件，也可单独重置，主实验参数保持不变。
+49 个技术页均在标题下提供过程入口。例如在 [MLO 详情页](preview/lesson-mlo.png)点「从建链到链路切换」，可直接查看[每一步的收发方向和判断依据](preview/trail-mlo.png)。附有报文时，点「查看字节」定位原始值。可以切换条件，也可单独重置，主实验参数保持不变。
+
+步骤的橙色底线标出当前选择，三角符号和虚线边框标出异常。路由器和手机图标标出收发双方。字段旁的橙色短条表示它在当前示例字节中的位置，精确范围看「偏移」。展开字节后，阅读器内的位置条会随所选字段变化。
 
 | 专题 | 可以对照的现象 |
 | --- | --- |

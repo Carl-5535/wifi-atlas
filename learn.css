@@ -23,7 +23,7 @@
 .lead-course h2{margin:7px 0 3px;font-size:clamp(22px,1.9vw,29px);letter-spacing:-.035em}
 .lead-course p{font-size:14px;color:var(--muted)}
 .lead-course b{display:inline-flex;align-items:center;gap:10px;font-size:14px;margin-top:24px}
-.lead-course:hover b,.topic-card:hover svg{color:var(--hot)}
+.lead-course:hover b,.topic-card:hover svg:not(strong>svg){color:var(--hot)}
 .lead-art{position:absolute;inset:0 0 0 auto;width:38%;display:grid;place-items:center;z-index:-1;mix-blend-mode:multiply}
 .lead-art .device{width:min(54%,186px);transform:rotate(-5deg);mix-blend-mode:normal;clip-path:polygon(9% 29%,25% 23%,45% 23%,54% 15%,80% 12%,91% 21%,91% 71%,77% 81%,54% 80%,43% 92%,21% 91%,9% 83%)}
 .lead-art:before,.lead-art:after{content:"";width:81%;height:43%;border-radius:50%;border:1px dashed #ff693db3;position:absolute;top:40%;z-index:-1;transform:rotate(7deg)}
@@ -39,7 +39,8 @@
 .topic-card{display:flex;flex-direction:column;align-items:stretch;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 16px;gap:2px}
 .topic-card:hover{border-color:#ed8a63;box-shadow:0 6px 14px #81350008}
 .topic-card>div{display:flex;align-items:center;justify-content:space-between;gap:3px}
-.topic-card strong{font-size:clamp(18px,1.58vw,23px);letter-spacing:-.04em}
+.topic-card strong{display:flex;align-items:center;gap:.32em;min-width:0;font-size:clamp(18px,2vw - 6px,23px);letter-spacing:-.04em}
+.topic-card strong>svg{width:1.1em;height:1.1em}
 .topic-card span{display:block;font-size:14px;color:#53544e;padding-bottom:21px}
 .topic-card small{display:flex;align-items:center;gap:7px;font-size:12px;color:#6a6b64;margin-top:auto}
 .topic-card svg{color:#92948d}
@@ -50,6 +51,10 @@
 .crumbs a:nth-child(2){color:var(--hot)}
 .crumbs span{margin-left:auto;font:14px var(--mono);color:var(--muted)}
 .lesson-heading{margin-block:16px 26px}
+.lesson-title,.lesson-copy h2{display:flex;align-items:center;gap:13px}
+.topic-card strong>svg,.lesson-title>svg,.protocol-trail h3>svg{color:#146e60;--icon-accent:var(--orange)}
+.lesson-title>svg{width:clamp(32px,3vw,44px);height:auto;stroke-width:1.55}
+.lesson-copy h2 svg{color:var(--hot)}
 .lesson-heading h1{font-size:clamp(36px,3.62vw,54px);letter-spacing:-.06em;display:flex;gap:19px;align-items:baseline;flex-wrap:wrap;line-height:1.25}
 .lesson-heading h1 span{font-size:clamp(22px,1.9vw,29px);letter-spacing:-.025em}
 .lesson-heading p{margin-top:12px;max-width:52em}
@@ -310,12 +315,14 @@
   .topic-group header span{border:none;padding:0;margin:0;font-size:13px}
   .topic-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
   .topic-card{padding:14px 11px}
-  .topic-card strong{font-size:17px;line-height:1.35}
+  .topic-card strong{font-size:clamp(16px,4.5vw,17px);line-height:1.35}
   .topic-card span{font-size:13px;padding-bottom:15px}
   .topic-card svg{width:15px}
   .topic-card small{font-size:11px}
   .crumbs,.crumbs span{font-size:13px}
   .lesson-heading{margin:12px 0 18px}
+  .lesson-title{align-items:flex-start;gap:9px}
+  .lesson-title>svg{margin-top:4px}
   .lesson-heading h1{font-size:34px;gap:5px 12px}
   .lesson-heading h1 span{font-size:19px}
   .lesson-heading p{margin-top:10px}
@@ -368,8 +375,10 @@
   .rsn{width:100%}
   .rsn button{font-size:12px}
 }
+@media(max-width:420px){
+  .topic-card>div>svg{display:none}
+}
 @media(max-width:400px){
-  .topic-card>div svg{display:none}
   .choice-row button{font-size:11px}
   .wide-strip button{font-size:11px}
   .readings dd{font-size:14px}

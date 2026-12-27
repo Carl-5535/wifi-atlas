@@ -3,15 +3,21 @@
 .case-panel header,.case-sources,.wire-flags,.wire-groups,.wire-pick{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
 .case-panel header{justify-content:space-between}
 .case-panel header strong,.case-panel code,.wire-explain small{font:600 13px/1.6 var(--mono);color:var(--teal)}
-.case-panel h3{font-size:19px;line-height:1.4}
+.case-panel h3{display:flex;align-items:center;gap:9px;font-size:19px;line-height:1.4}
+.case-panel h3>svg{color:var(--teal)}
 .case-panel h4{font-size:16px;overflow-wrap:anywhere}
 .case-panel p{margin:8px 0}
 .case-panel a{color:var(--teal);text-decoration:underline;text-underline-offset:3px}
 .case-panel .wire-note,.case-sources{color:var(--muted);font-size:13px}
 .case-sources{margin-top:13px;gap:4px 16px}
-.case-sources a{text-decoration:none}
+.case-sources a{text-decoration:none;overflow-wrap:anywhere}
+.case-sources svg,.sample-evidence a svg,.wire-note a svg{vertical-align:-2px}
 .case-sources a:hover{text-decoration:underline}
 .case-takeaway,.wire-hint{padding:13px 16px;border-radius:9px;margin-top:15px;background:#eaf4ef;color:#185447;font-size:14px}
+.case-takeaway{position:relative;padding-left:43px}
+.case-takeaway>svg{position:absolute;top:16px;left:14px;color:var(--teal)}
+.wire-outcome strong svg,.wire-hint h4 svg,.wire-explain h4 svg,.sample-evidence dt svg{vertical-align:-3px;margin-right:6px}
+.wire-hint h4 svg{color:var(--teal)}
 .wire-hint{background:#f3f4ef;color:var(--ink)}
 .wire-hint p{margin-bottom:0}
 .wire-hint h4,.probe-evidence h4{margin:0}
@@ -39,6 +45,10 @@
 .wire-explain{padding:15px 17px;border-radius:9px;border:1px solid #efcbb7;background:#fff6ee}
 .wire-explain code{display:inline-block;margin:10px 0 3px;background:#ffeadc;color:var(--rust);padding:4px 9px;border-radius:5px;font-size:15px}
 .wire-explain h4{margin:6px 0 0;line-height:1.4}
+.wire-explain h4 svg{color:var(--rust)}
+.field-position{display:inline-block;vertical-align:middle;position:relative;width:76px;height:6px;background:#d3d6ce;border-radius:2px}
+.field-position i{position:absolute;inset-block:-2px;background:var(--hot);border-radius:1px;outline:1px solid var(--rust)}
+.wire-explain .field-position{margin:0 10px 2px 1px}
 .wire-explain code{margin:5px 0 0;max-width:100%;overflow-wrap:anywhere}
 .wire-explain p{font-size:14px;margin-bottom:0}
 .wire-hex [aria-current=true]{box-shadow:inset 0 0 0 2px var(--ink);background:var(--rust);font-weight:700}
@@ -64,7 +74,7 @@
 .sample-evidence{border:1px solid var(--line);background:var(--card);border-radius:11px;margin:18px 0;padding:0 clamp(14px,2vw,24px);font-size:15px;line-height:1.8}
 .sample-evidence summary{cursor:pointer;font-weight:600;padding:13px 0}
 .sample-evidence summary span{padding-left:10px;font:500 13px/1.5 var(--mono);color:var(--muted);overflow-wrap:anywhere}
-.sample-evidence dl>div{border-top:1px solid var(--line);padding:11px 0;display:grid;grid-template-columns:90px minmax(0,1fr)}
+.sample-evidence dl>div{border-top:1px solid var(--line);padding:11px 0;display:grid;grid-template-columns:106px minmax(0,1fr)}
 .sample-evidence dt{font-weight:600;color:#146e60}
 .sample-evidence p{font-size:13px;margin:0 0 14px;color:var(--muted)}
 .sample-evidence a{color:#146e60;text-decoration:underline;text-underline-offset:3px}

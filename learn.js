@@ -9,15 +9,16 @@ function directory(selected, active) {
   </aside>`;
 }
 function lessonCard(id,gen) {
-  const name=features[id][0],title=generationCaption(id,gen);
+  const heading=`<strong>${icon(id,24)}${features[id][0]}</strong>`;
+  const title=generationCaption(id,gen);
   if (id==='ftm') return `<a class="topic-card ftm-card" href="#features/ftm">
-    <div><strong>${name}</strong><span>${title}</span></div>
+    <div>${heading}<span>${title}</span></div>
     <small>${icon('waves',15)} Beacon 对照</small>
     <div class="ftm-sketch" aria-hidden="true">${icon('waves',28)}<span>40 ns 往返</span>${icon('phone',28)}</div>
     ${icon('right',18)}
   </a>`;
   return `<a href="#features/${id}" class="topic-card">
-    <div><strong>${name}</strong>${icon('right',18)}</div><span>${title}${caseIndex[id]&&!gen?`<em>${caseIndex[id][1]}</em>`:''}</span>
+    <div>${heading}${icon('right',18)}</div><span>${title}${caseIndex[id]&&!gen?`<em>${caseIndex[id][1]}</em>`:''}</span>
     <small>${beaconTopics.has(id)?icon('waves',15)+' Beacon 对照':icon('tune',15)+' 交互演示'}</small>
   </a>`;
 }
@@ -45,7 +46,7 @@ function lesson(id) {
   return `<article class="lesson interactive-lesson" data-lesson="${id}">
     <div class="crumbs">${catalogReturn()} / <a href="#features/group/${key}">${group}</a>
       <span>${pad(ids.indexOf(id)+1)} / ${pad(ids.length)}</span></div>
-    <header class="lesson-heading"><h1>${name}<span>${title}</span></h1><p>${body}</p></header>
+    <header class="lesson-heading"><div class="lesson-title">${icon(id,38)}<h1>${name}<span>${title}</span></h1></div><p>${body}</p></header>
     ${['uhr','mapc'].includes(id)?`<div class="draft-notice">Wi-Fi 8 · P802.11bn 草案。以下为原理示例。${draftNotice}</div>`:''}
     ${caseJump(id)}
     ${lessonTools(id)}
@@ -67,7 +68,7 @@ function lesson(id) {
     ${id==='csma'?csmaNotes():''}
     ${id==='rts'?rtsNotes():''}
     ${id==='ftm'?ftmObservations():''}
-    <div class="lesson-copy"><h2>原理与应用</h2><p>${example}</p>
+    <div class="lesson-copy"><h2>${icon('book',19)}原理与应用</h2><p>${example}</p>
     ${related.length?`<div class="milestones">相关节点 ${related.map(g=>`<a href="#timeline/${g.id}">${g.name} ${icon('external',13)}</a>`).join('')}</div>`:''}</div>
     <footer class="lesson-nav">${number?arrowLink(courseOrder[number-1],-1):'<a href="#features">全部技术</a>'}
     ${number===courseOrder.length-1?'<a href="#features">返回技术图谱</a>':arrowLink(courseOrder[number+1],1)}</footer>

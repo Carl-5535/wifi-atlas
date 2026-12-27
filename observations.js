@@ -365,9 +365,9 @@ function observationFor(id) {
   const [title,href]=sampleSources[ref]||reading[ref];
   return `<details class="sample-evidence">
     <summary>核对一个实例 <span>${name}</span></summary>
-    <dl><div><dt>适用条件</dt><dd>${context}</dd></div>
-      <div><dt>固定算例</dt><dd>${sample}</dd></div>
-      <div><dt>判断边界</dt><dd>${limit}</dd></div></dl>
-    <p>独立教学示例，参数固定。<a target="_blank" rel="noopener noreferrer" href="${href}">${title} ↗</a></p>
+    <dl><div><dt>${icon('tune',16)}适用条件</dt><dd>${context}</dd></div>
+      <div><dt>${icon('calculate',16)}固定算例</dt><dd>${sample}</dd></div>
+      <div><dt>${icon('info',16)}判断边界</dt><dd>${limit}</dd></div></dl>
+    <p>独立教学示例，参数固定。<a target="_blank" rel="noopener noreferrer" href="${href}">${title} ${icon('external',13)}</a></p>
   </details>`;
 }

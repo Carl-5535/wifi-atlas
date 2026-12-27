@@ -3,12 +3,12 @@ const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const {runInNewContext}=require('node:vm');
-const source=['data','topics','beacon','explore','catalog','rate','aggregation','labs','observations']
+const source=['icons','data','topics','beacon','explore','catalog','rate','aggregation','labs','observations']
   .map(file=>readFileSync(join(__dirname,'..',file+'.js'),'utf8')).join('\n');
 const {stageTopics,spectrumPlan,generationKeys,generationGroups,catalogHash,readCatalog,catalogIds,courseOrder,beaconTopics,
   studyPaths,scenarioIds,features,chapters,searchRoutes,pathContent,aggregationState,trafficLink,linkKey}=runInNewContext(
   source+'\n({stageTopics,spectrumPlan,generationKeys,generationGroups,catalogHash,readCatalog,catalogIds,courseOrder,beaconTopics,studyPaths,scenarioIds,features,chapters,searchRoutes,pathContent,aggregationState,trafficLink,linkKey})',
-  {document:{addEventListener(){}},pad:n=>n,icon:()=>''}
+  {document:{addEventListener(){}},pad:n=>n}
 );
 test('one canonical topic per lesson with explicit introduction, enhancements and generic mechanisms',()=>{
   assert.deepEqual(Array.from(generationKeys),['n','ac','ax','axe','be','bn']);
@@ -44,6 +44,18 @@ test('every topic has a reproducible example, limitations and a source link',()=
   for(const id of courseOrder) {
     assert.match(observationFor(id),/href="https:\/\//);
     assert.ok(observationNotes[id].slice(1,4).every(v=>v.length>15));
+  }
+});
+test('all topics and scenario routes have local drawings and keep their visible names',()=>{
+  const {topicIcons,catalogHeader}=runInNewContext(source+'\n({topicIcons,catalogHeader})',
+    {document:{addEventListener(){}},pad:n=>n});
+  assert.deepEqual(new Set(Object.keys(topicIcons)),new Set(courseOrder));
+  for(const id of courseOrder) assert.match(topicIcons[id],/<(path|circle) /,id);
+  const catalog=catalogHeader(readCatalog('#features'));
+  assert.doesNotMatch(catalog,/undefined|NaN/);
+  for(const [i,[name,,,topics]] of studyPaths.entries()){
+    assert.ok(catalog.includes(`</svg>${name}</button>`));
+    for(const id of topics)assert.ok(pathContent(i).includes(topicIcons[id]+'</svg>'+features[id][0]));
   }
 });
 test('catalog filters and compact mode survive serialization for generation, topic or scenario',()=>{

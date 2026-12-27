@@ -16,7 +16,7 @@ const studyPaths=[
 function pathContent(i) {
   const [,question,text,topics]=studyPaths[i];
   const link=id=>scenarioIds[i]==='slow'?({phy:'#features/phy/6-80-11-2-0.8/512-8-4-100-2',throughput:'#features/throughput/512-8-4-100-2',ampdu:'#features/ampdu/512-8-4-100-2'})[id]:'#features/'+id;
-  return `<h2>${question}</h2><p>${text}</p><div class="path-links">${topics.map((id,j)=>`<a href="${link(id)}"><small>${pad(j+1)}</small>${features[id][0]} ${icon('right',14)}</a>`).join('')}</div>`;
+  return `<h2>${question}</h2><p>${text}</p><div class="path-links">${topics.map((id,j)=>`<a href="${link(id)}"><small>${pad(j+1)}</small>${icon(id,18)}${features[id][0]} ${icon('right',14)}</a>`).join('')}</div>`;
 }
 function specValue(g,key) {
   const label=specLabel(g,key);

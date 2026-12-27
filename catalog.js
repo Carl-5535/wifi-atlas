@@ -26,8 +26,10 @@ const generationRefs={
   be:['IEEE 802.11be-2024','https://standards.ieee.org/ieee/802.11be/7516/']
 };
 const scenarioIds=['packets','airtime','users','discovery','roam','sleep','dense','slow','signal','security','links','latency'];
+const scenarioIcons={packets:'ampdu',airtime:'clock',users:'users',discovery:'search',roam:'roam',sleep:'twt',
+  dense:'mapc',slow:'downlink',signal:'pulse',security:'shield',links:'mlo',latency:'uhr'};
 const catalogTitle=key=>generationGuide[key]?.name||'技术图谱';
-const draftNotice='<a href="https://www.ieee802.org/11/email/stds-802-11-tgbn/msg06422.html" target="_blank" rel="noopener noreferrer">IEEE TGbn · D2.2 发布通知 ↗</a> · 2026-12-26 核对。版本信息仅用于说明制定进度。';
+const draftNotice=`<a href="https://www.ieee802.org/11/email/stds-802-11-tgbn/msg06422.html" target="_blank" rel="noopener noreferrer">IEEE TGbn · D2.2 发布通知 ${icon('external',13)}</a> · 2026-12-26 核对。版本信息仅用于说明制定进度。`;
 function generationGroups(key) {
   const g=generationGuide[key],earlier=[];
   for (const id of generationKeys) {
@@ -61,8 +63,8 @@ function catalogHeader(state) {
   const nav=section?'':`<nav class="gen-select" aria-label="按代际查找">${links.map(([id,title])=>
     `<a href="${catalogHash({...state,gen:id,path:0})}" ${id===gen?'aria-current="page"':''}>${title}</a>`).join('')}</nav>`;
   const intro=g?`<section class="gen-intro"><h2>${g.name} · ${g.standard}${g.draft?' · 草案':''}</h2>
-    <p>${g.summary}</p><small>${g.draft?draftNotice:`按相邻代际比较。设备是否支持各项功能需单独核对。 <a target="_blank" rel="noopener noreferrer" href="${generationRefs[gen][1]}">${generationRefs[gen][0]} ↗</a>`}</small></section>`:section?'':`<section class="lead-course">
-    <div class="path-select" role="group" aria-label="选择使用场景">${studyPaths.map(([title],i)=>`<button data-path="${i}" aria-pressed="${i===path}">${title}</button>`).join('')}</div>
+    <p>${g.summary}</p><small>${g.draft?draftNotice:`按相邻代际比较。设备是否支持各项功能需单独核对。 <a target="_blank" rel="noopener noreferrer" href="${generationRefs[gen][1]}">${generationRefs[gen][0]} ${icon('external',13)}</a>`}</small></section>`:section?'':`<section class="lead-course">
+    <div class="path-select" role="group" aria-label="选择使用场景">${studyPaths.map(([title],i)=>`<button data-path="${i}" aria-pressed="${i===path}">${icon(scenarioIcons[scenarioIds[i]],17)}${title}</button>`).join('')}</div>
     <div class="path-content" aria-live="polite">${pathContent(path)}</div>
     <div class="lead-art" aria-hidden="true"><span class="device sprite-6" style="--x:0%;--y:100%"></span>${icon('waves',105)}</div>
   </section>`;

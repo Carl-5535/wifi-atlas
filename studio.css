@@ -57,7 +57,8 @@
 .standard-board .neighbor-map>div,.standard-board .paths>div{color:var(--teal)}
 .standard-board .rsn button{min-width:100px}
 .standard-board .rsn button[aria-pressed=true]{background:#1c635a}
-.studio-focus{border-radius:7px;background:#edf4ef;padding:10px 14px;font-size:14px;line-height:1.75;color:#215c53;text-align:left;width:100%}
+.studio-focus{position:relative;border-radius:7px;background:#edf4ef;padding:10px 14px 10px 38px;font-size:14px;line-height:1.75;color:#215c53;text-align:left;width:100%}
+.studio-focus>svg{position:absolute;top:13px;left:12px;color:var(--teal)}
 .studio-focus strong{margin-right:8px}
 .beacon-box tbody tr:hover>*:not(.current){background:#f4f5f0}
 .beacon-box .same-field{color:var(--muted)}

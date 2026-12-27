@@ -3,9 +3,9 @@ function caseJump(id) {
   const packet=packetExamples[id]||['fd','upr','csma'].includes(id);
   if(!study&&!packet&&!trailIndex[id]) return '';
   return `<div class="case-jumps">
-    ${trailIndex[id]?`<button class="case-jump" data-jump-trail>${icon('layers',15)} ${trailIndex[id][0]} ${icon('down',14)}</button>`:''}
-    ${study?`<button class="case-jump" data-jump-case>${icon('layers',15)} ${study[1]} ${icon('down',14)}</button>`:''}
-    ${packet?`<button class="case-jump" data-jump-wire>${icon('layers',15)} 逐字节查看${id==='csma'?' WMM':'报文'} ${icon('down',14)}</button>`:''}
+    ${trailIndex[id]?`<button class="case-jump" data-jump-trail>${icon('timeline',17)} ${trailIndex[id][0]} ${icon('down',14)}</button>`:''}
+    ${study?`<button class="case-jump" data-jump-case>${icon('chart',16)} ${study[1]} ${icon('down',14)}</button>`:''}
+    ${packet?`<button class="case-jump" data-jump-wire>${icon('field',16)} 逐字节查看${id==='csma'?' WMM':'报文'} ${icon('down',14)}</button>`:''}
   </div>`;
 }
 function caseStudyView(id,state) {
@@ -19,7 +19,7 @@ function caseStudyView(id,state) {
     return x;
   });
   const max=unit?Math.max(...stages.map(([,v],i)=>v+left[i])):1;
-  return `<header><h3>${caseIndex[id][1]}</h3><button data-example-reset>${icon('reset',15)}重置示例</button></header>
+  return `<header><h3>${icon('chart',21)}${caseIndex[id][1]}</h3><button data-example-reset>${icon('reset',15)}重置示例</button></header>
     <p>${intro}</p>
     <div class="example-controls">${controls.map(({key,label,labels,value})=>`<div><b>${label}</b>
       <div class="wire-flags" role="group" aria-label="${label}">${labels.map((name,i)=>`<button data-example="${key}" data-value="${i}" aria-pressed="${i===value}">${name}</button>`).join('')}</div></div>`).join('')}</div>
@@ -27,7 +27,7 @@ function caseStudyView(id,state) {
       <div class="scope-line"><span>教学模拟 · 点选${parallel?'各行':'步骤'}查看依据</span><span>${unit?`${parallel?'时间轴上限':'合计'} · ${Number(max.toFixed(2))} ${unit}`:'按过程排列'}</span></div>
       <div class="example-stages ${unit?'with-axis':''}">${stages.map(([title,v],i)=>`<button data-example-stage="${i}" aria-pressed="${i===active}">
         <span>${title}</span>${unit?`<i><em style="left:${100*left[i]/max}%;width:${100*v/max}%"></em></i>`:''}<b>${v}${unit?' '+unit:''}</b></button>`).join('')}</div>
-      <div class="case-takeaway" role="status"><b>${stages[active][0]}　</b>${stages[active][2]}</div>
+      <div class="case-takeaway" role="status">${icon('info',19)}<b>${stages[active][0]}　</b>${stages[active][2]}</div>
     </section>
     <dl class="example-stats">${stats.map(([key,v])=>`<div><dt>${key}</dt><dd>${v}</dd></div>`).join('')}</dl>
     <p>${formula}</p><p class="wire-note">${note}</p>

@@ -2,10 +2,10 @@
 const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const {runInNewContext}=require('node:vm');
-const source=['data','topics','rate','frames','case-models','exchanges','operation-examples','packet-examples','access-trails','delivery-trails','link-trails',
+const source=['icons','data','topics','rate','frames','case-models','exchanges','operation-examples','packet-examples','access-trails','delivery-trails','link-trails',
   'discovery-trails','spectrum-trails','queue-trails','signal-trails','performance-trails','trails'
 ].map(n=>readFileSync(join(__dirname,'..',n+'.js'),'utf8')).join('\n');
-const study=runInNewContext(source+'\n({trailIndex,trailView,trailModel,accessFrame,eapolPacket,protectedNotice,delimiterCrc,aggregateStream,setupLink,linkAction,capabilityFrame,transitionPacket,reportPrefix,wifiCrc,cckSymbol})',{document:{addEventListener(){}},icon:()=>''});
+const study=runInNewContext(source+'\n({trailIndex,trailView,trailModel,accessFrame,eapolPacket,protectedNotice,delimiterCrc,aggregateStream,setupLink,linkAction,capabilityFrame,transitionPacket,reportPrefix,wifiCrc,cckSymbol})',{document:{addEventListener(){}}});
 module.exports=study;
 if(require.main===module){
   const samples={};

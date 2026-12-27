@@ -55,24 +55,85 @@ function trailModel(id,state={}) {
   const index=state.index??result.start??0;
   return {...result,mode,title,index,active:result.steps[index]};
 }
+// Shared examples can switch topics in place (e.g. WPA2 → WPA3).
+function trailTopic(id,mode) {
+  const [,build,initial]=trailIndex[id];
+  if(mode===initial)return id;
+  return Object.keys(trailIndex).find(key=>trailIndex[key][1]===build&&trailIndex[key][2]===mode)||id;
+}
 function trailChoices(name,items,picked) {
   if(items.length<2)return '';
   return `<div class="wire-flags" role="group" aria-label="${name==='mode'?'过程选择':'对照条件'}">${items.map((label,i)=>`<button data-trail-${name}="${i}" aria-pressed="${i===picked}">${label}</button>`).join('')}</div>`;
+}
+// Only named radio endpoints get device graphics. Arrows also occur in
+// calculations (for example c0 → c7), where the whole label stays intact.
+const trailDevices={
+  AP:'router','AP A':'router','AP B':'router',STA:'phone','终端':'phone','终端 A':'phone',A:'phone',B:'phone',
+  '全部':'users','组':'users','A、B':'users','链路 1':'mlo'
+};
+function trailParties(role) {
+  const [from,arrow,to]=role.split(/ (→|↔) /);
+  if(!trailDevices[from]||!trailDevices[to])return null;
+  return {from,arrow,to};
+}
+function trailRole(role) {
+  const parties=trailParties(role);
+  if(!parties){
+    const device=trailDevices[role.split(/[ ·]/)[0]];
+    return device?icon(device,19)+role:role;
+  }
+  const {from,arrow,to}=parties;
+  return `<span>${icon(trailDevices[from],19)}${from}</span> ${arrow} <span>${icon(trailDevices[to],19)}${to}</span>`;
+}
+const stepIcons={
+  '能力':'waves','通告':'waves','读信标':'waves','读通告':'waves','被动监听':'waves','探测通知':'waves',
+  '指定队列':'queue','累积队列':'queue','触发':'trigger','预约':'clock','倒计时':'clock','核对时长':'clock',
+  '第一周期':'clock','第二周期':'clock','服务机会':'clock','扣除等待':'clock',
+  'SAE':'swap','建立保护':'shield','保护要求':'shield','认证请求':'shield','认证回应':'shield',
+  '主动探测':'search','信道探测':'pulse','找边界':'search','找位':'search','选信道':'search',
+  '查位图':'grid','数频块':'grid','匹配用户':'users','查用户':'users','读参数':'tune','读元数据':'field',
+  '发起调度':'timeline','安排发送':'timeline','装入交换':'timeline','交换意向':'swap','内部仲裁':'compare',
+  '补发':'reset','封装':'layers','查分配':'layers','数据':'layers','叠加':'layers','分离':'compare',
+  '选路':'compare','选下一档':'compare','比较上限':'compare','比较分数':'compare','是否分流':'compare',
+  '归一化':'calculate','加相位误差':'pulse','最近点判决':'locate','整图统计':'chart',
+  '定频格':'grid','加频偏':'pulse','读相邻格':'chart','求相关':'calculate','扩频':'pulse','判决':'locate',
+  '差分相位':'pulse','码字相位':'pulse','生成码片':'grid','核对速率':'speed','读功率':'chart','试发':'waves',
+  '发送':'pulse','输入':'queue','接收':'chart','补整符号':'layers','发送清单':'queue','已送达':'chart',
+  '应用结果':'clock','停止注入':'pause','实际使用':'eye','忙时采样':'chart','核对重试':'reset'
+};
+function trailStepIcon(step,calculation) {
+  if(step.warn)return 'alert';
+  if(stepIcons[step.label])return stepIcons[step.label];
+  const parties=trailParties(step.role);
+  if(parties) {
+    if(parties.arrow==='↔')return 'swap';
+    if(trailDevices[parties.to]==='users')return 'waves';
+    return trailDevices[parties.from]==='router'?'downlink':'uplink';
+  }
+  return step.frame?'field':calculation?'calculate':'eye';
+}
+function trailButton(step,i,trail) {
+  const number=String(i+1).padStart(2,'0');
+  const warning=step.warn?`class="interrupted" aria-label="${number} ${step.label}，异常"`:'';
+  return `<button data-trail-step="${i}" aria-pressed="${trail.index===i}" ${warning}>
+    <span>${icon(trailStepIcon(step,trail.calculation),15)}${number}</span>${step.label}</button>`;
 }
 function trailView(id,state) {
   const t=trailModel(id,state),{active:a,index,steps,mode}=t;
   const frame=a.frame,show=state.inspect&&frame;
   const field=frame?.fields.find(f=>f.key===a.key);
-  return `<header><h3>${t.title}</h3><button class="trail-reset" data-trail-reset>${icon('reset',15)} 重置过程</button></header>
+  return `<header><h3>${icon(trailTopic(id,mode),26)}${t.title}</h3><button class="trail-reset" data-trail-reset aria-label="重置过程">${icon('reset',15)}<span>重置<span>过程</span></span></button></header>
     <p class="wire-note">独立合成示例 · ${t.scope}</p>
     <div class="trail-options">${trailChoices('mode',t.modes,mode)}${trailChoices('condition',t.conditions,t.condition)}</div>
     <div class="trail-canvas">
       ${t.figure}
-      <div class="trail-route" role="group" aria-label="按先后选择步骤">${steps.map((s,i)=>`<button data-trail-step="${i}" aria-pressed="${index===i}" class="${s.warn?'interrupted':''}"><span>${String(i+1).padStart(2,'0')}${s.warn?' !':''}</span>${s.label}</button>`).join('')}</div>
+      <div class="trail-route" role="group" aria-label="按先后选择步骤">${steps.map((s,i)=>trailButton(s,i,t)).join('')}</div>
       <div class="trail-detail" role="status">
-        <div class="trail-stamp"><b>${a.role}</b><span>${a.value}</span></div>
+        <div class="trail-stamp"><b>${trailRole(a.role)}</b><span>${a.value}</span></div>
         <p>${a.note}</p>
-        ${field?`<div class="trail-focus">${field.name}<code>${hexBytes(field.octets.slice(0,12))}${field.octets.length>12?' …':''}</code></div>`:''}
+        ${field?`<div class="trail-focus"><span>${icon('field',16)}${field.name}</span>
+          <code>${hexBytes(field.octets.slice(0,12))}${field.octets.length>12?' …':''}</code>
+          <span class="trail-offset">${fieldPosition(field,frame.bytes.length)}偏移 ${offsetLabel(field)}</span></div>`:''}
       </div>
       <div class="trail-nav"><button aria-label="上一步" data-trail-move="-1" ${index===0?'disabled':''}>${icon('left',16)}</button>
         <span>${index+1} / ${steps.length}</span>
@@ -82,7 +143,7 @@ function trailView(id,state) {
     </div>
     ${show?`<div class="trail-reader">${wireInspector(frame,state.field||a.key,state.selectedOctet??a.byte)}</div>`:''}
     ${t.costs?trailCosts(t):''}
-    <div class="case-takeaway">${t.result}</div>
+    <div class="case-takeaway">${icon('info',19)}${t.result}</div>
     <p class="wire-note">${t.limit}</p>${caseSources(t.refs)}`;
 }
 function handleTrail(root,el,keyboard) {

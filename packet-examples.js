@@ -208,8 +208,8 @@ function packetDetails(id,state) {
   const info=packetScope[id]||'只保留所选字段，省略其他 IE。';
   return `<p class="wire-note">独立合成样例 · ${info} ${frame?`${frame.bytes.length} B，按所示内容计算 FCS。`:''}</p>
     <div class="wire-flags" role="group" aria-label="${name}">${modes.map((m,i)=>`<button data-variant="${i}" aria-pressed="${i===v}">${m}</button>`).join('')}</div>
-    ${step?`<div class="wire-outcome" role="status"><strong>${step[0]}</strong><span>${step[2]}</span></div>`:''}
-    ${frame?(frame.fields.some(f=>f.key===field)?'':`<p class="case-takeaway">${missing[id]||'当前选项省略此字段。'}</p>`)+wireInspector(frame,state.field||field,state.selectedOctet):''}
+    ${step?`<div class="wire-outcome" role="status"><strong>${icon('info',17)}${step[0]}</strong><span>${step[2]}</span></div>`:''}
+    ${frame?(frame.fields.some(f=>f.key===field)?'':`<p class="case-takeaway">${icon('info',19)}${missing[id]||'当前选项省略此字段。'}</p>`)+wireInspector(frame,state.field||field,state.selectedOctet):''}
     ${caseSources({...refs,'Linux 6.12 · 帧类型与字段':wlanSource})}`;
 }
 function morePackets(id) {

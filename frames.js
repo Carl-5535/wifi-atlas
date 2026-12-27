@@ -112,9 +112,12 @@ const wireSources={
   'Cisco · 6 GHz 发现':'https://blogs.cisco.com/networking/something-new-ap-discovery-methods-for-6ghz-wi-fi-part-2'
 };
 function caseSources(entries) {
-  return `<footer class="case-sources">${Object.entries(entries).map(([name,url])=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${name} ↗</a>`).join('')}</footer>`;
+  return `<footer class="case-sources">${Object.entries(entries).map(([name,url])=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${name} ${icon('external',13)}</a>`).join('')}</footer>`;
 }
 const offsetLabel=f=>f.octets.length===1?String(f.offset):f.offset+'–'+(f.offset+f.octets.length-1);
+function fieldPosition(field,total) {
+  return `<span class="field-position" aria-hidden="true"><i style="left:${100*field.offset/total}%;width:${100*field.octets.length/total}%"></i></span>`;
+}
 function wireSelection(el,state) {
   const {field,byte}=el.dataset;
   state.field=field||el.value;
@@ -157,8 +160,8 @@ function wireInspector({fields,bytes,check,wireNote},active,selectedOctet) {
     <select data-wire-select aria-label="按偏移定位字段">${fields.map(f=>`<option value="${f.key}" ${f===selected?'selected':''}>${offsetLabel(f)}　${f.name}</option>`).join('')}</select>
     <button data-field="${fields[fields.indexOf(selected)+1]?.key||''}" ${selected===fields.at(-1)?'disabled':''} aria-label="下一字段">${icon('right',15)}</button></div>
   <div class="wire-grid"><div class="wire-hex" role="group" aria-label="十六进制字节，行首偏移为十进制">${fields.map(f=>f.octets.map((n,i)=>`<button ${data(f)} data-byte="${f.offset+i}" ${f.offset+i===byte?'aria-current="true"':''} aria-label="偏移 ${f.offset+i}，${f.name}，0x${frameHex(n)}" title="${f.name}">${frameHex(n)}</button>`).join('')).join('')}</div>
-    <section class="wire-explain" role="status"><small>偏移 ${offsetLabel(selected)} · ${selected.octets.length} B · ${selected.format}</small>
-      <h4>${selected.name}</h4><code>${hexBytes(selected.octets)}</code>${wireBits(bytes,byte,selected)}<p>${selected.note}</p></section>
+    <section class="wire-explain" role="status"><small>${fieldPosition(selected,bytes.length)}偏移 ${offsetLabel(selected)} · ${selected.octets.length} B · ${selected.format}</small>
+      <h4>${icon('field',17)}${selected.name}</h4><code>${hexBytes(selected.octets)}</code>${wireBits(bytes,byte,selected)}<p>${selected.note}</p></section>
   </div>
   <p class="wire-note">十六进制字节 · 行首为十进制偏移。${wireNote||('从 MAC 头的 0 开始。'+(fields.at(-1).key==='fcs'?'已追加合成 FCS。':`未附 FCS。若只校验这 ${bytes.length} B，帧尾为 ${hexBytes(wireLE(check,4))}。`))}</p>
   <details class="wire-table"><summary>完整字段表 · ${fields.length} 项</summary>
@@ -185,18 +188,18 @@ function discoveryReader(id,s) {
   const next=frame.fields.find(f=>f.key==='fcs')?.offset??frame.bytes.length;
   const hint=s.hint??(mode===2?2:1);
   const check=(key,name,on)=>`<button data-wire-option="${key}" aria-pressed="${!!on}">${name} · ${on?'有':'无'}</button>`;
-  return `<header><h3>${tick} TU · ${fd?'FILS Discovery':beacon?'Beacon':'UPR · Probe Response'}</h3><strong>合成片段 · ${frame.bytes.length} B</strong></header>
+  return `<header><h3>${icon('field',21)}${tick} TU · ${fd?'FILS Discovery':beacon?'Beacon':'UPR · Probe Response'}</h3><strong>合成片段 · ${frame.bytes.length} B</strong></header>
     <p>${fd?'从公共动作类别 4 和动作码 34 确认帧类型。顺着控制位读取后续子字段。':beacon?'这是时间轴上的信标。点选两次信标之间的橙色帧，可对照额外发现帧。':'主动广播和应请求发送的 Probe Response 共用格式。要判断 UPR，需检查同一 BSSID 的发送节奏、此前是否收到 Probe Request，以及监听是否漏帧。'}</p>
     <div class="wire-flags">${fd?fdFlags.map(([bit,name,,note])=>`<button data-bit="${bit}" aria-pressed="${!!(flags&(1<<bit))}" title="${note}"><b>B${bit} · ${(flags>>bit)&1}</b>${bit===6?(short?'短标识':'完整名称'):name}</button>`).join(''):check('omitRsn','RSN 元素',!s.omitRsn)}${check('includeFcs','FCS',s.includeFcs)}</div>
     ${fd?`<p class="wire-note">FD 控制字 <b>0x${frame.control.toString(16).padStart(4,'0')}</b> · B0–4 = ${frame.control&31} · B14–15 保留为 0。下一个独立元素若存在，从偏移 ${next} 开始。切换位仅演示字段解析，组合未做部署合规校验。</p>`:''}
     ${wireInspector(frame,active,s.selectedOctet)}
-    <div class="case-takeaway">${fd?(rsn?'摘要的 AKM 选择值为 0，仍要查完整 RSN。':'省略安全摘要不代表开放接入。')+'FD Capability 的 Privacy 在 B1，普通能力信息在 B4。':s.omitRsn?'省略 RSN 后只能看到 Privacy 提示，不能据此确定认证方式。':'本例 SSID 为 Studio。RSN 的 AKM 类型 8 指向 SAE，MFPR 与 MFPC 均为 1。通告无法证明某台终端已成功协商。'}</div>
+    <div class="case-takeaway">${icon('info',19)}${fd?(rsn?'摘要的 AKM 选择值为 0，仍要查完整 RSN。':'省略安全摘要不代表开放接入。')+'FD Capability 的 Privacy 在 B1，普通能力信息在 B4。':s.omitRsn?'省略 RSN 后只能看到 Privacy 提示，不能据此确定认证方式。':'本例 SSID 为 Studio。RSN 的 AKM 类型 8 指向 SAE，MFPR 与 MFPC 均为 1。通告无法证明某台终端已成功协商。'}</div>
     <p class="wire-note">示例省略其他信息元素和采集头，不用于估计完整帧空口时间。改变名称形式、控制位或删减字段时，偏移按实际字节重新计算。</p>
     ${kind==='upr'?probeEvidence(step,tick,s.trace):''}
-    <section class="wire-hint"><h4>另一个频段 · 5 GHz 信标中的 RNR</h4>
+    <section class="wire-hint"><h4>${icon('info',17)}另一个频段 · 5 GHz 信标中的 RNR</h4>
       <div class="wire-flags">${['缺少字段','B5 = 0','B5 = 1'].map((name,i)=>`<button data-hint="${i}" aria-pressed="${hint===i}">${name}</button>`).join('')}</div>
       <p>${['没有该邻居的 BSS Parameters，不能把缺失当成 0。','示例字节 00 与掩码 20 按位与为 00，未置位。','示例字节 20 与掩码 20 按位与为 20，提示该邻居启用了 UPR。'][hint]}此处按十六进制显示。该位仅描述 UPR，三种情况都不能判断 FILS Discovery，需在目标信道核对 Public Action 帧。</p></section>
-    <p class="wire-note">FD 格式参见 IEEE 802.11-2020 第 9.6.7.36 节，图号据所列实现注释。UPR 的周期发送另见 <a href="https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/tags/android-16.0.0_r4/hostapd/hostapd.conf#1029" target="_blank" rel="noopener noreferrer">hostapd 所引 P802.11ax/D8.0 第 26.17.2.3.2 节</a>，草案编号不作为正式版的强制条件。<a href="docs/6ghz-discovery.md">离线逐字段说明</a></p>
+    <p class="wire-note">FD 格式参见 IEEE 802.11-2020 第 9.6.7.36 节，图号据所列实现注释。UPR 的周期发送另见 <a href="https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/tags/android-16.0.0_r4/hostapd/hostapd.conf#1029" target="_blank" rel="noopener noreferrer">hostapd 所引 P802.11ax/D8.0 第 26.17.2.3.2 节 ${icon('external',13)}</a>，草案编号不作为正式版的强制条件。<a href="docs/6ghz-discovery.md">离线逐字段说明</a></p>
     ${caseSources(wireSources)}`;
 }
 function mountDiscovery(root) {

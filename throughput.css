@@ -62,6 +62,7 @@
 .tp-result{background:#edf4ef;padding:14px 18px;border-radius:8px;color:#185651}
 .tp-result strong{font:600 17px/1.5 var(--mono)}
 .tp-result p{margin-top:4px;color:#405953}
+.tp-result p svg{color:var(--teal);vertical-align:-3px;margin-right:6px}
 .tp-measure p{margin-top:8px}
 .tp-measure>div{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:12px;font-size:14px}
 .tp-measure input{border:1px solid #c2c5bd;background:#fff;border-radius:6px;font:16px var(--mono);width:130px;padding:8px}

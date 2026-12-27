@@ -4,39 +4,6 @@ const panel = document.querySelector('#panel');
 const byId = id => timeline.find(g => g.id === id);
 const initial = byId('be');
 const pad = n => String(n).padStart(2, '0');
-const iconPaths = {
-  locate: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/>',
-  phone: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 5h4m-3 14h2"/>',
-  shield: '<path d="M12 2 3 6v6c0 4 4 8 9 10 5-2 9-6 9-10V6zM8 12l3 3 5-6"/>',
-  tune: '<path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h5m4 0h9"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>',
-  eye: '<path d="M2 12q10-16 20 0-10 16-20 0Z"/><circle cx="12" cy="12" r="3"/>',
-  reset: '<path d="M3 4v6h6M3 10a9 9 0 1 1 1.6 7"/>',
-  search: '<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>',
-  book: '<path d="M12 6Q8 3 2 4.5v15Q8 18 12 21q4-3 10-1.5v-15Q16 3 12 6v15"/>',
-  close: '<path d="M5 5l14 14M5 19 19 5"/>',
-  play: '<path fill="currentColor" d="M6 4.5v15l13-7.5z"/>',
-  pause: '<path stroke-width="4" d="M8 5v14M16 5v14"/>',
-  right: '<path d="M4 12h16m-7-7 7 7-7 7"/>',
-  left: '<path d="M20 12H4m7-7-7 7 7 7"/>',
-  external: '<path d="M5 19 19 5M6 5h13v13"/>',
-  compare: '<path d="M9 5H3v14h6M15 5h6v14h-6M12 2v20"/>',
-  swap: '<path d="M3 8h18l-5-5M21 16H3l5 5"/>',
-  plus: '<path d="M12 4v16M4 12h16"/>',
-  down: '<path d="m6 9 6 6 6-6"/>',
-  speed: '<path d="M3.3 18a10 10 0 1 1 17.4 0H3.3ZM12 14l4-5"/><circle cx="12" cy="14" r="1"/>',
-  bandwidth: '<path d="M2 5v14M22 5v14M5 12h14M9 8l-4 4 4 4M15 8l4 4-4 4"/>',
-  waves: '<circle cx="12" cy="12" r="1.8" fill="currentColor"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/>',
-  timeline: '<path d="M2 12h3m4 0h6m4 0h3M7 6v4m10 4v4"/><circle cx="7" cy="12" r="2"/><circle cx="17" cy="12" r="2"/>',
-  grid: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
-  home: '<path d="m2 11 10-9 10 9M5 9v12h5v-7h4v7h5V9"/>',
-  chip: '<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3M9 9h6v6H9z"/>',
-  screen: '<rect x="2" y="4" width="20" height="14" rx="2"/><path d="M9 21h6m-3-3v3"/>',
-  car: '<path d="M3 11h18l-3-6H6zM3 11l-1 2v5h20v-5l-1-2M5 18v2M19 18v2M5 14h2m10 0h2"/>',
-  layers: '<path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>'
-};
-function icon(id, size = 20) {
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[id]}</svg>`;
-}
 document.querySelectorAll('[data-icon]').forEach(el => el.outerHTML = icon(el.dataset.icon, 19));
 if (/Mac/.test(navigator.platform)) document.querySelector('kbd').textContent = '⌘ K';
 

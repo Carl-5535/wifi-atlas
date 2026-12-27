@@ -15,8 +15,15 @@ test('walkthrough branches render all field offsets including partial frames and
       for(const [index,step] of t.steps.entries()){
         const html=trailView(id,{mode,condition,index,inspect:true}),frame=step.frame;
         assert.doesNotMatch(html,/undefined|NaN|\[object Object\]/);
-        if(!frame){assert.doesNotMatch(html,/data-byte=/);continue}
+        if(!frame){assert.doesNotMatch(html,/data-byte=|class="field-position"/);continue}
         assert.ok(field(frame,step.key),id+'/'+step.label+'/'+step.key);
+        const {offset:start,octets}=field(frame,step.key);
+        const markers=Array.from(html.matchAll(/class="field-position".*?left:([\d.]+)%;width:([\d.]+)%/g));
+        assert.equal(markers.length,2);
+        for(const [,left,width] of markers) {
+          assert.ok(Math.abs(left*frame.bytes.length/100-start)<1e-6);
+          assert.ok(Math.abs(width*frame.bytes.length/100-octets.length)<1e-6);
+        }
         assert.equal(new Set(frame.fields.map(f=>f.key)).size,frame.fields.length);
         let offset=0;
         for(const f of frame.fields){

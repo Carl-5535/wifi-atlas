@@ -27,11 +27,11 @@ async function check() {
     for (const width of [320,390,768,960,961,1366]) {
       await page.setViewportSize({width,height:940});
       const issues=await page.evaluate(targets=>{
-        const failed=[];
+        const failed=[],lessonDrawings=new Map();
         const check=routeName=>{
           if(document.body.scrollWidth>innerWidth+1) failed.push([routeName,'body']);
           if(/undefined|NaN/.test(document.body.innerText)) failed.push([routeName,'invalid text']);
-          const content=document.querySelectorAll('.lesson,.lab,.catalog,.case-panel,.case-panel *:not(svg *),.sample-evidence,.wire-grid');
+          const content=document.querySelectorAll('.lesson,.lesson-title,.lab,.catalog,.path-select button,.path-links a,.case-panel,.case-panel *:not(svg *),.sample-evidence,.wire-grid');
           for (const el of content) {
             if(el.clientWidth&&el.scrollWidth>el.clientWidth+2) {
               failed.push([routeName,el.className||el.tagName,el.scrollWidth,el.clientWidth]);
@@ -44,6 +44,12 @@ async function check() {
           route();
           if(!document.querySelector('.lesson[data-lesson="'+id+'"] .lab'))failed.push([id,'lesson missing']);
           if(!document.querySelector('[data-jump-trail]')||!document.querySelector('.protocol-trail .trail-detail'))failed.push([id,'walkthrough missing']);
+          const drawing=selector=>document.querySelector(selector+' svg[aria-hidden=true]')?.innerHTML;
+          if(!drawing('.lesson-title')||drawing('.lesson-title')!==drawing('.protocol-trail h3'))failed.push([id,'topic icon']);
+          lessonDrawings.set(id,drawing('.lesson-title'));
+          for(const node of document.querySelectorAll('[data-trail-step],.case-takeaway,.case-sources a,.trail-focus')){
+            if(!node.querySelector('svg[aria-hidden=true]'))failed.push([id,'missing icon',node.textContent]);
+          }
           for(const a of document.querySelectorAll('a[href*="github.com/"],a[href*="android.googlesource.com/"]')){
             if(a.hash&&!targets.includes(a.href)) failed.push([id,'unknown source',a.href]);
           }
@@ -55,10 +61,18 @@ async function check() {
             check(id);
           }
         }
-        for (const g of generationKeys) {
-          history.replaceState(null,'','#features/gen/'+g);
+        for(const path of ['','/all/compact',...generationKeys.map(key=>'/gen/'+key)]){
+          history.replaceState(null,'','#features'+path);
           route();
-          check(g);
+          check(path);
+          const cards=document.querySelectorAll('.topic-card');
+          if(cards.length!==catalogIds(readCatalog(location.hash)).length)failed.push([path,'card count']);
+          for(const card of cards){
+            const id=card.hash.split('/')[1],title=card.querySelector('strong');
+            const svg=title.querySelector('svg[aria-hidden=true]');
+            if(!svg?.getBoundingClientRect().width||svg.innerHTML!==lessonDrawings.get(id))failed.push([path,id,'card icon']);
+            if(title.textContent!==features[id][0]||title.scrollWidth>title.clientWidth+1)failed.push([path,id,'card title']);
+          }
         }
         for(const id of scenarioIds){
           history.replaceState(null,'','#features/path/'+id);
@@ -66,6 +80,7 @@ async function check() {
           check(id);
           const links=document.querySelectorAll('.path-links a');
           if(links.length!==studyPaths[scenarioIds.indexOf(id)][3].length)failed.push([id,'scenario links missing']);
+          if(document.querySelectorAll('[data-path] svg[aria-hidden=true]').length!==scenarioIds.length)failed.push([id,'scenario icons']);
         }
         return failed;
       },targets);
@@ -93,7 +108,7 @@ async function check() {
       const expected=await page.evaluate(()=>catalogIds({gen:'ax'}).filter(id=>beaconTopics.has(id)).length);
       assert.equal(await visible(),expected);
       for(const back of ['breadcrumb','browser']){
-        await click('.topic-card[href="#features/ofdma"]');
+        await click('.topic-card[href="#features/ofdma"] strong svg');
         await ready('[data-lesson=ofdma]');
         assert.equal(page.url(),url+'#features/ofdma');
         if(back==='breadcrumb') await click('.crumbs a');
@@ -191,10 +206,15 @@ async function check() {
       const detail=()=>find('.trail-detail').innerText();
       const takeaway=()=>find('.protocol-trail .case-takeaway').innerText();
       await enterTrail('rsn');
+      const roleIcons=()=>page.locator('.trail-stamp b svg').evaluateAll(nodes=>nodes.map(svg=>svg.innerHTML));
+      const downlink=await roleIcons();
+      assert.equal(downlink.length,2);
+      assert.notEqual(downlink[0],downlink[1]);
       await click('[data-trail-inspect]');
       assert.equal(await selected(),'info');
       assert.match(await find('.trail-reader .wire-bits').innerText(),/0x8a/);
       await find('[data-trail-move="1"]').press('Enter');
+      assert.deepEqual(await roleIcons(),downlink.reverse());
       assert.equal(await page.locator('[data-trail-move="1"]:focus').count(),1);
       assert.match(await detail(),/沿用 M1/);
       await find('.trail-reader select').selectOption('fcs');
@@ -204,6 +224,8 @@ async function check() {
       }));
       await click('[data-trail-condition="1"]');
       assert.match(await detail(),/未见 M4/);
+      assert.equal(await page.locator('.interrupted[aria-pressed=true][aria-label*="异常"] svg').count(),1);
+      assert.equal(await page.locator('.protocol-trail .field-position').count(),0);
       assert.equal(await page.locator('.trail-reader').count(),0);
       await click('[data-trail-mode="4"]');
       await click('[data-trail-condition="1"]');
@@ -283,10 +305,15 @@ async function check() {
       await click('[data-trail-step="2"]');
       assert.match(await detail(),/虚拟碰撞/);
       await enterTrail('qam4096');
+      const headingIcon=()=>find('.protocol-trail h3 svg').innerHTML();
+      const dense=await headingIcon();
       await click('[data-trail-condition="2"]');
       assert.match(await find('.trail-readings').innerText(),/越界/);
       await click('[data-trail-mode="0"]');
+      assert.notEqual(await headingIcon(),dense);
       assert.match(await find('.trail-readings').innerText(),/正确/);
+      await click('[data-trail-reset] svg');
+      assert.equal(await headingIcon(),dense);
       await enterTrail('gi');
       await click('[data-trail-condition="2"]');
       await click('[data-trail-inspect]');
@@ -304,10 +331,16 @@ async function check() {
     mobile.on('pageerror',e=>errors.push(e.message));
     mobile.setDefaultTimeout(6500);
     await mobile.goto(url+'#features');
+    await mobile.locator('.ftm-card strong svg').tap();
+    await mobile.locator('[data-lesson=ftm] .crumbs a').first().tap();
     await mobile.getByRole('button',{name:'待机耗电',exact:true}).tap();
     await mobile.locator('.path-links a').first().tap();
     await mobile.locator('[data-lesson=twt] [data-jump-trail]').tap();
     await mobile.locator('[data-trail-mode="2"]').tap();
+    await mobile.locator('[data-trail-step="1"] svg').tap();
+    assert.equal(await mobile.locator('.trail-stamp b').textContent(),'STA → AP');
+    await mobile.locator('[data-trail-step="3"] svg').tap();
+    assert.equal(await mobile.locator('.trail-stamp b').textContent(),'AP → STA');
     await mobile.locator('[data-trail-inspect]').tap();
     await mobile.locator('.trail-reader [data-byte="1"]').tap();
     assert.equal(await mobile.locator('.trail-reader select').inputValue(),'fc');

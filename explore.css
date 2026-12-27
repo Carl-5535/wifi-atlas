@@ -31,7 +31,7 @@
 .catalog.compact .topic-grid{grid-template-columns:minmax(0,1fr);gap:5px}
 .catalog.compact .topic-grid .topic-card{grid-column:1;display:grid;grid-template-columns:minmax(115px,.45fr) 1fr auto;align-items:center;gap:9px;padding:10px 16px}
 .catalog.compact .topic-card>div>svg,.catalog.compact .ftm-sketch,.catalog.compact .ftm-card>svg{display:none}
-.catalog.compact .ftm-card>div{display:contents}
+.catalog.compact .ftm-card>div:first-child{display:contents}
 .catalog.compact .topic-grid .topic-card small{grid-column:3;margin:0}
 .catalog.compact .topic-card>span{padding:0}
 .hero .metrics dd{font-variant-numeric:tabular-nums}
