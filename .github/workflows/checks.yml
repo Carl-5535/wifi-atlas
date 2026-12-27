@@ -22,5 +22,30 @@ jobs:
           node-version: 24
       - name: Offline models and references
         run: node --test tests/*.test.cjs
+      - name: Independent decoding cross-check with Scapy
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install scapy==2.6.1
+          .venv/bin/python tests/check_trails.py
+          .venv/bin/python tests/check_frames.py
       - name: Check referenced lines in upstream sources
         run: node tests/check-sources.cjs
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install Playwright with Chromium
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Browser walkthrough at six widths
+        run: node tests/browser-check.cjs

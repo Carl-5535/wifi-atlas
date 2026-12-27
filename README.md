@@ -255,7 +255,7 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 
 - `node --test tests/*.test.cjs` 离线比对页面、脚本、文档和[行号清单](tests/source-links.json)，发现未登记、已失去引用或未固定版本的目标。
 - `node tests/check-sources.cjs` 联网读取指定版本的 GitHub 和 Android Gitiles 源文件，按原始换行检查范围内的每个标识符或数值。下载失败会单独报错。网站本身不会发起这些请求。
-- [GitHub Actions](.github/workflows/checks.yml) 在推送到 `main`、提交 PR 或手动触发时依次执行上述检查。
+- [GitHub Actions](.github/workflows/checks.yml) 在推送到 `main`、提交 PR 或手动触发时执行上表全部检查：模型测试、Scapy 交叉校验和源码行号核对在同一个任务中依次运行，浏览器走查在独立任务中安装 Playwright 与 Chromium 后运行。
 
 新增行号引用时，用标签或完整提交号固定版本。在清单的对应文件下登记行号及预期字段。比如 [Basic Trigger 的逐用户字段](preview/trigger-bytes.png)需要同时核对 AID、RU 和空间流，分别给出对应字段名。修改版本后按源码原文重新定位，再运行联网检查。
 

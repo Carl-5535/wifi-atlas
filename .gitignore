@@ -1,9 +1,14 @@
 # Local previews and test outputs
 /tmp/
 /node_modules/
+/.venv/
 /playwright-report/
 /test-results/
 *.log
+
+# Local agent tool state
+/.v2c/
+/.video_agent/
 
 # Local project goals, review notes and agent instructions
 /GOAL.md
