@@ -33,7 +33,7 @@ const observationNotes={
   fd:[
     'Fast Initial Link Setup Discovery',
     '802.11ai 引入快速初始链路建立机制。这里用简短公共动作帧帮助终端在 6 GHz 选出候选网络。',
-    '在 40 TU 选中动作码 22，按十六进制读为 34。控制字 63 18 指示短标识和安全摘要。清除 B11 后 Length 从 7 变为 2，总片段从 50 B 变为 45 B。',
+    '在 40 TU 选中动作字节 0x22，即十进制 34。控制字 63 18 按小端合为 0x1863，指示短标识和安全摘要。清除 B11 后 Length 从 7 变为 2，总片段从 50 B 变为 45 B。',
     '短标识仅用于筛选。错过一帧会多等一个间隔。若需完整安全信息，应继续读取 Beacon 或 Probe Response。',
     'fdControl'
   ],

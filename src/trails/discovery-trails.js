@@ -74,9 +74,9 @@ function scanTrail(mode,condition=0) {
     steps.push(s('读主信道','6 GHz · AP B','Primary CH '+ch,primary,beacon,'primary'));
   }
   else if(fd) {
-    const short=condition!==1;
-    steps.push(s('发现摘要','6 GHz · AP B',short?'Short SSID':'完整 SSID',short?'对照邻居中的 4 B 摘要。FD 控制位 B6 为 1，长度码 3 代表四字节。B11 提示另有安全摘要。':'B6 清零，长度码 5 表示 6 B。B11 仍为 1，安全摘要向后移两字节。只有 B11 清零时，才跳过该摘要。',high('fd',40),'control'),
-      s('核对名称','终端筛选','Studio',short?'两份短标识相符，再等完整通告确认名称。':'此处直接跟随名称，没有常规 SSID 元素头。',high('fd',40),'identifier'));
+    const short=condition!==1,fdFrame=high('fd',40);
+    steps.push(s('发现摘要','6 GHz · AP B',short?'Short SSID':'完整 SSID',short?'对照邻居中的 4 B 摘要。FD 控制位 B6 为 1，长度码 3 代表四字节。B11 提示另有安全摘要。':'B6 清零，长度码 5 表示 6 B。B11 仍为 1，安全摘要向后移两字节。只有 B11 清零时，才跳过该摘要。',fdFrame,'control'),
+      s('核对名称','终端筛选','Studio',short?'两份短标识相符，再等完整通告确认名称。':'此处直接跟随名称，没有常规 SSID 元素头。',fdFrame,'identifier'));
   }else{
     for(const t of onlyOne?[40]:[20,40,60])steps.push(s(t+' TU','6 GHz · AP B','广播响应',onlyOne?'只保留这一帧。未留存此前的探测请求，不能排除丢失了请求记录。':'目的地址为广播。同一监测窗口内未见对应请求，结合相邻时间戳检查周期性。',high('upr',t),t===40?'da':'tsf'));
   }
@@ -93,7 +93,8 @@ function scanTrail(mode,condition=0) {
     result:miss?(list?'未收到不等于没有网络。窗口短于一个信标周期，再听满 102.4 ms，并核对接收信道与目标 BSSID。':'未收到不等于禁用。扩大监听时间，并核对接收信道与目标 BSSID。')
       :list?(found?'CH 5 = 5 + 16 × 0，在 PSC 扫描表内。按每个信道听满一个信标周期 102.4 ms 估算，扫完 15 个 PSC 约 1.54 s，逐个扫 59 个信道约 6.04 s。'
         :'CH 9 不符合 5 + 16 × n，只扫 PSC 听不到它。终端从 5 GHz 的 RNR 读到 CH 9 后定向监听才发现；没有这条线索就得扫完全部 59 个信道。')
-      :onlyOne?'单个广播响应不足以判定 UPR。还需连续的时间戳和请求方向记录。':upr?'相邻响应相差 20 TU，即 20.48 ms。信标周期为 102.4 ms。连续记录支持周期广播的判断。':'直接从 Public Action 的动作码 34 确认 FD。RNR 的 UPR 位没有给出这个结论。',
+      :onlyOne?'单个广播响应不足以判定 UPR。还需连续的时间戳和请求方向记录。':upr?'相邻响应相差 20 TU，即 20.48 ms。信标周期为 102.4 ms。连续记录支持周期广播的判断。'
+        :(condition?'直接从动作码 34 确认 FD，本例直接携带完整名称，不必再等第二次通告。RNR 的 UPR 位没有给出这个结论。':'直接从 Public Action 的动作码 34 确认 FD，短标识只用于先筛选，名称还要等完整通告。RNR 的 UPR 位没有给出这个结论。'),
     limit:list?'扫描时间按每个信道听满一个信标周期估算，不含切换和处理时间。'+discoveryLimit:discoveryLimit,
     refs:list?discoveryRefs:{...discoveryRefs,'802.11-2020 图 9-900':hostFields+'#2983'}};
 }

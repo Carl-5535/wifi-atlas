@@ -205,9 +205,10 @@ function discoveryReader(id,s) {
     <div class="case-takeaway">${icon('info',19)}${fd?(rsn?'摘要的 AKM 选择值为 0，仍要查完整 RSN。':'省略安全摘要不代表开放接入。')+'FD Capability 的 Privacy 在 B1，普通能力信息在 B4。':s.omitRsn?'省略 RSN 后只能看到 Privacy 提示，不能据此确定认证方式。':'本例 SSID 为 Studio。RSN 的 AKM 类型 8 指向 SAE，MFPR 与 MFPC 均为 1。通告无法证明某台终端已成功协商。'}</div>
     <p class="wire-note">示例省略其他信息元素和采集头，不用于估计完整帧空口时间。改变名称形式、控制位或删减字段时，偏移按实际字节重新计算。</p>
     ${kind==='upr'?probeEvidence(step,tick,s.trace):''}
-    <section class="wire-hint"><h4>${icon('info',17)}另一个频段 · 5 GHz 信标中的 RNR</h4>
+    ${id==='upr'?`<section class="wire-hint"><h4>${icon('info',17)}另一个频段 · 5 GHz 信标中的 RNR</h4>
       <div class="wire-flags">${['缺少字段','未提示 UPR','提示 UPR'].map((name,i)=>`<button data-hint="${i}" aria-pressed="${hint===i}">${name}</button>`).join('')}</div>
-      <p>${['没有该邻居的 BSS Parameters，不能把缺失当成 0。','有邻居参数，但未提示该邻居主动发送广播探测响应。','报告方提示邻居会主动发送广播探测响应。'][hint]}三种情况都不能判断 FILS Discovery，需在目标信道核对 Public Action 帧。</p><details><summary>查看 RNR 原始位</summary><p>${['未携带 BSS Parameters，无字节可查。','0x00 与掩码 0x20 按位与为 0，B5 未置位。','0x20 与掩码 0x20 按位与为 0x20，B5 置位。'][hint]}</p></details></section>
+      <p>${['没有该邻居的 BSS Parameters，不能把缺失当成 0。','有邻居参数，但未提示该邻居主动发送广播探测响应。','报告方提示邻居会主动发送广播探测响应。'][hint]}无论哪种提示，都要看到广播响应本身才能确认 UPR，判断还要结合发送节奏与请求方向。</p><details><summary>查看 RNR 原始位</summary><p>${['未携带 BSS Parameters，无字节可查。','0x00 与掩码 0x20 按位与为 0，B5 未置位。','0x20 与掩码 0x20 按位与为 0x20，B5 置位。'][hint]}</p></details></section>`
+      :`<p class="wire-note">低频段的 RNR 只提示邻居和信道。它的 UPR 提示位（B5）无论取值如何都说明不了 FILS Discovery——确认发现帧要在目标信道核对 Public Action 帧。</p>`}
     <p class="wire-note">FD 格式参见 IEEE 802.11-2020 第 9.6.7.36 节，图号据所列实现注释。UPR 的周期发送另见 <a href="https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/tags/android-16.0.0_r4/hostapd/hostapd.conf#1029" target="_blank" rel="noopener noreferrer">hostapd 所引 P802.11ax/D8.0 第 26.17.2.3.2 节 ${icon('external',13)}</a>，草案编号不作为正式版的强制条件。<a href="docs/6ghz-discovery.md">离线逐字段说明</a></p>
     ${caseSources(wireSources)}`;
 }
