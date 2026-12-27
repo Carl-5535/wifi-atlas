@@ -136,5 +136,5 @@ function accessTrail(mode,condition=0) {
     result:pmf?(failed?'保护策略不匹配，停在关联阶段。':'同一份保护策略下，单播查成对保护，组地址查 MMIE。普通 Beacon 不属于这里演示的解除认证流程。'):
       '图中 M 后为消息序号，圆点后为本轮计数。'+(failed?'AP 只确认到 M3 的发送，未证实握手完成。':['共享凭据已就绪，关联成功后再用 M1～M4 确认双方的密钥状态。','SAE 在关联前完成。关联成功后仍需经过 M1～M4。','EAP Success 之后还有 M1～M4。两段交换完成后，再检查数据是否交付。','OWE 在关联时交换公钥，再进行 M1～M4。数据受到保护，热点身份仍未验证。'][mode]),
     limit:'身份、Nonce、密钥相关内容、密文与完整性标签均为教学占位，仅 FCS 按展示字节计算。未执行真实认证或密钥处理。',
-    refs:{'Cisco · 802.11w':'https://www.cisco.com/c/en/us/support/docs/wireless-mobility/wireless-lan-wlan/212576-configure-802-11w-management-frame-prote.pdf#page=2','Wireshark 4.6 · Key Info':dissector+'#L57499-L57568','RFC 3748 · EAP':'https://www.rfc-editor.org/rfc/rfc3748.html#section-4','RFC 8110 · OWE':'https://www.rfc-editor.org/rfc/rfc8110.html#section-4.3','RSNXE · H2E':hostFields+'#618','Linux 6.12 · MMIE':wlanSource+'#L1445-L1462'}};
+    refs:{'Cisco · 802.11w':'https://www.cisco.com/c/en/us/support/docs/wireless-mobility/wireless-lan-wlan/212576-configure-802-11w-management-frame-prote.pdf#page=2','Wireshark 4.6 · Key Info':dissector+'#L41904-L41914','RFC 3748 · EAP':'https://www.rfc-editor.org/rfc/rfc3748.html#section-4','RFC 8110 · OWE':'https://www.rfc-editor.org/rfc/rfc8110.html#section-4.3','RSNXE · H2E':hostFields+'#613','Linux 6.12 · MMIE':wlanSource+'#L1552-L1568'}};
 }

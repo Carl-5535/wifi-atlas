@@ -156,7 +156,7 @@ const triggerGuide=[
   ['空间复用','userB','两人使用相同的 242-tone RU 61。起始空间流编号分别为 0 和 1。AP 需要能分离两条流，是否收到要看 HE TB 解码和后续确认。'],
   ['调换 RU','userB','AID 保持 3、4，RU 编号换为 54、53。帧中的先后顺序不能代替资源编号，漏收触发的终端也不会按旧分配发送。']
 ];
-const triggerSources={'Wireshark 4.6 · 公共字段':dissector+'#L51670-L51743','逐用户位号':dissector+'#L51823-L51883','20 MHz RU 编号':dissector+'#L8730-L8750'};
+const triggerSources={'Wireshark 4.6 · 公共字段':dissector+'#L55699-L55778','GI 与 LTF 取值':dissector+'#L38030-L38036','逐用户位号':dissector+'#L55875-L55928','Basic 附加字节':dissector+'#L55822-L55836','20 MHz RU 编号':dissector+'#L9235-L9256'};
 // Each entry binds a direction and a consequence to the field that supports it.
 const exchangeNotes={
   ofdma:triggerGuide,mu:triggerGuide,
@@ -195,8 +195,8 @@ const exchangeNotes={
 };
 const exchangeSources={
   ofdma:triggerSources,mu:triggerSources,
-  roam:{'邻居报告 · 类型和位号':hostFields+'#2330','BTM · 请求与状态':hostFields+'#1902','FT · 认证算法':hostFields+'#100'},
-  blockack:{'ADDBA · 字段':wlanSource+'#L1328-L1342','参数掩码':wlanSource+'#L1812-L1815','BAR · 图号见实现注释':wlanSource+'#L1615-L1639'},
-  twt:{'Wireshark 4.6 · S1G 动作':dissector+'#L3182-L3216','时长单位 · 实现说明':'https://github.com/espressif/esp-idf/blob/v5.5/components/esp_wifi/include/esp_wifi_he_types.h'},
-  ftm:{'Wireshark 4.6 · 动作与时间戳':dissector+'#L12034-L12052','时间分辨率 · IEEE 工作组材料':'https://grouper.ieee.org/groups/802/1/files/public/docs2015/as-kbstanton-caldana-ftm-addition-to-1as-guiding-principles-and-proposal-0315-v10.pdf#page=6'}
+  roam:{'邻居报告 · 类型和位号':hostFields+'#2323','BTM · 请求与响应':hostFields+'#1898','BTM · 状态码':hostFields+'#1931','FT · 认证算法':hostFields+'#95'},
+  blockack:{'ADDBA · 字段':wlanSource+'#L1433-L1448','参数掩码':wlanSource+'#L1948-L1953','BAR · 图号见实现注释':wlanSource+'#L1732-L1757'},
+  twt:{'Wireshark 4.6 · S1G 动作':dissector+'#L3385-L3429','时长单位 · 实现说明':'https://github.com/espressif/esp-idf/blob/v5.5/components/esp_wifi/include/esp_wifi_he_types.h'},
+  ftm:{'Wireshark 4.6 · 动作码':dissector+'#L1397-L1398','令牌与时间戳':dissector+'#L12785-L12799','时间分辨率 · IEEE 工作组材料':'https://grouper.ieee.org/groups/802/1/files/public/docs2015/as-kbstanton-caldana-ftm-addition-to-1as-guiding-principles-and-proposal-0315-v10.pdf#page=6'}
 };

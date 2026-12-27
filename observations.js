@@ -1,12 +1,12 @@
 // Each observation is a fixed example. Live controls and measurement state are independent.
 const sampleSources={
   psc:['Cisco · 6 GHz PSC 与扫描','https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9166-series-access-points/220526-configure-and-verify-wi-fi-6e-band-opera.pdf#page=24'],
-  rnrBits:['Linux 6.12 · RNR BSS Parameters','https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h#L4546-L4552'],
-  fdControl:['802.11-2020 图 9-900 · 实现注释与位号','https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#2986'],
-  uprFrame:['hostapd · 主动广播模板','https://android.googlesource.com/platform/external/wpa_supplicant_8/+/2e360ea6dd30b6be11e31145f83993f5cebe1b9a/src/ap/beacon.c#1224'],
+  rnrBits:['Linux 6.12 · RNR BSS Parameters','https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h#L4879-L4885'],
+  fdControl:['802.11-2020 图 9-900 · 实现注释与位号','https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#2983'],
+  uprFrame:['hostapd · 主动广播模板','https://android.googlesource.com/platform/external/wpa_supplicant_8/+/2e360ea6dd30b6be11e31145f83993f5cebe1b9a/src/ap/beacon.c#1221'],
   wifi7:['MathWorks · 802.11be 信道与多链路','https://www.mathworks.com/help/wlan/ug/overview-of-wifi-7-or-ieee-802-11-be.html'],
   acs:['Linux Wireless · ACS 算法','https://wireless.docs.kernel.org/en/latest/en/users/documentation/acs.html'],
-  freq:['Linux 6.12 · 信道编号与频率','https://github.com/torvalds/linux/blob/v6.12/net/wireless/util.c#L64-L93'],
+  freq:['Linux 6.12 · 信道编号与频率','https://github.com/torvalds/linux/blob/v6.12/net/wireless/util.c#L69-L106'],
   ht:['MathWorks R2023b · HT 信道','https://www.mathworks.com/help/releases/r2023b/pdf_doc/wlan/wlan_ref.pdf#page=372'],
   dsss:['Keysight · DSSS 和 CCK 调制表','https://helpfiles.keysight.com/csg/89600B/Webhelp/Subsystems/wlan-dsss/content/dsss_about_datamodfmt.htm'],
   roaming:['Cisco · 802.11k/v/r 帧交换','https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9800-series-wireless-controllers/221671-understand-802-11r-11k-11v-fast-roams-on.html'],

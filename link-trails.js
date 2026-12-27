@@ -34,7 +34,7 @@ function associationTrail(mode,condition=1) {
     figure:trailReadings([['AP 发送','2 流'],['终端接收',condition===1?'1 流':'2 流'],['下行上限',fail?'未关联':nss+' 流']]),
     result:fail?'速率表先决定能否接入。即使双方都声明了 VHT 能力，本例仍在关联时停止。':`本例下行空间流上限 min(2, ${nss}) = ${nss}。实际发送仍会受信道和选速影响。`,
     limit:'只保留本例所需的速率项和能力字段。简化片段不用于判定产品认证要求。前后两种扫描方式使用同一 AP 能力。',
-    refs:{'Linux 6.12 · VHT 能力图':wlanSource+'#L1840-L1890','HT 能力位':wlanSource+'#L1701-L1720','状态码 18':wlanSource+'#L3170-L3188'}};
+    refs:{'Linux 6.12 · VHT 能力图':wlanSource+'#L1979-L2029','HT 能力位':wlanSource+'#L1828-L1844','状态码 18':wlanSource+'#L3433'}};
 }
 function transitionPacket(ds,reply,reassoc=false,invalid=false) {
   const p=reassoc?trailCopy(roamFrame(reply?8:7),f=>f.group!=='移动域'):
@@ -86,7 +86,7 @@ function handoffTrail(mode,condition=0) {
     figure:trailReadings([['FT 交换对象',ds?'原 AP A':'目标 AP B'],['重关联',reject?'未进行':'目标 AP B'],['中断预算',reject?'未恢复':times.total+' ms']]),
     result:reject?'只有 BTM 接受记录，缺少有效的重关联和数据交付。无法给出已恢复的中断时间。':`扫描 ${times.scan} + 决策 ${times.decision} + 接入 ${times.reauth} + 恢复 4 = ${times.total} ms。两种路径采用同一预算，实际差异需对齐两端时间戳。`,
     limit:'FT 元素使用固定占位数据。未模拟 DS 内部交换、完整密钥分发及完整性验证。更下方的独立报文可切换 BTM 拒绝。',
-    refs:{'Cisco · 两种切换路径':'https://www.cisco.com/c/en/us/products/collateral/wireless/catalyst-9800-series-wireless-controllers/cat9800-ser-primer-enterprise-wlan-guide.html','FT 动作字段':dissector+'#L12824-L12840','状态码':hostFields+'#175','FTIE 布局':'https://github.com/greearb/hostap-ct/blob/master/src/common/wpa_common.h#L396-L430'}};
+    refs:{'Cisco · 两种切换路径':'https://www.cisco.com/c/en/us/products/collateral/wireless/catalyst-9800-series-wireless-controllers/cat9800-ser-primer-enterprise-wlan-guide.html','FT 动作字段':dissector+'#L13614-L13634','状态码':hostFields+'#170','FTIE 布局':'https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/wpa_common.h#400'}};
 }
 // Basic Multi-Link in an association exchange. Per-STA profile is carried on link 0 for link 1.
 function setupLink(reply,rejected=false) {
@@ -152,5 +152,5 @@ function multiLinkTrail(mode,condition=0) {
     scope:'固定两个接口，在同一对 MLD 间切换建链结果、业务映射和工作模式。',
     result:`可用链路 ${rejected?'仅 0':'0、1'}，本轮数据经链路 ${link}。${choice}`,
     limit:'合成关联片段省略安全元素和继承细节。图中列表示决策顺序，不按时间比例。下方双频实验的 100 μs 是独立切换预算。',
-    refs:{'Per-STA Profile · Linux 6.12':wlanSource+'#L4989-L5040','EML 与 MLD 能力':wlanSource+'#L4634-L4676','协商映射解析':linuxTree+'net/mac80211/mlme.c#L6719-L6779','Wireshark 4.6 · 运行通知':dissector+'#L14472-L14523','ns-3 · EMLSR 过渡':'https://www2.nsnam.org/docs/models/html/wifi-design.html'}};
+    refs:{'Per-STA Profile · Linux 6.12':wlanSource+'#L5356-L5417','EML 与 MLD 能力':wlanSource+'#L4975-L5018','协商映射解析':linuxTree+'net/mac80211/mlme.c#L7203-L7282','Wireshark 4.6 · 运行通知':dissector+'#L15387-L15470','ns-3 · EMLSR 过渡':'https://www2.nsnam.org/docs/models/html/wifi-design.html'}};
 }

@@ -1,6 +1,6 @@
 function matrixTrail(mode,condition=0) {
   const s=trailStep,modes=['单流与分集','两流解码','能力与实际流数'];
-  const refs={'MIMO · 空间复用与分集':'https://www.mathworks.com/help/comm/ug/what-is-mimo.html','Linux 6.12 · MCS 表':wlanSource+'#L1840-L1890'};
+  const refs={'MIMO · 空间复用与分集':'https://www.mathworks.com/help/comm/ug/what-is-mimo.html','Linux 6.12 · MCS 表':wlanSource+'#L1979-L2029'};
   if(mode===2){
     const limited=condition===1,actual=condition===0?2:1;
     return {modes,conditions:['双流发送','接收只支持一流','双流能力但降流'],condition,start:1,

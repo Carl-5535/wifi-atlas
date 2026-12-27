@@ -126,7 +126,7 @@ FD Information 结束后，仍可能跟有独立的 RNR、FILS Indication 或 Tr
 
 ### 两个容易读错的摘要
 
-**能力字段的位号不同。** 在 UPR 的 Capability Information 中，Privacy 位是 B4。FD Capability 中它在 B1。把本例的 `0x102b` 拆开，就能看出接入点通告了什么。[普通能力位][types] · [FD 能力编码][fd-bits] · [Wireshark 的能力位掩码][cap] · [最低速率编码][min-rate]
+**能力字段的位号不同。** 在 UPR 的 Capability Information 中，Privacy 位是 B4。FD Capability 中它在 B1。把本例的 `0x102b` 拆开，就能看出接入点通告了什么。[普通能力位][privacy] · [FD 能力编码][fd-bits] · [Wireshark 的能力位掩码][cap] · [最低速率编码][min-rate]
 
 | FD Capability 位号 | 读数 | 含义 |
 | --- | --- | --- |
@@ -158,25 +158,26 @@ FD Information 结束后，仍可能跟有独立的 RNR、FILS Indication 或 Tr
 过滤字段按 [Wireshark 的 802.11 字段参考][fields] 列出。具体版本能否解析相应字段，需查看该字段的支持版本范围。本文用公开实现核对格式和取值，未使用现场抓包。图鉴在这两份片段之外提供可选的合成 FCS，按当前所示的 MAC 头和帧体计算。可通过[独立解码脚本](../tests/check_frames.py)复核。Scapy 2.6.1 只把 FD 解到 Public Action，后续布局由脚本逐字段核对。涉及某字段在特定部署下是否强制出现，应回到相应版本的 [IEEE 802.11 标准与修订][ieee] 核实。
 
 [cisco]: https://blogs.cisco.com/networking/something-new-ap-discovery-methods-for-6ghz-wi-fi-part-2
-[tu]: https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h#L4325-L4328
-[mgmt]: https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#992
-[types]: https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#53
-[fcs]: https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h#L36
-[upr]: https://android.googlesource.com/platform/external/wpa_supplicant_8/+/2e360ea6dd30b6be11e31145f83993f5cebe1b9a/src/ap/beacon.c#1224
-[probe]: https://android.googlesource.com/platform/external/wpa_supplicant_8/+/2e360ea6dd30b6be11e31145f83993f5cebe1b9a/src/ap/beacon.c#534
-[suites]: https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h#L3997-L4015
-[rsn]: https://github.com/wireshark/wireshark/blob/master/epan/dissectors/packet-ieee80211.c#L19926
-[pmf]: https://github.com/wireshark/wireshark/blob/master/epan/dissectors/packet-ieee80211.c#L49264-L49269
-[eid]: https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#306
-[fd]: https://android.googlesource.com/platform/external/wpa_supplicant_8/+/2e360ea6dd30b6be11e31145f83993f5cebe1b9a/src/ap/beacon.c#1359
-[category]: https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#632
-[action]: https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#703
-[fd-bits]: https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#2984
-[parser]: https://github.com/wireshark/wireshark/blob/master/epan/dissectors/packet-ieee80211.c#L13095-L13204
-[cap]: https://github.com/wireshark/wireshark/blob/master/epan/dissectors/packet-ieee80211.c#L44379-L44435
-[min-rate]: https://github.com/wireshark/wireshark/blob/master/epan/dissectors/packet-ieee80211.c#L3547-L3554
+[tu]: https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h#L4638-L4641
+[mgmt]: https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#988
+[types]: https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#54
+[privacy]: https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#109
+[fcs]: https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h#L41
+[upr]: https://android.googlesource.com/platform/external/wpa_supplicant_8/+/2e360ea6dd30b6be11e31145f83993f5cebe1b9a/src/ap/beacon.c#1221
+[probe]: https://android.googlesource.com/platform/external/wpa_supplicant_8/+/2e360ea6dd30b6be11e31145f83993f5cebe1b9a/src/ap/beacon.c#530
+[suites]: https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h#L4284-L4314
+[rsn]: https://github.com/wireshark/wireshark/blob/v4.6.0/epan/dissectors/packet-ieee80211.c#L22390-L22581
+[pmf]: https://github.com/wireshark/wireshark/blob/v4.6.0/epan/dissectors/packet-ieee80211.c#L49501-L49509
+[eid]: https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#302
+[fd]: https://android.googlesource.com/platform/external/wpa_supplicant_8/+/2e360ea6dd30b6be11e31145f83993f5cebe1b9a/src/ap/beacon.c#1349
+[category]: https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#628
+[action]: https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#699
+[fd-bits]: https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#2982
+[parser]: https://github.com/wireshark/wireshark/blob/v4.6.0/epan/dissectors/packet-ieee80211.c#L13188-L13305
+[cap]: https://github.com/wireshark/wireshark/blob/v4.6.0/epan/dissectors/packet-ieee80211.c#L44175-L44233
+[min-rate]: https://github.com/wireshark/wireshark/blob/v4.6.0/epan/dissectors/packet-ieee80211.c#L3714-L3721
 [fd-rsn]: https://android.googlesource.com/platform/external/wpa_supplicant_8/+/12405a05cf6e16c11db301d4a7a71131737d3643%5E2..12405a05cf6e16c11db301d4a7a71131737d3643/
-[rnr]: https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h#L4546-L4552
-[scan]: https://github.com/torvalds/linux/blob/v6.12/net/wireless/scan.c#L470-L497
+[rnr]: https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h#L4879-L4885
+[scan]: https://github.com/torvalds/linux/blob/v6.12/net/wireless/scan.c#L518-L609
 [fields]: https://www.wireshark.org/docs/dfref/w/wlan.html
 [ieee]: https://standards.ieee.org/ieee/802.11/10548/

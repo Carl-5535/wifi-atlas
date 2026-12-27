@@ -103,7 +103,7 @@ function makeCase(id,s,controls) {
       formula:`AIFS = SIFS + AIFSN × Slot。本例 5 GHz，SIFS 取 16 μs，Slot 取 9 μs。A 为 16 + (${acSettings[ac][1]} + ${draw}) × 9 = ${a.time} μs。B 为 16 + (3 + ${other}) × 9 = ${b.time} μs。`,
       note:`${a.time===b.time?'两台同时起发，本例均未获确认，扩大窗口再竞争。':'先发者占用信道，另一台冻结退避。条长显示各自未受打断的等待预算。'}TXOP 是赢得机会后可占用的时长上限。0 并非禁止发送。A 使用所列参数中的示例抽签值，未模拟同一设备内的虚拟碰撞。与上方 DCF 演示分开计算。`,
       packet:noticeFrame('wmm'),field:'ac'+ac,
-      sources:{'hostapd · WMM 参数示例':'https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/heads/android16-s2-release/hostapd/hostapd.conf#434','Linux 6.12 · AC 记录':wlanSource+'#L1468-L1485','Cisco · EDCA 时序':qosSource}
+      sources:{'hostapd · WMM 参数示例':'https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/tags/android-16.0.0_r4/hostapd/hostapd.conf#433','Linux 6.12 · AC 记录':wlanSource+'#L1577-L1595','Cisco · EDCA 时序':qosSource}
     };
   }
   if (id==='uhr') {
@@ -133,7 +133,7 @@ function makeCase(id,s,controls) {
       formula:`DTIM 周期为 3 × 100 TU = 307.2 ms。从本次信标起等待 ${count} × 102.4 ms。AID 3 对应字节 ⌊3 ÷ 8⌋ = 0，位 3 mod 8 = 3。`,
       note:'TIM 是流量指示图。DTIM 是 Count 为 0 的 TIM。U-APSD 是非调度自动省电交付，需要双方支持并按访问类别启用。错过 DTIM 可能漏收组播。这里没有纳入争用和重传，唤醒次数也不能直接换算成电池寿命。',
       packet:noticeFrame('tim',{unicast,group,count}),field:group&&!count?'control':'bit',
-      sources:{'Linux 6.12 · TIM':wlanSource+'#L915-L935','Linux 6.12 · 位图定位':wlanSource+'#L4336-L4362','Cisco · U-APSD 服务期':qosSource}
+      sources:{'Linux 6.12 · TIM':wlanSource+'#L1015-L1023','Linux 6.12 · 位图定位':wlanSource+'#L4650-L4672','Cisco · U-APSD 服务期':qosSource}
     };
   }
   if (id==='bss') {
@@ -151,7 +151,7 @@ function makeCase(id,s,controls) {
       unit:'ms',stats:[['发现等待',Number(wait.toFixed(1))+' ms'],['状态',streams?'已接入':'拒绝关联'],['可用空间流上限',streams||'未建立']],
       formula:`首个发现帧等待 ${Number(wait.toFixed(1))} ms + 认证 3 ms + 关联 5 ms${streams?' + 握手 8 ms':''} = ${Number((wait+8+(streams?8:0)).toFixed(1))} ms。`,
       note:'两端能力相交仅给出上限。检查实际 PPDU 的 MCS 和 NSS 才能确认用到几条流。时间均为假设，未统计逐信道扫描和地址分配。6 GHz 的主动扫描另有限制。',
-      sources:{'Cisco · 被动与主动扫描':'https://www.cisco.com/c/en/us/products/collateral/wireless/catalyst-9164-series-access-points/catalyst-9166i-9164i-dg.pdf#page=28','Linux 6.12 · 管理帧字段':wlanSource+'#L1190','Cisco · 6 GHz 限制':wireSources['Cisco · 6 GHz 发现']}
+      sources:{'Cisco · 被动与主动扫描':'https://www.cisco.com/c/en/us/products/collateral/wireless/catalyst-9164-series-access-points/catalyst-9166i-9164i-dg.pdf#page=28','Linux 6.12 · 管理帧字段':wlanSource+'#L1342-L1407','Cisco · 6 GHz 限制':wireSources['Cisco · 6 GHz 发现']}
     };
   }
   if (id==='acs') {

@@ -187,14 +187,22 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 
 修改界面或新增交互前，先阅读[页面与交互设计规范](docs/design.md)。新增技术页沿用相同的布局、控件和报文阅读方式。
 
-代际、场景和筛选地址在 [catalog.js](catalog.js) 与 [explore.js](explore.js)。帧的原始字节、结构和偏移来自 [frames.js](frames.js) 的有序字段。配套实验由 [case-models.js](case-models.js) 计算，[case-view.js](case-view.js) 绘制。每个技术键在 [observations.js](observations.js) 中维护一份独立实例和出处。新增条目时同步更新分类、帧和算例测试。浏览站点本身无需安装依赖。
+### 核对源码引用
+
+- `node --test tests/*.test.cjs` 离线比对页面、脚本、文档和[行号清单](tests/source-links.json)，发现未登记、已失去引用或未固定版本的目标。
+- `node tests/check-sources.cjs` 联网读取指定版本的 GitHub 和 Android Gitiles 源文件，按原始换行检查范围内的每个标识符或数值。下载失败会单独报错。网站本身不会发起这些请求。
+- [GitHub Actions](.github/workflows/checks.yml) 在推送到 `main`、提交 PR 或手动触发时依次执行上述检查。
+
+新增行号引用时，用标签或完整提交号固定版本。在清单的对应文件下登记行号及预期字段。比如 [Basic Trigger 的逐用户字段](preview/trigger-bytes.png)需要同时核对 AID、RU 和空间流，分别给出对应字段名。修改版本后按源码原文重新定位，再运行联网检查。
 
 ### 增加技术条目
+
+代际、场景和筛选地址在 [catalog.js](catalog.js) 与 [explore.js](explore.js)。帧的原始字节、结构和偏移来自 [frames.js](frames.js) 的有序字段。配套实验由 [case-models.js](case-models.js) 计算，[case-view.js](case-view.js) 绘制。每个技术键在 [observations.js](observations.js) 中维护一份独立实例和出处。新增条目时同步更新分类、帧和算例测试。浏览站点本身无需安装依赖。
 
 1. 在 [topics.js](topics.js) 的 `protocolTopics` 中填写简称、中文标题、原理、读图提示、关联节点和检索别名。在 `syllabus` 对应分组列入条目键。已有时间轴内容可复用 [data.js](data.js) 的 `features` 条目。
 2. 在 [labs.js](labs.js) 的 `labFor()` 中绑定相应演示。需要信标对照时，在 [beacon.js](beacon.js) 中登记条目并添加字段。演示和对照表共用选择状态。
 3. [learn.js](learn.js) 处理技术目录、详情和交互，[learn.css](learn.css) 负责图表与响应式版式。原有首页和导航逻辑位于 [app.js](app.js)，全站样式位于 [style.css](style.css)。
-4. 若需在时间轴展示，另将条目键加入对应节点的 `features` 列表。前 3 项决定设备图上的标注。单纯的相关技术可只关联时间节点，不占用标注。
+4. 若需在时间轴展示，另将条目键加入对应节点的 `features` 列表。前 3 项决定设备图上的标注。单纯的相关技术可只关联时间节点，不占用标注。例如 [OFDM 相关节点](preview/ofdm-links-mobile.png)合并了 802.11a/b、802.11g 和 Wi-Fi 4、5、6、6E、7。
 5. 通过 `index.html#features/条目键` 验证直达、刷新、重置和移动端排版，补充相关参考资料。
 
 [studio.js](studio.js) 和 [studio.css](studio.css) 负责参数对照、可选图形、滑块和信标差异筛选。[explore.js](explore.js) 和 [explore.css](explore.css) 负责阅读路线、目录筛选、演进趋势、代际图表和场景入口。`node --test tests/studio.test.cjs` 可检查发送时间轴、位图回绕、漫游信号和图表单位。运行 `node --test tests/*.test.cjs` 可执行全部模型测试。

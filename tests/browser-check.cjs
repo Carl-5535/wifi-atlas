@@ -3,6 +3,7 @@ const {chromium}=require('playwright');
 const {join}=require('node:path');
 const {pathToFileURL}=require('node:url');
 const assert=require('node:assert/strict');
+const {checkInventory}=require('./check-sources.cjs');
 const url=pathToFileURL(join(__dirname,'..','index.html')).href;
 
 async function check() {
@@ -22,9 +23,10 @@ async function check() {
     };
     await open('','.catalog');
     const keys=await page.evaluate(()=>courseOrder);
+    const targets=Array.from(checkInventory().keys());
     for (const width of [320,390,768,960,961,1366]) {
       await page.setViewportSize({width,height:940});
-      const issues=await page.evaluate(()=>{
+      const issues=await page.evaluate(targets=>{
         const failed=[];
         const check=routeName=>{
           if(document.body.scrollWidth>innerWidth+1) failed.push([routeName,'body']);
@@ -42,6 +44,9 @@ async function check() {
           route();
           if(!document.querySelector('.lesson[data-lesson="'+id+'"] .lab'))failed.push([id,'lesson missing']);
           if(!document.querySelector('[data-jump-trail]')||!document.querySelector('.protocol-trail .trail-detail'))failed.push([id,'walkthrough missing']);
+          for(const a of document.querySelectorAll('a[href*="github.com/"],a[href*="android.googlesource.com/"]')){
+            if(a.hash&&!targets.includes(a.href)) failed.push([id,'unknown source',a.href]);
+          }
           document.querySelector('.sample-evidence').open=true;
           document.querySelectorAll('.extra-wire,.sample-wire,.wire-table').forEach(node=>node.open=true);
           check(id);
@@ -63,11 +68,20 @@ async function check() {
           if(links.length!==studyPaths[scenarioIds.indexOf(id)][3].length)failed.push([id,'scenario links missing']);
         }
         return failed;
-      });
+      },targets);
       assert.deepEqual(issues,[],JSON.stringify([width,issues.slice(0,4)]));
     }
     for (const width of [390,1366]) {
       await page.setViewportSize({width,height:940});
+      await open('/ofdm','.milestones');
+      for(const key of ['ab','g','n','ac','ax','axe','be']){
+        const link=find('.milestones a[href="#timeline/'+key+'"]');
+        if(width===390) await link.click();
+        else await link.press('Enter');
+        await ready('[data-era="'+key+'"][aria-pressed=true]');
+        await page.goBack();
+        await ready('[data-lesson=ofdm] .milestones');
+      }
       await open('','.catalog');
       await click('.gen-select a[href="#features/gen/ax"]');
       await ready('.gen-intro');

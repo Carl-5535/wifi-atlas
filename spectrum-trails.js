@@ -38,7 +38,7 @@ function switchTrail(mode,condition=0) {
     figure:trailStrips([['主信道',[[dfs?'52':'36'],['公告 44'],[blocked?'重新扫描':'44',1,blocked?'no':'yes']]],['终端状态',[['接入'],['暂停发送'],[blocked?'未接入':'收到信标',1,blocked?'no':'yes']]]]),
     result:blocked?'目标不可用，公告成功送达也无法维持这次连接。':`主信道到达 CH 44。${wide?'整块中心为 5000 + 5 × 42 = 5210 MHz，和主信道相差 10 MHz。':'20 MHz 中心为 5000 + 5 × 44 = 5220 MHz。'}`,
     limit:'省略监管域的具体时间限制、保护封装及其他可选元素。CAC 与禁用期取决于地区和频段，公告倒计时不能代替监管记录。',
-    refs:{'Linux 6.12 · CSA / ECSA':wlanSource+'#L3325-L3348','带宽与类别':wlanSource+'#L3475-L3571','带宽子元素解析':'https://android.googlesource.com/kernel/common.git/+/4e8fc4f7208b032674ef8a4977b96484c328515c/net/mac80211/parse.c','DFS 状态':'https://wireless.docs.kernel.org/en/latest/en/developers/dfs.html'}};
+    refs:{'Linux 6.12 · CSA / ECSA':wlanSource+'#L925-L955','频谱管理动作':wlanSource+'#L3793-L3827','宽带切换与 Wrapper 编号':wlanSource+'#L3726-L3728','带宽子元素解析':'https://android.googlesource.com/kernel/common.git/+/4e8fc4f7208b032674ef8a4977b96484c328515c/net/mac80211/parse.c','DFS 状态':'https://wireless.docs.kernel.org/en/latest/en/developers/dfs.html'}};
 }
 function profileBeacon(index,exclude) {
   const base=managementSample('mbssid',0);
@@ -74,7 +74,7 @@ function identityTrail(mode,condition=0) {
     figure:trailReadings(mode?[['发送地址','01'],['轮播周期','2 × 100 TU'],['已还原',miss?'2 / 3':'3 / 3']]:[['同名候选','2 个'],['目标地址',alt?'01':'03'],['关联结果',miss?'未知':'已接纳']]),
     result:mode?'地址 01 来自帧头。02、03 由配置索引计算，缺帧时保留未知项。':'SSID 用于筛选候选，关联响应和接收频道用于核实连接。',
     limit:'双频选择阈值为教学假设。EMA 只取两个周期和一个可继承字段，省略完整的信标、分片和安全能力。',
-    refs:{'配置合并与排除列表':linuxTree+'net/wireless/scan.c#L162-L220','配置扩展编号':wlanSource+'#L3525-L3526','EMA 周期':'https://android.googlesource.com/platform/external/wpa_supplicant_8/+/master/hostapd/hostapd.conf',...operationSources('mbssid')}};
+    refs:{'配置合并与排除列表':linuxTree+'net/wireless/scan.c#L176-L228','配置扩展编号':wlanSource+'#L3778-L3779','EMA 周期':'https://android.googlesource.com/platform/external/wpa_supplicant_8/+/master/hostapd/hostapd.conf',...operationSources('mbssid')}};
 }
 function widthTrail(mode,condition=0) {
   const s=trailStep,eht=mode===2,mru=mode===3;
@@ -128,5 +128,5 @@ function reuseTrail(mode,condition=0) {
     scope:mode?'20 MHz · 本地网络与同信道邻居。':'固定两个候选的历史样本，只改权重。',
     figure:trailReadings(mode?[['本地 / 邻居','11 / 7'],['接收功率',level+' dBm'],['判断',allowed?'有机会':'等待']]:[['CH 36',scores[0].toFixed(3)],['CH 44',scores[1].toFixed(3)],['优先','CH '+win]]),
     result:mode?'异色本身不授予发射机会。复用效果还要看两侧交付和重试。':'当前选择只反映这组权重。选信道和在已经选定的信道上复用是两个判断。',
-    limit:'示例扫描数据和权重均为教学设定。未推导完整功率限制和现场误包率。',refs:{'Linux Wireless · ACS':'https://wireless.docs.kernel.org/en/latest/en/users/documentation/acs.html','Linux 6.12 · SR Control':wlanSource+'#L2755-L2788','ns-3 · 空间复用':'https://www2.nsnam.org/docs/models/html/wifi-design.html'}};
+    limit:'示例扫描数据和权重均为教学设定。未推导完整功率限制和现场误包率。',refs:{'Linux Wireless · ACS':'https://wireless.docs.kernel.org/en/latest/en/users/documentation/acs.html','Linux 6.12 · SR Control':wlanSource+'#L2964-L3000','ns-3 · 空间复用':'https://www2.nsnam.org/docs/models/html/wifi-design.html'}};
 }

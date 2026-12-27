@@ -21,14 +21,14 @@ const packetExamples={
   ampdu:['拆出两个 MPDU 分别校验',['第一个 MPDU','第二个 MPDU','第二个补发'],1,'seq']
 };
 const packetRefs={
-  ofdma:['Linux 6.12 · Trigger 头',wlanSource+'#L274-L314'],
-  mu:['Linux 6.12 · Trigger 头',wlanSource+'#L274-L314'],
-  roam:['Linux 6.12 · 管理帧与重关联',wlanSource+'#L1190-L1308'],
-  twt:['Linux 6.12 · TWT 控制与参数',wlanSource+'#L1158-L1196'],
-  rnr:['Linux 6.12 · 9.4.2.170 实现与 7～9 B 结构',wlanSource+'#L4536-L4589'],
-  ftm:['hostapd · B70 与 B71','https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#601'],
-  csa:reading.csa,rts:['Linux 6.12 · RTS 和 CTS 头',wlanSource+'#L1486-L1498'],
-  blockack:reading.baMap,amsdu:reading.macFrame,ampdu:reading.aggregation,bss:['Linux 6.12 · 管理帧体',wlanSource+'#L1190'],
+  ofdma:['Linux 6.12 · Trigger 头',wlanSource+'#L364-L371'],
+  mu:['Linux 6.12 · Trigger 头',wlanSource+'#L364-L371'],
+  roam:['Linux 6.12 · 管理帧与重关联',wlanSource+'#L1342-L1384'],
+  twt:['Linux 6.12 · TWT 控制与参数',wlanSource+'#L1258-L1298'],
+  rnr:['Linux 6.12 · 9.4.2.170 实现与 7～9 B 结构',wlanSource+'#L4868-L4926'],
+  ftm:['hostapd · B70 与 B71','https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#596'],
+  csa:reading.csa,rts:['Linux 6.12 · RTS 和 CTS 头',wlanSource+'#L1598-L1609'],
+  blockack:reading.baMap,amsdu:reading.macFrame,ampdu:reading.aggregation,bss:['Linux 6.12 · 管理帧体',wlanSource+'#L1342-L1407'],
   legacy:reading.bits,compat:reading.bits
 };
 const exampleAp=[2,0,0,0,0,1],exampleSta=[2,0,0,0,0,2],broadcastAddr=[255,255,255,255,255,255];

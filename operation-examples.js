@@ -15,13 +15,13 @@ const operationExamples={
 const linuxTree='https://github.com/torvalds/linux/blob/v6.12/';
 const linuxChannel=linuxTree+'net/mac80211/util.c';
 function operationSources(id) {
-  if(id==='mlo') return {'Basic Multi-Link · 可选字段':wlanSource+'#L4602-L4681','Link ID 定位':wlanSource+'#L4741-L4756'};
-  if(id==='mbssid') return {'Linux 6.12 · 配置解析':linuxTree+'net/wireless/scan.c#L2322-L2375','BSSID 地址计算':linuxTree+'include/net/cfg80211.h#L6966-L6984'};
+  if(id==='mlo') return {'Basic Multi-Link · 可选字段':wlanSource+'#L4943-L5024','Link ID 定位':wlanSource+'#L5081-L5101'};
+  if(id==='mbssid') return {'Linux 6.12 · 配置解析':linuxTree+'net/wireless/scan.c#L2433-L2530','BSSID 地址计算':linuxTree+'include/net/cfg80211.h#L7304-L7322'};
   if(['acs','psc','band6','bw320'].includes(id)) return {
-    'HE Operation 与颜色':wlanSource+'#L2554-L2592','6 GHz 中心段':linuxChannel+'#L2618-L2650',
-    ...(id==='bw320'?{'EHT 字段 · 源码注释引 D2.0':wlanSource+'#L2146-L2187','中心段计算':linuxChannel+'#L2692-L2716','打孔组合':linuxTree+'net/wireless/chan.c#L59-L112'}:{})
+    'HE Operation 结构':wlanSource+'#L2142-L2155','BSS 颜色与 6 GHz 信息':wlanSource+'#L2748-L2788','6 GHz 中心段':linuxChannel+'#L2795-L2826',
+    ...(id==='bw320'?{'EHT 字段 · 源码注释引 D2.0':wlanSource+'#L2311-L2342','EHT 基本 MCS 与 NSS':wlanSource+'#L2207-L2242','中心段计算':linuxChannel+'#L2873-L2899','打孔组合':linuxTree+'net/wireless/chan.c#L63-L123'}:{})
   };
-  return {'HT Operation':wlanSource+'#L1769-L1804',...(['wide','dfs'].includes(id)?{'VHT 带宽与中心段':linuxChannel+'#L2835-L2866'}:{})};
+  return {'HT Operation':wlanSource+'#L1911-L1925',...(['wide','dfs'].includes(id)?{'VHT 带宽与中心段':linuxChannel+'#L2709-L2747'}:{})};
 }
 function networkFields(add,id,v) {
   if(id==='mbssid') {

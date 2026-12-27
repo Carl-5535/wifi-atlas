@@ -105,10 +105,10 @@ function discoveryFrame(kind,tick,s={}) {
 const wireSources={
   'IEEE 802.11-2020 · 版本页':'https://standards.ieee.org/ieee/802.11/7028/',
   'IEEE 802.11ax-2021 · 修订页':'https://standards.ieee.org/ieee/802.11ax/7180/',
-  '控制位 · 802.11-2020 图 9-900':'https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#2986',
-  'hostapd · 组帧与长度':'https://android.googlesource.com/platform/external/wpa_supplicant_8/+/2e360ea6dd30b6be11e31145f83993f5cebe1b9a/src/ap/beacon.c#1354',
-  'Linux 6.12 · RNR 与 Short SSID':'https://github.com/torvalds/linux/blob/v6.12/net/wireless/scan.c#L470-L497',
-  'Linux 6.12 · 套件编号':'https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h#L3997-L4015',
+  '控制位 · 802.11-2020 图 9-900':'https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#2983',
+  'hostapd · 组帧与长度':'https://android.googlesource.com/platform/external/wpa_supplicant_8/+/2e360ea6dd30b6be11e31145f83993f5cebe1b9a/src/ap/beacon.c#1349',
+  'Linux 6.12 · RNR 与 Short SSID':'https://github.com/torvalds/linux/blob/v6.12/net/wireless/scan.c#L518-L609',
+  'Linux 6.12 · 套件编号':'https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h#L4284-L4314',
   'Cisco · 6 GHz 发现':'https://blogs.cisco.com/networking/something-new-ap-discovery-methods-for-6ghz-wi-fi-part-2'
 };
 function caseSources(entries) {
@@ -196,7 +196,7 @@ function discoveryReader(id,s) {
     <section class="wire-hint"><h4>另一个频段 · 5 GHz 信标中的 RNR</h4>
       <div class="wire-flags">${['缺少字段','B5 = 0','B5 = 1'].map((name,i)=>`<button data-hint="${i}" aria-pressed="${hint===i}">${name}</button>`).join('')}</div>
       <p>${['没有该邻居的 BSS Parameters，不能把缺失当成 0。','示例字节 00 与掩码 20 按位与为 00，未置位。','示例字节 20 与掩码 20 按位与为 20，提示该邻居启用了 UPR。'][hint]}此处按十六进制显示。该位仅描述 UPR，三种情况都不能判断 FILS Discovery，需在目标信道核对 Public Action 帧。</p></section>
-    <p class="wire-note">FD 格式参见 IEEE 802.11-2020 第 9.6.7.36 节，图号据所列实现注释。UPR 的周期发送另见 <a href="https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/tags/android-16.0.0_r4/hostapd/hostapd.conf#1030" target="_blank" rel="noopener noreferrer">hostapd 所引 P802.11ax/D8.0 第 26.17.2.3.2 节</a>，草案编号不作为正式版的强制条件。<a href="docs/6ghz-discovery.md">离线逐字段说明</a></p>
+    <p class="wire-note">FD 格式参见 IEEE 802.11-2020 第 9.6.7.36 节，图号据所列实现注释。UPR 的周期发送另见 <a href="https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/tags/android-16.0.0_r4/hostapd/hostapd.conf#1029" target="_blank" rel="noopener noreferrer">hostapd 所引 P802.11ax/D8.0 第 26.17.2.3.2 节</a>，草案编号不作为正式版的强制条件。<a href="docs/6ghz-discovery.md">离线逐字段说明</a></p>
     ${caseSources(wireSources)}`;
 }
 function mountDiscovery(root) {

@@ -1,0 +1,113 @@
+{
+  "https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h": {
+    "L41": ["FCS_LEN 4"],
+    "L283-L300": ["WMM_IE_AP_QOSINFO_UAPSD", "WMM_IE_STA_QOSINFO_SP_SHIFT"],
+    "L364-L371": ["struct ieee80211_trigger", "common_info"],
+    "L925-L938": ["struct ieee80211_channel_sw_ie", "new_ch_num"],
+    "L925-L955": ["struct ieee80211_channel_sw_ie", "struct ieee80211_ext_chansw_ie"],
+    "L1015-L1023": ["struct ieee80211_tim_ie", "virtual_map"],
+    "L1258-L1298": ["IEEE80211_TWT_CONTROL", "IEEE80211_TWT_REQTYPE_WAKE_INT_EXP", "struct ieee80211_twt_params"],
+    "L1342-L1407": ["struct ieee80211_mgmt", "beacon;", "probe_resp;"],
+    "L1342-L1384": ["struct ieee80211_mgmt", "reassoc_req;"],
+    "L1433-L1448": ["addba_req;", "addba_resp;"],
+    "L1552-L1568": ["struct ieee80211_mmie", "struct ieee80211_mmie_16"],
+    "L1577-L1595": ["struct ieee80211_wmm_ac_param", "txop_limit", "ac[4]"],
+    "L1598-L1609": ["struct ieee80211_rts", "struct ieee80211_cts"],
+    "L1732-L1757": ["struct ieee80211_bar", "BAR_CTRL_TID_INFO_MASK"],
+    "L1828-L1844": ["HT_CAP_SUP_WIDTH_20_40", "HT_CAP_SGI_20"],
+    "L1911-L1925": ["struct ieee80211_ht_operation", "HT_PARAM_CHA_SEC_ABOVE"],
+    "L1948-L1953": ["ADDBA_PARAM_TID_MASK 0x003C", "ADDBA_PARAM_BUF_SIZE_MASK 0xFFC0"],
+    "L1979-L2029": ["struct ieee80211_vht_mcs_info", "VHT_MCS_NOT_SUPPORTED"],
+    "L2142-L2155": ["struct ieee80211_he_operation", "he_mcs_nss_set"],
+    "L2207-L2242": ["IEEE80211_EHT_MCS_NSS_RX 0x0f", "IEEE80211_EHT_MCS_NSS_TX 0xf0", "rx_tx_mcs13_max_nss"],
+    "L2311-L2342": ["P802.11be_D2.0", "basic_mcs_nss", "struct ieee80211_eht_operation_info"],
+    "L2748-L2788": ["HE_OPERATION_BSS_COLOR_MASK", "HE_OPERATION_6GHZ_OP_INFO"],
+    "L2964-L3000": ["IEEE80211_HE_SPR_SRG_INFORMATION_PRESENT", "ieee80211_he_spr_size"],
+    "L3433": ["WLAN_STATUS_ASSOC_DENIED_RATES = 18"],
+    "L3726-L3728": ["WLAN_EID_WIDE_BW_CHANNEL_SWITCH", "WLAN_EID_CHANNEL_SWITCH_WRAPPER"],
+    "L3778-L3779": ["WLAN_EID_EXT_MULTIPLE_BSSID_CONFIGURATION", "WLAN_EID_EXT_NON_INHERITANCE"],
+    "L3793-L3827": ["WLAN_CATEGORY_SPECTRUM_MGMT", "WLAN_ACTION_SPCT_CHL_SWITCH"],
+    "L4284-L4314": ["WLAN_CIPHER_SUITE_CCMP", "WLAN_AKM_SUITE_SAE", "WLAN_AKM_SUITE_OWE"],
+    "L4638-L4641": ["ieee80211_tu_to_usec", "return 1024 * tu"],
+    "L4650-L4672": ["ieee80211_check_tim", "virtual_map"],
+    "L4868-L4926": ["9.4.2.170", "ieee80211_tbtt_info_7_8_9"],
+    "L4872-L4938": ["ieee80211_tbtt_info_ge_11", "mld_params"],
+    "L4879-L4885": ["RNR_TBTT_PARAMS_SAME_SSID 0x02", "RNR_TBTT_PARAMS_PROBE_ACTIVE 0x20"],
+    "L4943-L5024": ["ieee80211_multi_link_elem", "MLC_BASIC_PRES_LINK_ID", "mle_basic_common_info"],
+    "L4975-L5018": ["EML_CAP_EMLSR_TRANSITION_DELAY_64US", "MLD_CAP_OP_MAX_SIMUL_LINKS"],
+    "L5081-L5101": ["ieee80211_mle_get_link_id", "MLC_BASIC_PRES_LINK_ID"],
+    "L5356-L5417": ["MLE_SUBELEM_PER_STA_PROFILE", "ieee80211_mle_per_sta_profile"]
+  },
+  "https://github.com/torvalds/linux/blob/v6.12/net/wireless/scan.c": {
+    "L176-L228": ["cfg80211_is_element_inherited", "non_inherit_elem"],
+    "L518-L609": ["cfg80211_calc_short_ssid", "crc32_le", "entry->same_ssid"],
+    "L2433-L2530": ["cfg80211_parse_mbssid_data", "cfg80211_gen_new_bssid"]
+  },
+  "https://github.com/torvalds/linux/blob/v6.12/net/wireless/chan.c": {
+    "L63-L123": ["puncturing_values_80mhz", "primary channel is punctured"]
+  },
+  "https://github.com/torvalds/linux/blob/v6.12/net/wireless/util.c": {
+    "L69-L106": ["ieee80211_channel_to_freq_khz", "5950"]
+  },
+  "https://github.com/torvalds/linux/blob/v6.12/include/net/cfg80211.h": {
+    "L7304-L7322": ["cfg80211_gen_new_bssid", "mbssid_index"]
+  },
+  "https://github.com/torvalds/linux/blob/v6.12/net/mac80211/mlme.c": {
+    "L7203-L7282": ["ieee80211_parse_neg_ttlm", "neg_ttlm->downlink"]
+  },
+  "https://github.com/torvalds/linux/blob/v6.12/net/mac80211/util.c": {
+    "L2709-L2747": ["vht_oper->center_freq_seg0_idx", "NL80211_CHAN_WIDTH_160"],
+    "L2795-L2826": ["he_6ghz_op->ccfs0", "he_6ghz_op->ccfs1"],
+    "L2873-L2899": ["eht_oper_info->ccfs0", "NL80211_CHAN_WIDTH_320"]
+  },
+  "https://github.com/wireshark/wireshark/blob/v4.6.0/epan/dissectors/packet-ieee80211.c": {
+    "L1397-L1398": ["PA_FTM_REQUEST 32", "PA_FTM 33"],
+    "L3385-L3429": ["S1G_ACT_TWT_SETUP 6", "PROT_S1G_ACT_TWT_SETUP 4"],
+    "L3714-L3721": ["fils_discovery_capability_fils_minimum_rate_he", "HE-MCS 0"],
+    "L9235-L9256": ["he_ru_allocation_base_custom", "ru_allocation >= 53", "ru_allocation == 61"],
+    "L12785-L12799": ["add_ff_ftm(", "add_ff_followup_dialog_token", "add_ff_ftm_tod", "add_ff_ftm_toa"],
+    "L13188-L13305": ["add_ff_fils_discovery(", "PA_FILS_FC_RSN_INFO", "PA_FILS_FC_MD"],
+    "L13614-L13634": ["FT_ACTION_REQUEST", "FT_ACTION_RESPONSE", "add_ff_target_ap_address"],
+    "L15387-L15470": ["dissect_eht_eml_control_field", "eml_control_link_enable_id"],
+    "L16878-L16945": ["dissect_compressed_beamforming_and_cqi", "he_compressed_beamforming_report_snr"],
+    "L22390-L22581": ["dissect_rsn_ie(", "rsn_akms_count", "rsn_cap_mfpr"],
+    "L37767-L37969": ["block_ack_type", "COMPRESSED_BLOCK_ACK", "MULTI_TID_BLOCK_ACK", "bitmap_size"],
+    "L38030-L38036": ["gi_and_ltf_type_subfield_vals", "2x LTF + 1.6 us GI"],
+    "L41904-L41914": ["KEY_INFO_KEY_ACK_MASK", "KEY_INFO_KEY_MIC_MASK"],
+    "L44175-L44233": ["fils_discovery_capability_privacy", "fils_discovery_capability_fils_minimum_rate_he"],
+    "L49501-L49509": ["rsn_cap_mfpr", "rsn_cap_mfpc"],
+    "L55699-L55778": ["he_trigger_common_info", "he_trigger_gi_and_ltf_type", "0x0000000000300000", "he_trigger_ul_length"],
+    "L55822-L55836": ["he_trigger_tid_aggregation_limit", "he_trigger_preferred_ac"],
+    "L55875-L55928": ["he_trigger_aid12", "he_trigger_ru_allocation", "he_trigger_ru_number_spatial_stream"],
+    "L59398-L59579": ["twt_control_field", "twt_wake_interval_mantissa"]
+  },
+  "https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/wpa_common.h": {
+    "400": ["struct rsn_ftie"]
+  },
+  "https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h": {
+    "54": ["WLAN_FC_STYPE_PROBE_RESP"],
+    "95": ["WLAN_AUTH_FT"],
+    "109": ["WLAN_CAPABILITY_PRIVACY"],
+    "170": ["WLAN_STATUS_INVALID_MDIE"],
+    "302": ["WLAN_EID_SSID"],
+    "596": ["WLAN_EXT_CAPAB_FTM_RESPONDER 70"],
+    "613": ["WLAN_RSNX_CAPAB_SAE_H2E"],
+    "628": ["WLAN_ACTION_PUBLIC"],
+    "699": ["WLAN_PA_FILS_DISCOVERY"],
+    "988": ["struct ieee80211_mgmt"],
+    "1898": ["WNM_BSS_TRANS_MGMT_REQ"],
+    "1931": ["WNM_BSS_TM_ACCEPT"],
+    "2323": ["Neighbor Report"],
+    "2982": ["FILS Discovery frame format"],
+    "2983": ["Figure 9-900"]
+  },
+  "https://android.googlesource.com/platform/external/wpa_supplicant_8/+/2e360ea6dd30b6be11e31145f83993f5cebe1b9a/src/ap/beacon.c": {
+    "530": ["resp->frame_control"],
+    "1221": ["hostapd_unsol_bcast_probe_resp"],
+    "1349": ["hostapd_gen_fils_discovery"]
+  },
+  "https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/tags/android-16.0.0_r4/hostapd/hostapd.conf": {
+    "433": ["txop_limit"],
+    "1029": ["26.17.2.3.2"]
+  }
+}

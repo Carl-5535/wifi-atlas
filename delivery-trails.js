@@ -70,7 +70,7 @@ function ackPacket(kind,blocks) {
   });
   return finish(true);
 }
-const baRef={'Wireshark 4.6 · BA 类型和位图长度':dissector+'#L35155-L35429'};
+const baRef={'Wireshark 4.6 · BA 类型和位图长度':dissector+'#L37767-L37969'};
 function reportPrefix() {
   const p=exchangeHeader(208,exampleAp,false,48),{add}=p;
   add('动作','category','Category',[30],'30 为 HE 动作类别。',oneByte);
@@ -127,7 +127,7 @@ function scheduleTrail(mode,condition=0) {
     scope:'20 MHz · 固定 AID 3 和 4。上下行分别演示，图中为该轮结果。',
     result:up?(fail?'只交付 A。仅看确认结果无法判断 B 是否发出过数据。':'同一轮交付两份数据。'+(shared?'在同一 RU 上按空间流分离。':'按不同 RU 分离。')):split?'本例由一轮并行改成两轮分时，仍可交付两份数据。':fail?'两份已发，一份确认，需再安排一次发送。':'两份在同一个 HE MU PPDU 中分别交付。',
     limit:'使用合成调度及接收日志。数据只保留 3 B 示例载荷，未模拟波形、符号填充或射频误差。上行两份 HE TB 同时发送，步骤按观察顺序拆开。下行分配索引与 Trigger 中的 RU 编号使用不同表。',
-    refs:{'MathWorks · 下行资源分配':'https://www.mathworks.com/help/wlan/ug/802-11ax-waveform-generation.html','HE PPDU 结构':'https://www.mathworks.com/help/wlan/gs/he-ppdu-structure.html','Wireshark 4.6 · 压缩反馈':dissector+'#L15886-L15961',...triggerSources,...baRef}};
+    refs:{'MathWorks · 下行资源分配':'https://www.mathworks.com/help/wlan/ug/802-11ax-waveform-generation.html','HE PPDU 结构':'https://www.mathworks.com/help/wlan/gs/he-ppdu-structure.html','Wireshark 4.6 · 压缩反馈':dissector+'#L16878-L16945',...triggerSources,...baRef}};
 }
 const eightBits=first=>[first,...dummyOctets(7)];
 function aggregateCost(mode,condition) {

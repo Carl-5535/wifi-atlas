@@ -5,9 +5,9 @@ const {join}=require('node:path');
 const {runInNewContext}=require('node:vm');
 const source=['data','topics','beacon','explore','catalog','rate','aggregation','labs','observations']
   .map(file=>readFileSync(join(__dirname,'..',file+'.js'),'utf8')).join('\n');
-const {spectrumPlan,generationKeys,generationGroups,catalogHash,readCatalog,catalogIds,courseOrder,beaconTopics,
+const {stageTopics,spectrumPlan,generationKeys,generationGroups,catalogHash,readCatalog,catalogIds,courseOrder,beaconTopics,
   studyPaths,scenarioIds,features,chapters,searchRoutes,pathContent,aggregationState,trafficLink,linkKey}=runInNewContext(
-  source+'\n({spectrumPlan,generationKeys,generationGroups,catalogHash,readCatalog,catalogIds,courseOrder,beaconTopics,studyPaths,scenarioIds,features,chapters,searchRoutes,pathContent,aggregationState,trafficLink,linkKey})',
+  source+'\n({stageTopics,spectrumPlan,generationKeys,generationGroups,catalogHash,readCatalog,catalogIds,courseOrder,beaconTopics,studyPaths,scenarioIds,features,chapters,searchRoutes,pathContent,aggregationState,trafficLink,linkKey})',
   {document:{addEventListener(){}},pad:n=>n,icon:()=>''}
 );
 test('one canonical topic per lesson with explicit introduction, enhancements and generic mechanisms',()=>{
@@ -33,6 +33,10 @@ test('one canonical topic per lesson with explicit introduction, enhancements an
   assert.ok(!catalogIds({gen:'n'}).includes('mu'));
   assert.ok(!catalogIds({gen:'ax'}).includes('psc'));
   assert.ok(catalogIds({gen:'ax'}).filter(id=>beaconTopics.has(id)).includes('ofdma'));
+});
+test('OFDM links to its early milestones and the published generations in timeline order',()=>{
+  assert.deepEqual(Array.from(stageTopics('ofdm'),g=>g.id),['ab','g','n','ac','ax','axe','be']);
+  for(const gen of ['n','ac','ax','axe','be']) assert.ok(catalogIds({gen}).includes('ofdm'));
 });
 test('every topic has a reproducible example, limitations and a source link',()=>{
   const {observationNotes,observationFor}=runInNewContext(source+'\n({observationNotes,observationFor})',{document:{addEventListener(){}}});

@@ -26,7 +26,7 @@ function erpTrail(mode,condition=0) {
 }
 function queueTrail(mode,condition=0) {
   const s=trailStep,modes=['队列争用','TXOP 预算','RTS 与 CTS'];
-  const refs={'WMM 参数':qosSource,'ns-3 · 内部碰撞':'https://www2.nsnam.org/docs/models/html/wifi-design.html','控制帧头':wlanSource+'#L1486-L1498'};
+  const refs={'WMM 参数':qosSource,'ns-3 · 内部碰撞':'https://www2.nsnam.org/docs/models/html/wifi-design.html','控制帧头':wlanSource+'#L1598-L1609'};
   if(mode===2) {
     const lost=condition===2,slow=condition===1,cts=slow?44:28,nav=16+200+16+28,request=16+cts+nav;
     const rts=amendTrail(controlSample('rts',0),{duration:[wireLE(request,2),`从 RTS 结束算起。SIFS 16 + CTS ${cts} + 剩余 ${nav} = ${request} μs。`]});
@@ -114,5 +114,5 @@ function wakeTrail(mode,condition=0) {
     scope:'AID 3 · 对照 AP 通告、终端动作和交付记录。',figure:trailReadings([['方式',modes[mode]],['依据',['TIM','DTIM','EOSP','应答','参与状态'][mode]],['本轮结果',steps.at(-1).value]]),
     result:scheduled?'TWT 安排何时醒来，实际是否有数据需要另查。':apsd?'EOSP 看当前服务期是否结束，More Data 看后面是否还可能有数据。':'组播看 DTIM 与组地址位，传统单播按 AID 定位。实际送达要看后续记录。',
     limit:'各选项是独立的短例。省略争用、确认、保护封装和真实耗电。广播 TWT 只展示调度参数集。',
-    refs:{'Linux 6.12 · WMM 位号':wlanSource+'#L236-L273','Cisco · 服务期':qosSource,'Wireshark 4.6 · TWT':dissector+'#L54990-L55114','IEEE 编辑材料 · 9.4.2.199':'https://www.ieee802.org/11/email/stds-802-11-editors/pdfWfrAqBDNQm.pdf#page=6'}};
+    refs:{'Linux 6.12 · WMM 位号':wlanSource+'#L283-L300','Cisco · 服务期':qosSource,'Wireshark 4.6 · TWT':dissector+'#L59398-L59579','IEEE 编辑材料 · 9.4.2.199':'https://www.ieee802.org/11/email/stds-802-11-editors/pdfWfrAqBDNQm.pdf#page=6'}};
 }

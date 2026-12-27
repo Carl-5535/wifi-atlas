@@ -49,7 +49,7 @@ function scanTrail(mode,condition=0) {
     figure:trailReadings([['主信道','CH '+ch],['RNR 的 B5',+upr],['现场判断',verdict]]),
     result:miss?'未收到不等于禁用。扩大监听时间，并核对接收信道与目标 BSSID。':onlyOne?'单个广播响应不足以判定 UPR。还需连续的时间戳和请求方向记录。':upr?'相邻响应相差 20 TU，即 20.48 ms。信标周期为 102.4 ms。连续记录支持周期广播的判断。':'直接从 Public Action 的动作码 34 确认 FD。RNR 的 UPR 位没有给出这个结论。',
     limit:'截取发现所需字段。工作类别、扫描表及通告元素均限本例，未指定地区许可、主动扫描权限或完整的认证必选项。',
-    refs:{'Linux 6.12 · TBTT 记录布局':wlanSource+'#L4536-L4601','Cisco · 6 GHz 发现':wireSources['Cisco · 6 GHz 发现'],'802.11-2020 图 9-900':hostFields+'#2986'}};
+    refs:{'Linux 6.12 · TBTT 记录布局':wlanSource+'#L4872-L4938','Cisco · 6 GHz 发现':wireSources['Cisco · 6 GHz 发现'],'802.11-2020 图 9-900':hostFields+'#2983'}};
 }
 function rangeTrail(mode,condition=0) {
   const s=trailStep,miss=condition===2,bias=condition===1?4:0;
@@ -68,5 +68,5 @@ function rangeTrail(mode,condition=0) {
     figure:trailReadings([['AP 间隔',miss?'缺失':ap+' ns'],['终端间隔',sta+' ns'],['估计距离',miss?'不可算':meters.toFixed(2)+' m']]),
     result:miss?'本轮标记为缺测，下一轮重新配对。':`往返 ${trip} ns。${bias?'终端多扣 4 ns，估计距离缩短约 0.60 m。':'两端时钟原点不同，分别做差消除固定偏移。'}`,
     limit:'仅模拟一个时间间隔的读数偏差。给定的偏差仅用于演算，未校准硬件时延、多径和漂移，也不由误差字段推导置信区间。',
-    refs:{'Wireshark 4.6 · FTM 时间戳':dissector+'#L12034-L12052','IEEE · 0.1 ns':'https://grouper.ieee.org/groups/802/1/files/public/docs2015/as-kbstanton-caldana-ftm-addition-to-1as-guiding-principles-and-proposal-0315-v10.pdf#page=6'}};
+    refs:{'Wireshark 4.6 · FTM 时间戳':dissector+'#L12785-L12799','IEEE · 0.1 ns':'https://grouper.ieee.org/groups/802/1/files/public/docs2015/as-kbstanton-caldana-ftm-addition-to-1as-guiding-principles-and-proposal-0315-v10.pdf#page=6'}};
 }
