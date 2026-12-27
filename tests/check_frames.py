@@ -59,6 +59,10 @@ assert frames["bss6"].payload.status == 18
 assert frames["tim"][Dot11Elt:2].info == bytes.fromhex("00 03 01 08")
 assert frames["ftm2"][Dot11Elt:2].info[8] == 0x40
 assert frames["rnr3"][Dot11Elt:2].info.hex() == "00088325ff02000000000322"
+for variant in (4, 5):
+    tbtt = bytes(frames["rnr" + str(variant)][Dot11Elt:2].info)[4:]
+    assert tbtt[7:11] == crc32(b"Studio").to_bytes(4, "little")
+    assert tbtt[11:13] == bytes([2, 127])
 assert [frames["rts"+str(i)].subtype for i in range(3)] == [11, 12, 13]
 assert (frames["blockack1"].type, frames["blockack1"].subtype) == (1, 9)
 assert frames["ampdu2"].SC >> 4 == 101

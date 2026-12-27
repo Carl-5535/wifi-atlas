@@ -38,7 +38,7 @@
 
 ### 逐步核对一次收发或计算
 
-48 个技术页在标题下提供过程入口；RNR 页的发现过程由主实验「从一个频段发现另一个频段」中的时序图承载，逐字节阅读器提供 13/16 B 邻居记录变体。例如在 [MLO 详情页](preview/lesson-mlo.png)点「从建链到链路切换」，可直接查看[每一步的收发方向和判断依据](preview/trail-mlo.png)。附有报文时，点「查看字节」定位原始值。可以切换条件，也可单独重置，主实验参数保持不变。
+48 个技术页在标题下提供过程入口；RNR 页的发现过程由主实验「从一个频段发现另一个频段」中的时序图承载，报文解析提供 13/16 B 邻居记录变体。例如在 [MLO 详情页](preview/lesson-mlo.png)点「从建链到链路切换」，可直接查看[每一步的收发方向和判断依据](preview/trail-mlo.png)。附有报文时，点「报文解析」展开本步的关键字段。可以切换条件，也可单独重置，主实验参数保持不变。
 
 步骤的橙色底线标出当前选择，三角符号和虚线边框标出异常。路由器和手机图标标出收发双方。字段旁的橙色短条表示它在当前示例字节中的位置，精确范围看「偏移」。展开字节后，阅读器内的位置条会随所选字段变化。
 
@@ -58,13 +58,25 @@
 
 示例使用合成字节和教学日志。计时及载荷长度只在各自示例内比较。保留的认证材料、密文和完整性标签是占位值。省略的物理层信令、未收到的帧和没有 MAC 载荷的步骤单独说明。
 
-### 从时间轴追到字节
+### 从协议树读懂报文
+
+在技术标题下或收发步骤旁点「报文解析」。左侧的 Packet Details 按帧头、帧体、信息元素和子字段展开，橙色行标出当前判断依据。右侧说明字段的含义和接收方的下一步。窄屏把中文解读放在选中行下方。切换同一示例的条件时，划线表示之前的取值。
+
+- [管理帧保护](index.html#features/pmf) · 把「必需」改为「可选」。在 RSN Capabilities 下，Required 变为 Not required，Capable 仍为 Capable。[桌面预览](preview/packet-pmf.png)
+- [块确认](index.html#features/blockack) · 在「缺少 C」里查看未确认的序号 102。切换到「未收到 BA」后，发送端没有位图可读。[手机预览](preview/packet-ack-mobile.png)
+- [触发帧](index.html#features/ofdma) · 展开 User Info，核对 AID、资源单元、空间流和目标接收功率。[桌面预览](preview/packet-trigger.png)
+- [WPA3](index.html#features/wpa3) · 进入收发过程，按顺序点开终端与 AP 的两份 [Commit](preview/packet-sae-commit.png) 和两份 [Confirm](preview/packet-sae-confirm.png)。事务号 1 和 2 区分消息类型，收发地址区分方向。示例取自 [wpa_supplicant 公开测试向量](https://android.googlesource.com/platform/external/wpa_supplicant_8/+/2d52b3e57e5fee158a15f26ab9977ce0c62688a4/src/common/common_module_tests.c#254)，站点只展示公开消息。
+- [MU-MIMO](index.html#features/mu) · 打开「压缩反馈」的报文解析，在 64 个 SCIDX 中选一行，点击「同一子载波」对照压缩角度和信噪比差值。[手机预览](preview/packet-he-mobile.png)
+
+英文树取自 [TShark](https://www.wireshark.org/docs/man-pages/tshark.html) 4.6.0 对站内合成报文的 PDML 输出。网站离线读取这些结果，打开页面无需安装 Wireshark。默认突出有中文解读的字段，勾选「更多字段」查看其余英文读数。位掩码留在 Packet Bytes。方括号标出的教学项包括按发送记录推算的序号、分隔符和打孔信道。TShark 没有单独解出这些项目。
+
+同一项编码和显示值可能不同。例如 Trigger 的起始空间流编码 0 和 1 在树里显示为 1 和 2。RNR 的 TBTT Information Count 为 0 时对应一条记录。点选对应行即可对照中文说明。
 
 打开 [UPR](index.html#features/upr) 或 [FILS Discovery](index.html#features/fd)，点选时间轴上的帧，再点字段名称、字节或下拉框。关闭 FD 安全摘要、切换长短标识，观察控制字、长度和后续偏移。下方的 5 GHz RNR 独立展示。对照 [UPR 预览](preview/upr.png)、[FD 预览](preview/fd.png) 和 [两份带注释的原始片段](docs/6ghz-discovery.md)。
 
-页面顶部有「逐字节查看报文」时，点击可直接定位到阅读器。橙色标出字段，深框圈出所选字节。点另一个字节，查看它的 B7 到 B0。打开完整字段表后，也可以在表内查看解释。UPR 还可比较只见一帧、连续监听和收到请求后三种记录。
+需要复核编码时，点「查看原始字节」展开 Packet Bytes。橙色标出字段，深框圈出所选字节。选择子字段后，位图另标相关位。点字节、偏移下拉框或完整字段表，可反向定位协议树。点「返回所选字段」继续阅读中文解读。UPR 还可比较只见一帧、连续监听和收到请求后三种记录。
 
-29 个技术页提供独立合成报文，另有 FD、UPR 的时间轴和 CSMA/CA 的 WMM 报文。TWT 页同时提供 TIM 与个体 TWT 协商。共 32 个页面能定位原始字节。Beacon 筛选只统计有信标对照表的页面，二者范围不同。
+29 个技术页提供独立合成报文，另有 FD、UPR 的时间轴和 CSMA/CA 的 WMM 报文。TWT 页同时提供 TIM 与个体 TWT 协商。共 32 页有独立或实验内的报文入口。其他技术页中的收发步骤有报文或接收元数据时也共用同一套解析。Beacon 筛选只统计有信标对照表的页面，二者范围不同。
 
 | 从哪里打开 | 可以核对的变化 |
 | --- | --- |
@@ -190,7 +202,7 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 | 代际和场景筛选、技术卡片、详情布局 | [src/pages/](src/pages/) | [catalog.js](src/pages/catalog.js) · [explore.js](src/pages/explore.js) · [learn.js](src/pages/learn.js) · [learn.css](src/pages/learn.css) |
 | 主实验、参数对照、信标差异 | [src/labs/](src/labs/) | [labs.js](src/labs/labs.js) · [studio.js](src/labs/studio.js) · [beacon.js](src/labs/beacon.js) |
 | 场景配套实验 | [src/cases/](src/cases/) | [case-models.js](src/cases/case-models.js) 计算，[case-view.js](src/cases/case-view.js) 绘制，[cases.css](src/cases/cases.css) 控制布局 |
-| 逐字节阅读器和合成报文 | [src/frames/](src/frames/) | [帧字段与偏移](src/frames/frames.js) · [多帧交换](src/frames/exchanges.js) · [网络通告](src/frames/operation-examples.js) · [示例入口](src/frames/packet-examples.js) |
+| 报文解析和合成报文 | [src/frames/](src/frames/) | [TShark 解析数据](src/frames/packet-pdml.js) · [术语](src/frames/packet-terms.js) · [解析值与位段](src/frames/packet-decode.js) · [协议树](src/frames/packet-tree.js) · [帧字段与偏移](src/frames/frames.js) · [多帧交换](src/frames/exchanges.js) · [网络通告](src/frames/operation-examples.js) · [示例入口](src/frames/packet-examples.js) |
 | 收发和计算过程 | [src/trails/](src/trails/) | [trails.js](src/trails/trails.js) 管理步骤、模式和字段定位，[trails.css](src/trails/trails.css) 控制布局 |
 
 [assets/](assets/) 存放设备插图、站点标志和绘图提示词。[docs/](docs/) 存放设计规范和报文解读，[preview/](preview/) 存放桌面与手机截图，[tests/](tests/) 存放测试、合成样本生成器和引用清单。
@@ -249,7 +261,13 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 | `python tests/check_frames.py` | Python、Scapy 2.6.1 和 Node.js，独立解码[合成帧](tests/frame-samples.cjs)，核对字段与 FCS。 |
 | `python tests/check_trails.py` | 同上，检查[过程样本](tests/trail-samples.cjs)的嵌套元素、分隔符、EAPOL、HE 元数据和预设的校验错误。 |
 
-两项 Python 检查只读取本地合成样本，无需无线网卡。
+### 用 TShark 复核协议树
+
+本地另可运行 `python tests/check_tshark.py`，使用 Python 3.10 以上、Node.js 和 TShark 4.6.0。可通过 `--tshark` 指定可执行文件。检查只读取项目生成的样例，无需无线网卡。常规离线测试直接读取已保存的解析数据。
+
+1. [样例清单](tests/tshark-samples.cjs)遍历独立报文、收发步骤、WMM、TIM 和发现时间轴。相同字节复用解析结果。一个 A-MPDU 按原始边界分成多个 MPDU。HE 元数据只补 Radiotap 头，偏移仍从 HE 字段算起。
+2. [复核脚本](tests/check_tshark.py)分别按有无 FCS 写入 PCAP，使用 `-n -T pdml` 核对协议层级、英文显示值、过滤字段与范围。另逐帧核对时间轴的序号、时间戳和 FCS。输出目录 `tmp/tshark/` 中的 `audit.md` 按页面和模式索引 PCAP 记录。
+3. 有意更新样例后，用 `python tests/check_tshark.py --write` 重新生成英文树，再运行 `node --test tests/*.test.cjs` 检查全部节点和中文解读的对应关系。另生成 `tmp/tshark/sae-he.pcap`，含四份 SAE 认证帧和一份独立的 HE 反馈帧。每条记录另加 9 字节 Radiotap 头，标明 FCS 存在。TShark 4.6.0 解出 64 组角度，末尾 32 字节 MU 专用报告由 [Scapy 检查脚本](tests/check_trails.py)另行按位核对。
 
 ### 核对源码引用
 

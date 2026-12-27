@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {trailIndex,trailView,trailModel,trailOffers,accessFrame,eapolPacket,protectedNotice,delimiterCrc,aggregateStream,setupLink,linkAction,capabilityFrame,transitionPacket,reportPrefix,wifiCrc}=require('./trail-samples.cjs');
+const {trailIndex,trailView,trailModel,trailOffers,accessFrame,eapolPacket,protectedNotice,delimiterCrc,aggregateStream,setupLink,linkAction,capabilityFrame,transitionPacket,feedbackReport,wifiCrc}=require('./trail-samples.cjs');
 const field=(frame,key)=>frame.fields.find(f=>f.key===key);
 const raw=(frame,key)=>Buffer.from(field(frame,key).octets);
 const le=(frame,key)=>raw(frame,key).readUInt16LE();
@@ -135,6 +135,34 @@ test('security choices change RSN, RSNXE, EAP and EAPOL fields and lengths',()=>
   assert.equal(raw(protectedNotice(true),'mmie')[1],16);
   assert.equal(trailModel('rsn',{condition:1}).steps.some(s=>s.label==='M4'),false);
 });
+test('SAE commits and confirms pair two directions before association and EAPOL',()=>{
+  const {steps}=trailModel('wpa3');
+  const auth=steps.slice(1,5).map(step=>step.frame);
+  assert.deepEqual(Array.from(auth,p=>p.bytes.length),[147,147,68,68]);
+  for(const [i,p] of auth.entries()){
+    assert.equal(le(p,'algo'),3);
+    assert.equal(le(p,'transaction'),i<2?1:2);
+    assert.equal(le(p,'status'),0);
+    assert.deepEqual(raw(p,'bssid'),raw(steps[0].frame,'bssid'));
+    assert.deepEqual(raw(p,'sa'),raw(auth[i^1],'da'));
+    assert.deepEqual(raw(p,'sa'),raw(steps[5+(i%2)].frame,'sa'));
+    assert.deepEqual(raw(p,'sa'),raw(steps[8-(i%2)].frame,'ta'));
+    if(i<2){
+      assert.equal(le(p,'saeGroup'),19);
+      assert.equal(raw(p,'scalar').length,32);
+      assert.equal(raw(p,'element').length,64);
+      assert.equal(raw(p,'saeId').toString(),'psk4internet');
+      assert.equal(raw(p,'idHead').toString('hex'),'ff0d21');
+    }else{
+      assert.equal(le(p,'sendConfirm'),1);
+      assert.equal(raw(p,'confirm').length,32);
+      assert.ok(!field(p,'scalar'));
+    }
+  }
+  assert.notDeepEqual(raw(auth[0],'element'),raw(auth[1],'element'));
+  assert.notDeepEqual(raw(auth[2],'confirm'),raw(auth[3],'confirm'));
+  assert.equal(trailModel('wpa3',{condition:1}).active.label,'等待超时');
+});
 test('deaggregation preserves 4-byte boundaries, separate checks, retry IDs and cost',()=>{
   assert.equal(delimiterCrc(0),0x14);
   const costs=condition=>JSON.parse(JSON.stringify(trailModel('ampdu',{condition}).costs));
@@ -185,7 +213,7 @@ test('triggered uplink pairs addresses, AIDs and SSNs and distinguishes no respo
   assert.equal(missing.active.frame,null);
   assert.ok(bad.active.frame);
   assert.deepEqual(bad.steps.at(-1).frame.bytes,missing.steps.at(-1).frame.bytes);
-  const report=reportPrefix();
+  const report=feedbackReport();
   assert.equal(raw(report,'mimo').readUIntLE(0,5)/2**30|0,12);
   const angles=raw(report,'angles').readUIntLE(0,3);
   assert.deepEqual([angles&127,angles>>7&31,angles>>12&127,angles>>19],[35,9,18,8]);

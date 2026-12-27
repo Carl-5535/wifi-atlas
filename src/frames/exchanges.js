@@ -146,14 +146,14 @@ function triggerFrame(v) {
     const user=i?'B':'A',group='用户 '+user,aid=i+3,ru=shared?61:53+(swap?1-i:i),start=shared?i:0;
     // Five little-endian octets, avoiding the 32-bit truncation of JS shifts.
     const value=aid+ru*2**13+2**21+start*2**26+50*2**32;
-    add(group,'user'+user,'User Info · '+user,wireLE(value,5),`B0–11 的 AID12 为 ${aid}。B12 区域位为 0，B13–19 的编号 ${ru} 对应 ${shared?242:106}-tone RU。B20 为 0（BCC），B21–24 为 MCS 1，B25 不用 DCM。B26–28 从 ${start} 开始编号，B29–31 编码 0 代表一流。B32–38 为 50，目标接收功率 −60 dBm，B39 为 0。`);
+    add(group,'user'+user,'User Info · '+user,wireLE(value,5),`B0–11 的 AID12 为 ${aid}。B12 区域位为 0，B13–19 的编号 ${ru} 对应 ${shared?242:106}-tone RU。B20 为 0（BCC），B21–24 为 MCS 1，B25 不用 DCM。B26–28 编码为 ${start}，表示从第 ${start+1} 条空间流开始，B29–31 编码 0 代表一流。B32–38 为 50，目标接收功率 −60 dBm，B39 为 0。`);
     add(group,'basic'+user,'Basic Trigger Dependent User Info',[0],'Basic 另有这 1 B。B0–1 MPDU 间距因子、B2–4 TID 聚合限制、B5 保留位和 B6–7 首选访问类别都取 0。计算下一个用户的偏移时要算上它。',oneByte);
   }
   return finish(true);
 }
 const triggerGuide=[
-  ['分频调度','userA','A、B 的 AID 是 3 和 4。分别取 5 B 小端整数，右移 13 位后保留 7 位，得到 53 和 54。两个用户分到不同的 106-tone RU。'],
-  ['空间复用','userB','两人使用相同的 242-tone RU 61。起始空间流编号分别为 0 和 1。AP 需要能分离两条流，是否收到要看 HE TB 解码和后续确认。'],
+  ['分频调度','userA','终端 A 和 B 分到不同的 106-tone 资源单元。展开 User Info，按关联标识对照 RU 53 和 54。'],
+  ['空间复用','userB','两人使用相同的 242-tone RU 61。起始空间流编码分别为 0 和 1，对应第 1 和第 2 条流。AP 需要能分离两条流，是否收到要看 HE TB 解码和后续确认。'],
   ['调换 RU','userB','AID 保持 3、4，RU 编号换为 54、53。帧中的先后顺序不能代替资源编号，漏收触发的终端也不会按旧分配发送。']
 ];
 const triggerSources={'Wireshark 4.6 · 公共字段':dissector+'#L55699-L55778','GI 与 LTF 取值':dissector+'#L38030-L38036','逐用户位号':dissector+'#L55875-L55928','Basic 附加字节':dissector+'#L55822-L55836','20 MHz RU 编号':dissector+'#L9235-L9256'};
@@ -172,9 +172,9 @@ const exchangeNotes={
     ['AP B → 终端','status','新 AP 返回成功和 AID 5。要确定断音持续多久，还需对齐旧链路末包与新链路首个有效数据包。']
   ],
   blockack:[
-    ['AP → 终端','bitmap','SSN 100，前八位全为 1。只核对已发的 100～107。'],
-    ['AP → 终端','bitmap','位图 0xfb 的 b2 为 0，终端把 100 + 2 = 102 放入重试队列。'],
-    ['AP → 终端','ssn','独立窗口从 4092 开始，b4 对应 (4092 + 4) mod 4096 = 0。'],
+    ['AP → 终端','bitmap','本轮发出的 100～107 全部得到确认，无需重发。'],
+    ['AP → 终端','bitmap','已发送的 8 份数据中，只有 C（序号 102）未获确认。终端只需补发这一份。'],
+    ['AP → 终端','ssn','独立窗口从序号 4092 开始，排在 4095 后面的第五份数据使用序号 0。'],
     ['终端等待超时',null,'发送端没有可解读的 BA 字节。检查数据或确认帧是否丢失，再对照接收侧记录。不能把未收帧解释成全零位图。'],
     ['终端 → AP','parameters','令牌 9，TID 0，请求窗口 64，起始序号 100。先等对端接受。'],
     ['AP → 终端','status','状态 0，按回应参数建立会话。随后发送序号 100～107 的数据，可用 BAR 询问接收情况。'],

@@ -132,6 +132,8 @@ function trailView(id,state) {
   const t=trailModel(id,state),{active:a,index,steps,mode}=t;
   const frame=a.frame,show=state.inspect&&frame;
   const field=frame?.fields.find(f=>f.key===a.key);
+  const focus=field&&wireTreeModel(frame).rows.find(r=>r.f===field);
+  const decoded=focus&&(focus.display.value?focus.display:focus.parts[focus.prefer]?.display||focus.display);
   return `<header><h3>${icon(trailTopic(id,mode),26)}${t.title}</h3><button class="trail-reset" data-trail-reset aria-label="重置过程">${icon('reset',15)}<span>重置<span>过程</span></span></button></header>
     <p class="wire-note">独立合成示例 · ${t.scope}</p>
     ${t.story?`<p class="wire-story"><b>主线</b>${t.story}</p>`:''}
@@ -143,17 +145,17 @@ function trailView(id,state) {
       <div class="trail-detail" role="status">
         <div class="trail-stamp"><b>${trailRole(a.role)}</b><span>${a.value}</span></div>
         <p>${a.note}</p>
-        ${field?`<div class="trail-focus"><span>${icon('field',16)}${field.name}</span>
-          <code>${hexBytes(field.octets.slice(0,12))}${field.octets.length>12?' …':''}</code>
+        ${field?`<div class="trail-focus"><span>${icon('field',16)}${wireEscape(decoded.name)}</span>
+          <code>${wireEscape(decoded.value)}</code>
           <span class="trail-offset">${fieldPosition(field,frame.bytes.length)}偏移 ${offsetLabel(field)}</span></div>`:''}
       </div>
       <div class="trail-nav"><button aria-label="上一步" data-trail-move="-1" ${index===0?'disabled':''}>${icon('left',16)}</button>
         <span>${index+1} / ${steps.length}</span>
         <button aria-label="下一步" data-trail-move="1" ${index===steps.length-1?'disabled':''}>${icon('right',16)}</button>
-        ${frame?`<button data-trail-inspect aria-expanded="${!!show}">${show?'收起字节':'查看字节'} · ${frame.bytes.length} B ${icon('down',14)}</button>`:t.calculation?'': `<small>此步无报文字节</small>`}
+        ${frame?`<button data-trail-inspect aria-expanded="${!!show}">${show?'收起解析':'报文解析'} · ${frame.bytes.length} B ${icon('down',14)}</button>`:t.calculation?'': `<small>此步无报文字节</small>`}
       </div>
     </div>
-    ${show?`<div class="trail-reader">${wireInspector(frame,state.field||a.key,state.selectedOctet??a.byte)}</div>`:''}
+    ${show?`<div class="trail-reader">${wireInspector(frame,state.field||a.key,state.selectedOctet??a.byte,state.wirePart)}</div>`:''}
     ${t.costs?trailCosts(t):''}
     <div class="case-takeaway">${icon('info',19)}${t.result}</div>
     <p class="wire-note">${t.limit}</p>${caseSources(t.refs)}`;
@@ -165,20 +167,19 @@ function handleTrail(root,el,keyboard) {
     host.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
     return;
   }
-  const old=el.getBoundingClientRect().top,table=host.querySelector('.wire-table')?.open;
-  const scroll=host.querySelector('.wire-hex')?.scrollTop||0;
+  const old=el.getBoundingClientRect().top,view=captureWire(host);
   const s=root.trail??={};
   let target;
   if (d.field||el.matches('[data-wire-select]')) {
     target=wireSelection(el,s);
     const active=trailModel(id,s).active;
-    if(d.byte===undefined&&s.field===active.key)s.selectedOctet=active.byte;
+    if(d.byte===undefined&&!d.at&&s.field===active.key)s.selectedOctet=active.byte;
   }
   else if ('trailInspect' in d) {
     s.inspect=!s.inspect;
     target='[data-trail-inspect]';
   } else {
-    delete s.field;delete s.selectedOctet;
+    delete s.field;delete s.selectedOctet;delete s.wirePart;
     if('trailReset' in d) {
       root.trail={};
       target='[data-trail-reset]';
@@ -201,9 +202,7 @@ function handleTrail(root,el,keyboard) {
     } else return;
   }
   host.innerHTML=trailView(id,root.trail);
-  if(table&&host.querySelector('.wire-table'))host.querySelector('.wire-table').open=true;
-  const box=host.querySelector('.wire-hex'),selected=box?.querySelector('[aria-current=true]');
-  if(selected)box.scrollTop=d.byte!==undefined?scroll:selected.getBoundingClientRect().top-box.getBoundingClientRect().top+(selected.offsetHeight-box.clientHeight)/2;
+  restoreWire(host,view,'trailCondition' in d);
   if(!host.querySelector(target))target='[data-trail-step][aria-pressed=true]';
   positionReader(host,target,old,keyboard);
 }

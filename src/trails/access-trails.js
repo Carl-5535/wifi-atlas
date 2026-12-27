@@ -24,14 +24,45 @@ function trailRsn(add,m) {
     add(g,'h2e','Extended RSN Capabilities',[32],'低四位为能力字段长度减 1。B5 置位，表明 SAE Hash-to-Element 能力。仅凭该位不能确定本次具体使用的方法。',oneByte);
   }
 }
-function accessFrame(m,kind) {
-  if(kind==='sae') {
-    const p=exchangeHeader(176,exampleAp,false,21);
-    p.add('认证','algo','Authentication Algorithm',[3,0],'算法 3 为 SAE。这里展示事务头，省去组参数和认证材料。');
-    p.add('认证','transaction','Transaction Sequence',[1,0],'事务号 1 标记 Commit。双方交换 Commit 后还要交换 Confirm。');
-    p.add('认证','status','Status Code',[0,0],'示例 Commit 填 0，未借此宣称已经完成认证。');
-    return p.finish(true);
+// Public messages only, from IEEE P802.11-REVmd/D2.1 Annex J.10 as
+// checked by wpa_supplicant's sae_tests(). No passwords or keys are bundled.
+const saeReference='https://android.googlesource.com/platform/external/wpa_supplicant_8/+/2d52b3e57e5fee158a15f26ab9977ce0c62688a4/src/common/common_module_tests.c';
+const saeOctets=hex=>hex.match(/../g).map(byte=>parseInt(byte,16));
+const saeSta=saeOctets('827b919dd4b9'),saeAp=saeOctets('1eec49ea6488');
+const saeBodies=[
+  '1300eb3bab1964e4a0ab05925ddf3339519138bc65d6cdc0f813dd6fd4344eb4bfe44b5c21597658f4e3eddfb4b99f25b4d6540f32ff1fd5c530c60a794448610bc6de3d92bdbbd47d935980ca6cf8988ab6630be6764c885ceb9793970f695217eeff0d2170736b34696e7465726e6574',
+  '13005564f045b2ea1e566cf1dd741f70d9be35d2df5b9a5502946ee03cf8dae27e1e05b8430eb7a99e24877ce69baf3dc580e309633d6b385f83ee1c3ec3591f1a5393c06e805ddceb2fde50930dd7cfebb987c6ff9666af164eb5184d8e6662ed6aff0d2170736b34696e7465726e6574',
+  '010012d9d5c78c500526d36c41dbc56aedf2914cedddd7cad4a58c48f83dbde9fc77',
+  '010002871cf906898b8060ec184143be77b8c08a8019b13eb6d0aef0d8383dfac2fd'
+].map(saeOctets);
+function saeExchange(step) {
+  const down=step%2===1,commit=step<2,body=saeBodies[step],g='SAE';
+  const {add,finish}=exchangeHeader(176,exampleAp,down,1+Math.floor(step/2));
+  add(g,'algo','Authentication Algorithm',[3,0],'算法 3 是 SAE。双方先提交各自的参数，再分别确认本次交换。');
+  add(g,'transaction','Authentication SEQ',[commit?1:2,0],commit?
+    '事务号 1 表示 Commit。终端和 AP 各发一份，按地址区分方向。':
+    '事务号 2 表示 Confirm。它与 MAC 序号和 Send-Confirm 分别计数。');
+  add(g,'status','Status Code',[0,0],commit?
+    '本例沿用公开测试向量的传统 SAE 流程。状态码 0 没有指示拒绝，也不能证明双方完成了确认。':
+    '本帧状态码为 0。接收方还要核验确认值，才能采信对端的确认。');
+  if(commit){
+    add(g,'saeGroup','Group Id',body.slice(0,2),'组 19 对应 P-256。本组的标量占 32 字节，元素由两个各 32 字节的坐标组成。');
+    add(g,'scalar','Scalar',body.slice(2,34),'发送方本轮提交的公开标量。双方各自生成，数值通常不同。只比较两行是否相等无法判断认证结果。',byOrder);
+    add(g,'element','Finite Field Element',body.slice(34,98),'组 19 的公开元素共 64 字节。前 32 字节是 X 坐标，后 32 字节是 Y 坐标，与同方向的标量配套。',byOrder);
+    add(g,'idHead','Password Identifier · ID / Length / Ext',body.slice(98,101),'扩展编号 33 指向口令标识。长度 13 包含扩展编号及其后的 12 字节标识。',byOrder);
+    add(g,'saeId','Password Identifier',body.slice(101),'psk4internet 是公开向量中的口令标识，供双方选择约定的凭据。帧中没有传输口令本身。',byOrder);
+  }else{
+    add(g,'sendConfirm','Send-Confirm',body.slice(0,2),'这是发送方的确认计数。本例双方第一次发送都取 1，两个方向分别计数。');
+    add(g,'confirm','Confirm',body.slice(2),'本例确认值为 32 字节。接收方根据本次交换验证对端的确认值。两个方向的值不同，只凭报文能解码无法判定核验成功。',byOrder);
   }
+  return saeAddresses(finish(false),down);
+}
+function saeAddresses(frame,down,beacon=false){
+  const dst=down?saeSta:saeAp,src=down?saeAp:saeSta;
+  return amendTrail(frame,{da:[beacon?broadcastAddr:dst],sa:[src],bssid:[saeAp],ra:[dst],ta:[src],third:[saeAp]});
+}
+function accessFrame(m,kind) {
+  if(kind==='sae')return saeExchange(0);
   const beacon=kind==='beacon',reply=kind==='reply',p=trailCopy(beacon?discoveryFrame('beacon',0,{mode:0}):joinSample(reply?5:4),f=>f.group!=='RSN');
   if(!reply||m===3)trailRsn(p.add,m);
   if(!beacon&&m===3) {
@@ -39,7 +70,7 @@ function accessFrame(m,kind) {
     p.add('OWE','group','Finite Cyclic Group',[19,0],'两端在关联交换中使用同一示例组号 19。');
     p.add('OWE','public','Public Key',dummyOctets(32,reply?187:170),'教学占位，不能当作有效公钥。这里仅比较出现时机和长度。',byOrder);
   }
-  return p.finish(true);
+  return m===1?saeAddresses(p.finish(false),beacon||reply,beacon):p.finish(true);
 }
 function eapolPacket(m,n) {
   const identity=n<1,down=n===-2||n===0||n===1||n===3;
@@ -78,7 +109,7 @@ function eapolPacket(m,n) {
     add(k,'dataLen','Key Data Length',trailBE(keyData.length,2),`接着读取 ${keyData.length} B。长度为零时后面就是本例 MAC FCS。`,networkOrder);
     if(keyData.length)add(k,'keyData','Key Data',keyData,n===2?'示例重复关联请求中的 RSN 等元素。':'仅用固定字节标记加密数据所占空间。未编码真实组密钥。',byOrder);
   }
-  return finish(true);
+  return m===1?saeAddresses(finish(false),down):finish(true);
 }
 function protectedNotice(group) {
   const p=wireFrame(),{add}=p,g='管理头';
@@ -105,11 +136,16 @@ function accessTrail(mode,condition=0) {
   const s=trailStep,pmf=mode===4,group=condition===1,failed=pmf?condition===2:condition===1;
   const steps=[s('通告','AP → 全部',pmf?'MFPC / MFPR = 1 / 1':'AKM 类型 '+authTypes[mode],
     pmf?'先检查 AP 要求，再看终端是否能接受。要求保护的网络不应在策略不符时继续建立普通连接。':'本例只提供一种 AKM。AP 允许的方案要和终端请求中选择的方案配对。',accessFrame(mode,'beacon'),pmf?'pmf':mode===1?'h2e':'akm')];
-  if(mode===1)steps.push(s('SAE','双方交换','Commit → Confirm','首先交换 SAE Commit，再相互确认。下方只保留第一个 Commit 的认证头。SAE 成功后仍要关联和完成四次握手。',accessFrame(1,'sae'),'algo'));
+  if(mode===1)steps.push(
+    s('终端提交','终端 → AP','Commit · 组 19','终端发送第一份 Commit。组号决定怎么读后面的标量和元素。这里使用公开测试向量，信标的 H2E 能力位只说明支持该方法。',accessFrame(1,'sae'),'saeGroup'),
+    s('AP 提交','AP → 终端','Commit · 组 19','AP 也用事务号 1，返回自己的标量与元素。两份 Commit 选择同一组和同一口令标识，双方还要互相确认。',saeExchange(1),'element'),
+    s('终端确认','终端 → AP','Confirm · 计数 1','事务号变成 2。终端发出第一份确认值，由 AP 核验。Confirm 不再携带 Commit 中的组号、标量和元素。',saeExchange(2),'sendConfirm'),
+    s('AP 确认','AP → 终端','Confirm · 计数 1','AP 发送它的确认值，终端也要核验。本例假设双方核验通过，接下来才是关联和 EAPOL 四次握手。',saeExchange(3),'confirm'));
   if(pmf&&failed){
     const p=trailCopy(joinSample(6),f=>!['status','aid','rates'].includes(f.key));
     p.add('关联','status','Status Code',[31,0],'31 表示健壮管理帧保护策略不匹配。');
     p.add('关联','aid','AID',[0,0],'失败时本例不分配有效 AID。');
+    p.add('关联','rates','Supported Rates',[1,3,140,152,176],'基本速率为 6、12 和 24 Mbps。关联结果看状态码。',byOrder);
     steps.push(s('请求','终端 → AP','MFPC = 0','终端未通告管理帧保护支持，本例 AP 明确要求它。',accessFrame(0,'assoc'),'pmf'),
       s('拒绝','AP → 终端','状态 31','关联被拒，后续不会出现本次连接的受保护管理帧。',p.finish(true),'status',true));
   }else{
@@ -129,12 +165,12 @@ function accessTrail(mode,condition=0) {
         s('数据','接收端记录','首份数据通过','教学日志显示首份受保护数据已通过接收端校验并交付。只看握手头部不能得出这一结论。'));
     }
   }
-  return {modes:authNames,conditions:pmf?['单播','组地址','终端不支持']:['正常完成','未收到 M4'],condition,steps,start:pmf||failed?steps.length-1:steps.findIndex(x=>x.label==='M1'),
-    scope:'5 GHz · 展开一个步骤，比较帧头与下一步。认证与关联只保留相关元素。',
+  return {modes:authNames,conditions:pmf?['单播','组地址','终端不支持']:['正常完成','未收到 M4'],condition,steps,start:pmf||failed?steps.length-1:mode===1?1:steps.findIndex(x=>x.label==='M1'),
+    scope:mode===1?'5 GHz · SAE 使用 IEEE P802.11-REVmd/D2.1 附录 J.10 的公开测试消息和地址。关联及后续握手为合成示例。':'5 GHz · 展开一个步骤，比较帧头与下一步。认证与关联只保留相关元素。',
     figure:pmf?trailReadings([['AP 要求','必需'],['终端支持',failed?'否':'是'],['后续处理',failed?'拒绝':group?'验证 MMIE':'单播解密']]):
       trailStrips([['AP 发送',[['M1 · 1',1,'yes'],['',1,'skip'],['M3 · 2',1,'yes'],['',1,'skip']]],['终端回应',[['',1,'skip'],['M2 · 1',1,'yes'],['',1,'skip'],[failed?'超时':'M4 · 2',1,failed?'no':'yes']]]]),
     result:pmf?(failed?'保护策略不匹配，停在关联阶段。':'同一份保护策略下，单播查成对保护，组地址查 MMIE。普通 Beacon 不属于这里演示的解除认证流程。'):
       '图中 M 后为消息序号，圆点后为本轮计数。'+(failed?'AP 只确认到 M3 的发送，未证实握手完成。':['共享凭据已就绪，关联成功后再用 M1～M4 确认双方的密钥状态。','SAE 在关联前完成。关联成功后仍需经过 M1～M4。','EAP Success 之后还有 M1～M4。两段交换完成后，再检查数据是否交付。','OWE 在关联时交换公钥，再进行 M1～M4。数据受到保护，热点身份仍未验证。'][mode]),
-    limit:'身份、Nonce、密钥相关内容、密文与完整性标签均为教学占位，仅 FCS 按展示字节计算。未执行真实认证或密钥处理。',
-    refs:{'Cisco · 802.11w':'https://www.cisco.com/c/en/us/support/docs/wireless-mobility/wireless-lan-wlan/212576-configure-802-11w-management-frame-prote.pdf#page=2','Wireshark 4.6 · Key Info':dissector+'#L41904-L41914','RFC 3748 · EAP':'https://www.rfc-editor.org/rfc/rfc3748.html#section-4','RFC 8110 · OWE':'https://www.rfc-editor.org/rfc/rfc8110.html#section-4.3','RSNXE · H2E':hostFields+'#613','Linux 6.12 · MMIE':wlanSource+'#L1552-L1568'}};
+    limit:mode===1?'SAE 展示公开测试消息的字段与收发顺序。本站不执行认证，后续 EAPOL 材料为教学占位。FCS 按展示字节计算。':'身份、Nonce、密钥相关内容、密文与完整性标签均为教学占位，仅 FCS 按展示字节计算。未执行真实认证或密钥处理。',
+    refs:{...(mode===1?{'SAE · 公开测试消息':saeReference+'#254','Wireshark 4.6 · Commit 与 Confirm':dissector+'#L13952-L14085'}:{}),'Cisco · 802.11w':'https://www.cisco.com/c/en/us/support/docs/wireless-mobility/wireless-lan-wlan/212576-configure-802-11w-management-frame-prote.pdf#page=2','Wireshark 4.6 · Key Info':dissector+'#L41904-L41914','RFC 3748 · EAP':'https://www.rfc-editor.org/rfc/rfc3748.html#section-4','RFC 8110 · OWE':'https://www.rfc-editor.org/rfc/rfc8110.html#section-4.3','RSNXE · H2E':hostFields+'#613','Linux 6.12 · MMIE':wlanSource+'#L1552-L1568'}};
 }

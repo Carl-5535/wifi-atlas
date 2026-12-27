@@ -85,9 +85,15 @@ for key, sample in samples.items():
         check_stream(body, int(m), int(c))
         continue
     if label == '压缩反馈':
-        prefix = Dot11(body)
-        assert (prefix.type, prefix.subtype, body[24:26]) == (0, 13, b'\x1e\x00'), key
-        assert int.from_bytes(body[26:31], 'little') >> 30 & 63 == 12, key
+        report = check_mac(body)
+        assert (report.type, report.subtype, body[24:26]) == (0, 13, b'\x1e\x00'), key
+        assert int.from_bytes(body[26:31], 'little') == 0x0304008408, key
+        assert len(body) == 164 and body[31] == 12, key
+        assert body[32:35] == bytes.fromhex('a32441'), key
+        # The 4.6 dissector stops at the end of the matrices. Check both
+        # signed nibbles of each following MU Exclusive octet independently.
+        delta = [(b >> shift) & 15 for b in body[128:-4] for shift in (0, 4)]
+        assert [x-16 if x >= 8 else x for x in delta] == [1, 2, 1, 0, -1, -2, -1, 0]*8, key
         continue
     frame = check_mac(body, label == 'HE TB · B' and c == '2')
     if frame.type == 1 and frame.subtype == 10:
@@ -104,6 +110,16 @@ for key, sample in samples.items():
             assert frame.haslayer(EAP) and frame[EAP].len == frame[EAPOL].len, key
     if frame.type == 0:
         offset = {0:28, 1:30, 2:34, 3:30, 4:24, 5:36, 8:36, 11:30}.get(frame.subtype)
+        if frame.subtype == 11 and body[24:26] == b'\x03\x00':
+            assert body[28:30] == bytes(2)
+            if body[26:28] == b'\x01\x00':
+                assert len(body) == 147 and body[30:32] == b'\x13\x00'
+                assert body[128:-4] == b'\xff\x0d\x21psk4internet'
+                offset = 128
+            else:
+                assert body[26:28] == b'\x02\x00' and body[30:32] == b'\x01\x00'
+                assert len(body) == 68 and len(body[32:-4]) == 32
+                offset = 64
         if frame.subtype == 13 and body[24] == 6:
             offset = 38 if body[25] == 1 else 40
         if frame.subtype == 13 and body[24:26] == bytes([0, 4]):

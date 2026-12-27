@@ -88,9 +88,9 @@ function managementSample(id,v) {
     add('RNR','channel','Channel Number',[37],'CH 37 提示终端前往 6135 MHz。',oneByte);
     add('RNR','time','Neighbor AP TBTT Offset',[255],'255 表示未知，不能还原精确发送时刻。通常偏移单位为 TU。',oneByte);
     add('RNR','neighbor','Neighbor BSSID',targetAp,'邻居地址与发送本信标的 BSSID 不同。终端据此匹配目标。',byOrder);
+    if(n>=13) add('RNR','short','Short SSID',wireLE(wifiCrc([83,116,117,100,105,111]),4),'对名称 Studio 求 CRC-32，按小端存放。匹配后仍需核对完整名称。');
     if(n>=8) add('RNR','params','BSS Parameters',[v===3?34:2],`B1 同名 = 1，B5 主动广播探测响应提示 = ${Number(v===3)}。这里未设置其他位，B5 不指示 FILS Discovery。`,oneByte);
     if(n>=13) {
-      add('RNR','short','Short SSID',wireLE(wifiCrc([83,116,117,100,105,111]),4),'对名称 Studio 求 CRC-32，按小端存放。匹配后仍需核对完整名称。');
       add('RNR','psd','20 MHz PSD',[127],'127 是特殊编码，表示无本地功率限制，不据此推算当地规则。',oneByte);
     }
     if(n>=16) {
@@ -156,7 +156,10 @@ function controlSample(id,v) {
     add('BA','ssn','BA Starting Sequence Control',wireLE(seq<<4,2),`高 12 位起始序号为 ${seq}，低四位为 0。b0 对应本序号。`);
     add('BA','bitmap','Block Ack Bitmap',[v?251:255,0,0,0,0,0,0,0],`低字节的 b0 开始顺序映射已发八份报文。${v?'b2 为 0，需要补发序号 '+(seq+2)%4096+'。':'前八位均为 1，全部确认。'}b4 对应序号 ${(seq+4)%4096}。其余 56 位在此示例中未发送。`,byOrder);
   }
-  return finish(true);
+  const frame=finish(true);
+  // The BA bitmap alone cannot tell which zero bits correspond to unsent data.
+  if(ba)frame.sentCounts=[8];
+  return frame;
 }
 function qosSample(id,v) {
   const {add,finish}=wireFrame();
@@ -175,10 +178,10 @@ function qosSample(id,v) {
       add(g,'dest'+i,'Destination Address',[2,0,0,0,0,3],'子帧实际接收方。',byOrder);
       add(g,'source'+i,'Source Address',exampleSta,'子帧实际来源。',byOrder);
       add(g,'length'+i,'MSDU Length',[0,3],'此处使用网络字节序，00 03 表示 3 B，仅计紧随的内容。','高字节在前');
-      add(g,'data'+i,'MSDU',Array(3).fill(65+i),'三个相同字节代表缩小后的载荷，省略上层协议。',byOrder);
+      add(g,'data'+i,'MSDU',[65+i,65+i,3],'三字节 LLC 示例，控制字段为 0x03，省略上层载荷。',byOrder);
       if (!i) add(g,'pad','Padding',[0,0,0],'子帧头 14 B 加数据 3 B 为 17 B。补到 20 B 要 3 B，末子帧不再填充。',byOrder);
     }
-  } else add('帧体','data','MSDU',Array(3).fill(tag),'每个 MPDU 有自己的 MAC 头和校验字段。这里不显示聚合分隔符或外部填充。',byOrder);
+  } else add('帧体','data','MSDU',[tag,tag,3],'每个 MPDU 有自己的 MAC 头和校验字段。这里不显示聚合分隔符或外部填充。',byOrder);
   return finish(true);
 }
 function packetModel(id,v) {
@@ -217,28 +220,28 @@ function packetDetails(id,state) {
   return `<p class="wire-note">独立合成样例 · ${info} ${frame?`${frame.bytes.length} B，按所示内容计算 FCS。`:''}</p>
     <div class="wire-flags" role="group" aria-label="${name}">${modes.map((m,i)=>`<button data-variant="${i}" aria-pressed="${i===v}">${m}</button>`).join('')}</div>
     ${step?`<div class="wire-outcome" role="status"><strong>${icon('info',17)}${step[0]}</strong><span>${step[2]}</span></div>`:''}
-    ${frame?(frame.fields.some(f=>f.key===field)?'':`<p class="case-takeaway">${icon('info',19)}${missing[id]||'当前选项省略此字段。'}</p>`)+wireInspector(frame,state.field||field,state.selectedOctet):''}
+    ${frame?(frame.fields.some(f=>f.key===field)?'':`<p class="case-takeaway">${icon('info',19)}${missing[id]||'当前选项省略此字段。'}</p>`)+wireInspector(frame,state.field||field,state.selectedOctet,state.wirePart):''}
     ${caseSources({...refs,'Linux 6.12 · 帧类型与字段':wlanSource})}`;
 }
 function morePackets(id) {
   if(!packetExamples[id]) return '';
-  return `<details class="case-panel extra-wire"><summary>逐字节查看 · ${packetExamples[id][0]}</summary><div class="packet-body">${packetDetails(id,{})}</div></details>`;
+  return `<details class="case-panel extra-wire"><summary>报文解析 · ${packetExamples[id][0]}</summary><div class="packet-body">${packetDetails(id,{})}</div></details>`;
 }
 function handlePacket(root,el,keyboard) {
   const host=root.querySelector('.packet-body'),d=el.dataset,old=el.getBoundingClientRect().top;
-  const expanded=host.querySelector('.wire-table')?.open;
+  const view=captureWire(host);
   const state=root.packetState??={};
   let target;
   if (d.variant!==undefined) {
     state.variant=+d.variant;
     delete state.field;
     delete state.selectedOctet;
+    delete state.wirePart;
     target='[data-variant][aria-pressed=true]';
   } else if (d.field||el.matches('[data-wire-select]')) {
     target=wireSelection(el,state);
   } else return;
   host.innerHTML=packetDetails(root.dataset.lesson,state);
-  const table=host.querySelector('.wire-table');
-  if(expanded&&table) table.open=true;
+  restoreWire(host,view,d.variant!==undefined);
   positionReader(host,target,old,keyboard);
 }

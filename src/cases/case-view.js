@@ -5,7 +5,7 @@ function caseJump(id) {
   return `<div class="case-jumps">
     ${trailIndex[id]?`<button class="case-jump" data-jump-trail>${icon('timeline',17)} ${trailIndex[id][0]} ${icon('down',14)}</button>`:''}
     ${study?`<button class="case-jump" data-jump-case>${icon('chart',16)} ${study[1]} ${icon('down',14)}</button>`:''}
-    ${packet?`<button class="case-jump" data-jump-wire>${icon('field',16)} 逐字节查看${id==='csma'?' WMM':'报文'} ${icon('down',14)}</button>`:''}
+    ${packet?`<button class="case-jump" data-jump-wire>${icon('field',16)} ${id==='csma'?'WMM ':''}报文解析 ${icon('down',14)}</button>`:''}
   </div>`;
 }
 function caseStudyView(id,state) {
@@ -31,19 +31,19 @@ function caseStudyView(id,state) {
     </section>
     <dl class="example-stats">${stats.map(([key,v])=>`<div><dt>${key}</dt><dd>${v}</dd></div>`).join('')}</dl>
     <p>${formula}</p><p class="wire-note">${note}</p>
-    ${packet?`<details class="sample-wire"><summary>核对合成 Beacon 字节 · ${packet.bytes.length} B</summary>
+    ${packet?`<details class="sample-wire"><summary>报文解析 · 合成 Beacon · ${packet.bytes.length} B</summary>
       <p class="wire-note">保留 MAC 头、固定参数、SSID 和本例元素。省略其他 IE，FCS 按本片段重新生成。</p>
-      ${wireInspector(packet,state.field||field,state.selectedOctet)}</details>`:''}
+      ${wireInspector(packet,state.field||field,state.selectedOctet,state.wirePart)}</details>`:''}
     ${caseSources(sources)}`;
 }
 function mountExample(root) {
   const el=root.querySelector('.worked-example');
   if (!el) return;
-  const expanded=el.querySelector('.sample-wire')?.open,table=el.querySelector('.wire-table')?.open;
+  const expanded=el.querySelector('.sample-wire')?.open,view=captureWire(el);
   root.study??={values:{}};
   el.innerHTML=caseStudyView(root.dataset.lesson,root.study);
   if (expanded) el.querySelector('.sample-wire').open=true;
-  if (table) el.querySelector('.wire-table').open=true;
+  restoreWire(el,view);
 }
 function handleExample(root,el,keyboard) {
   const d=el.dataset;
@@ -65,6 +65,7 @@ function handleExample(root,el,keyboard) {
     root.study.values[d.example]=Number(d.value);
     delete root.study.field;
     delete root.study.selectedOctet;
+    delete root.study.wirePart;
     target=`[data-example="${d.example}"][aria-pressed=true]`;
   } else if ('exampleStage' in d) {
     root.study.stage=Number(d.exampleStage);

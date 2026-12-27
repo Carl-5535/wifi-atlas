@@ -2,12 +2,12 @@
 const {runInNewContext}=require('node:vm');
 const {readScripts}=require('./site-files.cjs');
 const source=readScripts(
-  'site/icons','content/data','content/topics','labs/rate','frames/frames','cases/case-models',
+  'site/icons','content/data','content/topics','labs/rate','frames/frames','frames/packet-terms','frames/packet-decode','frames/packet-pdml','frames/packet-tree','cases/case-models',
   'frames/exchanges','frames/operation-examples','frames/packet-examples','trails/access-trails',
   'trails/delivery-trails','trails/link-trails','trails/discovery-trails','trails/spectrum-trails',
   'trails/queue-trails','trails/signal-trails','trails/performance-trails','trails/trails'
 );
-const study=runInNewContext(source+'\n({trailIndex,trailView,trailModel,trailOffers,accessFrame,eapolPacket,protectedNotice,delimiterCrc,aggregateStream,setupLink,linkAction,capabilityFrame,transitionPacket,reportPrefix,wifiCrc,cckSymbol})',{document:{addEventListener(){}}});
+const study=runInNewContext(source+'\n({packetNodes,packetReference,wireTreeModel,wireAction,wireInspector,packetExamples,packetModel,discoveryFrame,noticeFrame,studyCase,caseIndex,trailIndex,trailView,trailModel,trailOffers,accessFrame,eapolPacket,protectedNotice,delimiterCrc,aggregateStream,setupLink,linkAction,capabilityFrame,transitionPacket,feedbackReport,wifiCrc,cckSymbol})',{document:{addEventListener(){}}});
 module.exports=study;
 if(require.main===module){
   const samples={};

@@ -121,10 +121,12 @@ function fieldPosition(field,total) {
 function wireSelection(el,state) {
   const {field,byte}=el.dataset;
   state.field=field||el.value;
-  state.selectedOctet=byte===undefined?0:Number(byte);
+  state.selectedOctet=byte!==undefined?Number(byte):el.dataset.at?Number(el.dataset.at):undefined;
+  state.wirePart=el.dataset.part===undefined?-1:Number(el.dataset.part);
+  if(el.dataset.related)return `[data-pick="${el.dataset.related}"]`;
+  if(el.dataset.pick)return `[data-pick="${el.dataset.pick}"]`;
   if(byte!==undefined) return `[data-byte="${byte}"]`;
   if(el.closest('.wire-table')) return `.wire-table [data-field="${field}"]`;
-  if(el.closest('.wire-groups')) return `.wire-groups [data-field="${field}"]`;
   if(el.matches('.wire-pick button')) return `.wire-pick [aria-label="${el.getAttribute('aria-label')}"]:enabled`;
   return '[data-wire-select]';
 }
@@ -134,38 +136,45 @@ function positionReader(host,selector,top,keyboard) {
   if(keyboard)next.focus({preventScroll:true});
   window.scrollBy(0,next.getBoundingClientRect().top-top);
 }
-function wireBits(bytes,offset,field) {
+function wireBits(bytes,offset,field,part) {
   const octet=bytes[offset],bits=octet.toString(2).padStart(8,'0');
   const big=field.format==='高字节在前',i=offset-field.offset;
   const start=field.bitBase+8*(big?field.octets.length-1-i:i);
   const scope=(big||field.format==='低字节在前')&&field.octets.length>1?`字段 B${start+7}–B${start}`:'单字节位号';
   return `<div class="wire-bits" role="img" aria-label="偏移 ${offset}，十六进制 ${frameHex(octet)}，二进制 ${bits}">
     <span>偏移 ${offset} · 0x${frameHex(octet)} · ${scope}</span>
-    <div aria-hidden="true">${[...bits].map((bit,i)=>`<span class="bit-${bit}">B${7-i}<b>${bit}</b></span>`).join('')}</div>
+    <div aria-hidden="true">${[...bits].map((bit,i)=>{
+      const pos=start-field.bitBase+7-i;
+      const active=part&&pos>=part.start&&pos<part.start+part.width;
+      return `<span class="bit-${bit}${active?' bit-match':''}">B${7-i}<b>${bit}</b></span>`;
+    }).join('')}</div>
   </div>`;
 }
-function wireInspector({fields,bytes,check,wireNote},active,selectedOctet) {
+function wireInspector(frame,active,selectedOctet,wirePart) {
+  const {fields,bytes,check,wireNote}=frame;
   const selected=fields.find(f=>f.key===active)||fields[0];
+  const model=wireTreeModel(frame),row=model.rows[fields.indexOf(selected)];
+  const part=row.parts[wirePart??row.prefer];
   const {key,offset,octets}=selected;
   const end=offset+octets.length;
   const showLast=['akm','akm2','groupCipher','pairCipher','mgmtCipher'].includes(key)||(key==='bitmap'&&octets.length===2)||selected.format==='高字节在前';
-  const byte=selectedOctet>=offset&&selectedOctet<end?selectedOctet:showLast?end-1:offset;
-  const groups=[...new Set(fields.map(f=>f.group))];
+  const byte=selectedOctet>=offset&&selectedOctet<end?selectedOctet:part?.at??(showLast?end-1:offset);
   const data=f=>`data-field="${f.key}" aria-pressed="${f===selected}"`;
-  return `<div class="wire-groups" role="group" aria-label="帧结构">${groups.map(g=>{
-    const part=fields.filter(f=>f.group===g),len=part.reduce((n,f)=>n+f.octets.length,0);
-    return `<button data-field="${part[0].key}" aria-pressed="${selected.group===g}">${g}<small>${len} B</small></button>`;
-  }).join('')}</div>
+  return `<div class="wire-inspector">${wireDetails(model,selected,wirePart)}
+  <details class="wire-raw"><summary>原始字节与位 · Packet Bytes · ${bytes.length} B</summary>
+  <button class="wire-proof wire-return" data-wire-proof data-return-tree>${icon('field',16)}返回所选字段</button>
   <div class="wire-pick"><button data-field="${fields[fields.indexOf(selected)-1]?.key||''}" ${selected===fields[0]?'disabled':''} aria-label="上一字段">${icon('left',15)}</button>
     <select data-wire-select aria-label="按偏移定位字段">${fields.map(f=>`<option value="${f.key}" ${f===selected?'selected':''}>${offsetLabel(f)}　${f.name}</option>`).join('')}</select>
     <button data-field="${fields[fields.indexOf(selected)+1]?.key||''}" ${selected===fields.at(-1)?'disabled':''} aria-label="下一字段">${icon('right',15)}</button></div>
   <div class="wire-grid"><div class="wire-hex" role="group" aria-label="十六进制字节，行首偏移为十进制">${fields.map(f=>f.octets.map((n,i)=>`<button ${data(f)} data-byte="${f.offset+i}" ${f.offset+i===byte?'aria-current="true"':''} aria-label="偏移 ${f.offset+i}，${f.name}，0x${frameHex(n)}" title="${f.name}">${frameHex(n)}</button>`).join('')).join('')}</div>
     <section class="wire-explain" role="status"><small>${fieldPosition(selected,bytes.length)}偏移 ${offsetLabel(selected)} · ${selected.octets.length} B · ${selected.format}</small>
-      <h4>${icon('field',17)}${selected.name}</h4><code>${hexBytes(selected.octets)}</code>${wireBits(bytes,byte,selected)}<p>${selected.note}</p></section>
+      <h4>${icon('field',17)}${selected.name}</h4><code>${hexBytes(selected.octets)}</code>${wireBits(bytes,byte,selected,part)}
+      ${part?`<p><b>${part.cn} · B${selected.bitBase+part.start}${part.width>1?'–'+(selected.bitBase+part.start+part.width-1):''}</b>　${wireEscape(part.display.value||part.value)}</p>`:''}<p>${selected.note}</p></section>
   </div>
   <p class="wire-note">十六进制字节 · 行首为十进制偏移。${wireNote||('从 MAC 头的 0 开始。'+(fields.at(-1).key==='fcs'?'已追加合成 FCS。':`未附 FCS。若只校验这 ${bytes.length} B，帧尾为 ${hexBytes(wireLE(check,4))}。`))}</p>
   <details class="wire-table"><summary>完整字段表 · ${fields.length} 项</summary>
-    <table><thead><tr><th>偏移 / B</th><th>字段与原始值</th><th>长度 / B</th></tr></thead><tbody>${fields.map(f=>`<tr><td>${offsetLabel(f)}</td><td><button ${data(f)}>${f.name}</button><code>${hexBytes(f.octets)}</code>${f===selected?`<span>${f.note}</span>`:''}</td><td>${f.octets.length}</td></tr>`).join('')}</tbody></table></details>`;
+    <table><thead><tr><th>偏移 / B</th><th>字段与原始值</th><th>长度 / B</th></tr></thead><tbody>${fields.map(f=>`<tr><td>${offsetLabel(f)}</td><td><button ${data(f)}>${f.name}</button><code>${hexBytes(f.octets)}</code>${f===selected?`<span>${f.note}</span>`:''}</td><td>${f.octets.length}</td></tr>`).join('')}</tbody></table></details>
+  </details></div>`;
 }
 function probeEvidence(step,tick,selection=0) {
   const trace=Array.from({length:100/step-1},(_,i)=>(i+1)*step);
@@ -190,31 +199,31 @@ function discoveryReader(id,s) {
   const check=(key,name,on)=>`<button data-wire-option="${key}" aria-pressed="${!!on}">${name} · ${on?'有':'无'}</button>`;
   return `<header><h3>${icon('field',21)}${tick} TU · ${fd?'FILS Discovery':beacon?'Beacon':'UPR · Probe Response'}</h3><strong>合成片段 · ${frame.bytes.length} B</strong></header>
     <p>${fd?'从公共动作类别 4 和动作码 34 确认帧类型。顺着控制位读取后续子字段。':beacon?'这是时间轴上的信标。点选两次信标之间的橙色帧，可对照额外发现帧。':'主动广播和应请求发送的 Probe Response 共用格式。要判断 UPR，需检查同一 BSSID 的发送节奏、此前是否收到 Probe Request，以及监听是否漏帧。'}</p>
-    <div class="wire-flags">${fd?fdFlags.map(([bit,name,,note])=>`<button data-bit="${bit}" aria-pressed="${!!(flags&(1<<bit))}" title="${note}"><b>B${bit} · ${(flags>>bit)&1}</b>${bit===6?(short?'短标识':'完整名称'):name}</button>`).join(''):check('omitRsn','RSN 元素',!s.omitRsn)}${check('includeFcs','FCS',s.includeFcs)}</div>
-    ${fd?`<p class="wire-note">FD 控制字 <b>0x${frame.control.toString(16).padStart(4,'0')}</b> · B0–4 = ${frame.control&31} · B14–15 保留为 0。下一个独立元素若存在，从偏移 ${next} 开始。切换位仅演示字段解析，组合未做部署合规校验。</p>`:''}
-    ${wireInspector(frame,active,s.selectedOctet)}
+    <div class="wire-flags">${fd?fdFlags.map(([bit,name,,note])=>`<button data-bit="${bit}" aria-pressed="${!!(flags&(1<<bit))}" title="${note}">${bit===6?(short?'短标识':'完整名称'):name+' · '+(flags&(1<<bit)?'有':'无')}</button>`).join(''):check('omitRsn','RSN 元素',!s.omitRsn)}${check('includeFcs','FCS',s.includeFcs)}</div>
+    ${fd?`<details class="wire-note fd-layout"><summary>控制字与偏移</summary>FD 控制字 <b>0x${frame.control.toString(16).padStart(4,'0')}</b> · B0–4 = ${frame.control&31} · B14–15 保留为 0。下一个独立元素若存在，从偏移 ${next} 开始。切换位仅演示字段解析，组合未做部署合规校验。</details>`:''}
+    ${wireInspector(frame,active,s.selectedOctet,s.wirePart)}
     <div class="case-takeaway">${icon('info',19)}${fd?(rsn?'摘要的 AKM 选择值为 0，仍要查完整 RSN。':'省略安全摘要不代表开放接入。')+'FD Capability 的 Privacy 在 B1，普通能力信息在 B4。':s.omitRsn?'省略 RSN 后只能看到 Privacy 提示，不能据此确定认证方式。':'本例 SSID 为 Studio。RSN 的 AKM 类型 8 指向 SAE，MFPR 与 MFPC 均为 1。通告无法证明某台终端已成功协商。'}</div>
     <p class="wire-note">示例省略其他信息元素和采集头，不用于估计完整帧空口时间。改变名称形式、控制位或删减字段时，偏移按实际字节重新计算。</p>
     ${kind==='upr'?probeEvidence(step,tick,s.trace):''}
     <section class="wire-hint"><h4>${icon('info',17)}另一个频段 · 5 GHz 信标中的 RNR</h4>
-      <div class="wire-flags">${['缺少字段','B5 = 0','B5 = 1'].map((name,i)=>`<button data-hint="${i}" aria-pressed="${hint===i}">${name}</button>`).join('')}</div>
-      <p>${['没有该邻居的 BSS Parameters，不能把缺失当成 0。','示例字节 00 与掩码 20 按位与为 00，未置位。','示例字节 20 与掩码 20 按位与为 20，提示该邻居启用了 UPR。'][hint]}此处按十六进制显示。该位仅描述 UPR，三种情况都不能判断 FILS Discovery，需在目标信道核对 Public Action 帧。</p></section>
+      <div class="wire-flags">${['缺少字段','未提示 UPR','提示 UPR'].map((name,i)=>`<button data-hint="${i}" aria-pressed="${hint===i}">${name}</button>`).join('')}</div>
+      <p>${['没有该邻居的 BSS Parameters，不能把缺失当成 0。','有邻居参数，但未提示该邻居主动发送广播探测响应。','报告方提示邻居会主动发送广播探测响应。'][hint]}三种情况都不能判断 FILS Discovery，需在目标信道核对 Public Action 帧。</p><details><summary>查看 RNR 原始位</summary><p>${['未携带 BSS Parameters，无字节可查。','0x00 与掩码 0x20 按位与为 0，B5 未置位。','0x20 与掩码 0x20 按位与为 0x20，B5 置位。'][hint]}</p></details></section>
     <p class="wire-note">FD 格式参见 IEEE 802.11-2020 第 9.6.7.36 节，图号据所列实现注释。UPR 的周期发送另见 <a href="https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/tags/android-16.0.0_r4/hostapd/hostapd.conf#1029" target="_blank" rel="noopener noreferrer">hostapd 所引 P802.11ax/D8.0 第 26.17.2.3.2 节 ${icon('external',13)}</a>，草案编号不作为正式版的强制条件。<a href="docs/6ghz-discovery.md">离线逐字段说明</a></p>
     ${caseSources(wireSources)}`;
 }
-function mountDiscovery(root) {
+function mountDiscovery(root,compare=false) {
   const host=root.querySelector('.discovery-reader');
   if (!host) return;
   const id=root.dataset.lesson;
   const {tick}=discoverySchedule(id,labState);
-  const table=host.querySelector('details')?.open;
+  const view=captureWire(host);
   host.innerHTML=discoveryReader(id,labState);
-  if (table) host.querySelector('details').open=true;
+  restoreWire(host,view,compare);
   for (const button of root.querySelectorAll('[data-tick]')) button.setAttribute('aria-pressed',+button.dataset.tick===tick);
 }
 function changeReader(root,el,keyboard) {
   const d=el.dataset;
-  if(d.tick!==undefined||d.bit!==undefined||d.wireOption)delete labState.selectedOctet;
+  if(d.tick!==undefined||d.bit!==undefined||d.wireOption){delete labState.selectedOctet;delete labState.wirePart}
   let target;
   if (d.tick!==undefined) {
     labState.inspectTick=+d.tick;
@@ -238,7 +247,7 @@ function changeReader(root,el,keyboard) {
     target=wireSelection(el,labState);
   } else return false;
   const top=el.getBoundingClientRect().top;
-  mountDiscovery(root);
+  mountDiscovery(root,d.bit!==undefined||!!d.wireOption);
   if (target) positionReader(root.querySelector('.discovery-reader'),target,top,keyboard);
   return true;
 }

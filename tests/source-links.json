@@ -1,4 +1,7 @@
 {
+  "https://android.googlesource.com/platform/external/wpa_supplicant_8/+/2d52b3e57e5fee158a15f26ab9977ce0c62688a4/src/common/common_module_tests.c": {
+    "254": ["static int sae_tests(void)"]
+  },
   "https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h": {
     "L41": ["FCS_LEN 4"],
     "L283-L300": ["WMM_IE_AP_QOSINFO_UAPSD", "WMM_IE_STA_QOSINFO_SP_SHIFT"],
@@ -69,6 +72,7 @@
     "L13188-L13305": ["add_ff_fils_discovery(", "PA_FILS_FC_RSN_INFO", "PA_FILS_FC_MD"],
     "L13614-L13634": ["FT_ACTION_REQUEST", "FT_ACTION_RESPONSE", "add_ff_target_ap_address"],
     "L15387-L15470": ["dissect_eht_eml_control_field", "eml_control_link_enable_id"],
+    "L13952-L14085": ["add_ff_auth_sae", "ff_finite_field_element", "ff_send_confirm", "ff_confirm"],
     "L16878-L16945": ["dissect_compressed_beamforming_and_cqi", "he_compressed_beamforming_report_snr"],
     "L22390-L22581": ["dissect_rsn_ie(", "rsn_akms_count", "rsn_cap_mfpr"],
     "L37767-L37969": ["block_ack_type", "COMPRESSED_BLOCK_ACK", "MULTI_TID_BLOCK_ACK", "bitmap_size"],

@@ -113,6 +113,7 @@ document.addEventListener('click',event=>{
   const button=event.target.closest('.lesson button');
   if (!button) return;
   const root=button.closest('.lesson'), id=root.dataset.lesson, d=button.dataset;
+  if ('wireProof' in d) return jumpWireProof(button);
   if ('jumpTrail' in d||button.closest('.protocol-trail')) {
     handleTrail(root,button,event.detail===0);
     return;
