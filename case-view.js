@@ -1,8 +1,9 @@
 function caseJump(id) {
   const study=caseIndex[id];
   const packet=packetExamples[id]||['fd','upr','csma'].includes(id);
-  if(!study&&!packet) return '';
+  if(!study&&!packet&&!trailIndex[id]) return '';
   return `<div class="case-jumps">
+    ${trailIndex[id]?`<button class="case-jump" data-jump-trail>${icon('layers',15)} ${trailIndex[id][0]} ${icon('down',14)}</button>`:''}
     ${study?`<button class="case-jump" data-jump-case>${icon('layers',15)} ${study[1]} ${icon('down',14)}</button>`:''}
     ${packet?`<button class="case-jump" data-jump-wire>${icon('layers',15)} 逐字节查看${id==='csma'?' WMM':'报文'} ${icon('down',14)}</button>`:''}
   </div>`;

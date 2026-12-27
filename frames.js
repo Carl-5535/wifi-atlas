@@ -34,7 +34,7 @@ function wireFrame() {
     if (showFcs) add('校验','fcs','FCS',wireLE(check,4),'只校验此处构造的 MAC 头和帧体。接收端重算并比对，校验失败通常丢弃。采集端可能去掉这 4 B。');
     return {bytes,fields,check};
   }
-  return {add,finish};
+  return {add,finish,get length(){return bytes.length}};
 }
 function discoverySchedule(id,s) {
   const mode=s.mode??(id==='fd'?1:2),step=mode?(s.interval===0?10:20):100;
@@ -133,18 +133,19 @@ function positionReader(host,selector,top,keyboard) {
 }
 function wireBits(bytes,offset,field) {
   const octet=bytes[offset],bits=octet.toString(2).padStart(8,'0');
-  const start=field.bitBase+8*(offset-field.offset);
-  const scope=field.format==='低字节在前'&&field.octets.length>1?`字段 B${start+7}–B${start}`:'单字节位号';
+  const big=field.format==='高字节在前',i=offset-field.offset;
+  const start=field.bitBase+8*(big?field.octets.length-1-i:i);
+  const scope=(big||field.format==='低字节在前')&&field.octets.length>1?`字段 B${start+7}–B${start}`:'单字节位号';
   return `<div class="wire-bits" role="img" aria-label="偏移 ${offset}，十六进制 ${frameHex(octet)}，二进制 ${bits}">
     <span>偏移 ${offset} · 0x${frameHex(octet)} · ${scope}</span>
     <div aria-hidden="true">${[...bits].map((bit,i)=>`<span class="bit-${bit}">B${7-i}<b>${bit}</b></span>`).join('')}</div>
   </div>`;
 }
-function wireInspector({fields,bytes,check},active,selectedOctet) {
+function wireInspector({fields,bytes,check,wireNote},active,selectedOctet) {
   const selected=fields.find(f=>f.key===active)||fields[0];
   const {key,offset,octets}=selected;
   const end=offset+octets.length;
-  const showLast=['akm','akm2','groupCipher','pairCipher','mgmtCipher'].includes(key)||(key==='bitmap'&&octets.length===2);
+  const showLast=['akm','akm2','groupCipher','pairCipher','mgmtCipher'].includes(key)||(key==='bitmap'&&octets.length===2)||selected.format==='高字节在前';
   const byte=selectedOctet>=offset&&selectedOctet<end?selectedOctet:showLast?end-1:offset;
   const groups=[...new Set(fields.map(f=>f.group))];
   const data=f=>`data-field="${f.key}" aria-pressed="${f===selected}"`;
@@ -159,7 +160,7 @@ function wireInspector({fields,bytes,check},active,selectedOctet) {
     <section class="wire-explain" role="status"><small>偏移 ${offsetLabel(selected)} · ${selected.octets.length} B · ${selected.format}</small>
       <h4>${selected.name}</h4><code>${hexBytes(selected.octets)}</code>${wireBits(bytes,byte,selected)}<p>${selected.note}</p></section>
   </div>
-  <p class="wire-note">十六进制字节 · 行首为十进制偏移，从 MAC 头的 0 开始。${fields.at(-1).key==='fcs'?'已追加合成 FCS。':`未附 FCS。若只校验这 ${bytes.length} B，帧尾为 ${hexBytes(wireLE(check,4))}。`}</p>
+  <p class="wire-note">十六进制字节 · 行首为十进制偏移。${wireNote||('从 MAC 头的 0 开始。'+(fields.at(-1).key==='fcs'?'已追加合成 FCS。':`未附 FCS。若只校验这 ${bytes.length} B，帧尾为 ${hexBytes(wireLE(check,4))}。`))}</p>
   <details class="wire-table"><summary>完整字段表 · ${fields.length} 项</summary>
     <table><thead><tr><th>偏移 / B</th><th>字段与原始值</th><th>长度 / B</th></tr></thead><tbody>${fields.map(f=>`<tr><td>${offsetLabel(f)}</td><td><button ${data(f)}>${f.name}</button><code>${hexBytes(f.octets)}</code>${f===selected?`<span>${f.note}</span>`:''}</td><td>${f.octets.length}</td></tr>`).join('')}</tbody></table></details>`;
 }
@@ -240,6 +241,6 @@ function changeReader(root,el,keyboard) {
 }
 document.addEventListener('change',e=>{
   if (!e.target.matches('[data-wire-select]')) return;
-  const handle=e.target.closest('.extra-wire')?handlePacket:e.target.closest('.worked-example')?handleExample:changeReader;
+  const handle=e.target.closest('.protocol-trail')?handleTrail:e.target.closest('.extra-wire')?handlePacket:e.target.closest('.worked-example')?handleExample:changeReader;
   handle(e.target.closest('.lesson'),e.target,true);
 });

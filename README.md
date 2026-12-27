@@ -25,6 +25,20 @@
 
 进入带有「保存对照」的页面时，可以记下主实验参数，调整图表后并排查看结果，再用「恢复参数」回到之前的状态。对照只保留在当前页面，重置、刷新或离开页面就会清除。配套实验单独设置参数，也可单独重置。带 Beacon 的页面可以直接跳到字段表，表中存在相同项时可以选择「只看差异」。
 
+### 跟着一次收发看结果
+
+在下列 12 个技术页的标题下选择过程入口。点一个步骤看方向、关键字段和接收方的判断，再点「查看字节」定位原始值。切换条件能比较正常、拒绝或未收到回应时的差别。过程示例有独立的重置按钮，原实验参数保持不变。
+
+| 专题 | 可以对照的现象 |
+| --- | --- |
+| [WPA2](index.html#features/wpa2) · [WPA3](index.html#features/wpa3) · [RSN](index.html#features/rsn) · [PMF](index.html#features/pmf) | 从 RSN、RSNXE 看接入选择。切换 PSK、SAE、企业 802.1X 与 OWE，跟踪 [M1～M4 的方向和计数](preview/trail-access.png)。比较单播保护、组地址 MMIE 和策略不匹配。 |
+| [A-MSDU](index.html#features/amsdu) · [A-MPDU](index.html#features/ampdu) · [Block ACK](index.html#features/blockack) | 固定错误位置，看[三种封装的补发成本](preview/trail-aggregation.png)。将载荷错误换成分隔符错误，跟踪接收方如何重新找到边界。再对照 64 位、256 位和多 TID 确认。 |
+| [OFDMA](index.html#features/ofdma) · [MU-MIMO](index.html#features/mu) | 同样只收到 A 的确认，B 可能没发，也可能在接收时校验失败。从 Trigger 追到 HE TB 和多站确认。下行对照 [探测、压缩反馈与空间分流](preview/trail-scheduling.png)。 |
+| [MLO](index.html#features/mlo) | 外层关联成功后再查 [Per-STA Profile](preview/trail-mlo.png)。切换 TID 6 规则的接受与拒绝，比较 EMLSR 通知、允许的链路和实际数据地址。 |
+| [BSS](index.html#features/bss) · [802.11k/v/r 漫游](index.html#features/roam) | 对照主动和被动扫描、基本速率、双方 MCS 表。接着看[空口与经分布系统的 FT](preview/trail-roam-mobile.png)，分别检查移动域无效和超时回退。 |
+
+示例使用合成字节和教学日志。计时及载荷长度只在各自示例内比较。保留的认证材料、密文和完整性标签是占位值。省略的物理层信令、未收到的帧和没有 MAC 载荷的步骤单独说明。
+
 ### 从时间轴追到字节
 
 打开 [UPR](index.html#features/upr) 或 [FILS Discovery](index.html#features/fd)，点选时间轴上的帧，再点字段名称、字节或下拉框。关闭 FD 安全摘要、切换长短标识，观察控制字、长度和后续偏移。下方的 5 GHz RNR 独立展示。对照 [UPR 预览](preview/upr.png)、[FD 预览](preview/fd.png) 和 [两份带注释的原始片段](docs/6ghz-discovery.md)。
@@ -152,7 +166,9 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 
 运行 `node --test tests/*.test.cjs` 完成模型、分类和原始字节测试。可选的 `python tests/check_frames.py` 需要 Python、Scapy 2.6.1 和 Node.js，调用 [合成样本生成器](tests/frame-samples.cjs) 做独立解码和校验。此项不采集流量，不需要无线网卡。字段布局、报文交互和信标参数分别见 [帧阅读器](frames.js)、[多帧交换](exchanges.js)、[信道和网络通告](operation-examples.js) 与 [示例入口](packet-examples.js)。
 
-已有 Playwright 和 Chromium 时，可运行 `node tests/browser-check.cjs`，验证离线打开、六种宽度、目录返回、按场景查找、帧字段联动及旧链接。可用环境变量 `PW_CHANNEL=chrome` 选择本机安装的 Chrome。
+[收发过程组件](trails.js) 统一处理步骤、模式切换和字段定位。模型分为[安全接入](access-trails.js)、[聚合与调度](delivery-trails.js)、[关联、漫游与多链路](link-trails.js)。运行 `python tests/check_trails.py` 可用上述依赖复核合成字节、分隔符、EAPOL 和预设的校验错误。
+
+已有 Playwright 和 Chromium 时，可运行 `node tests/browser-check.cjs`，验证离线打开、六种宽度、目录返回、按场景查找、五个专题的交互、帧字段联动及旧链接。可用环境变量 `PW_CHANNEL=chrome` 选择本机安装的 Chrome。
 
 修改界面或新增交互前，先阅读[页面与交互设计规范](docs/design.md)。新增技术页沿用相同的布局、控件和报文阅读方式。
 

@@ -121,7 +121,7 @@ function joinSample(v) {
     add(body,'transaction','Transaction Sequence',[reply?2:1,0],'事务 1 为请求，2 为响应，和 MAC 头的序列号用途不同。');
     add(body,'status','Status Code',[0,0],reply?'0 为成功，终端可发关联请求。':'请求中填零，不代表 AP 已批准。');
   } else {
-    if(v!==0) add(body,'cap','Capability Information',[17,0],'ESS 和 Privacy 置位。为简化示例，未附带 RSN 等其他元素。');
+    if(v!==0) add(body,'cap','Capability Information',[17,0],'B0 ESS 和 B4 Privacy 置位。要确定具体接入方式，还需核对 RSN 和后续认证过程。');
     if(v===4) add(body,'listen','Listen Interval',[3,0],'终端以信标间隔为单位通告监听间隔。本例为 3。');
     if(v>=5) {
       add(body,'status','Status Code',[v===5?0:18,0],v===5?'状态 0，继续检查分配的 AID。':'18 表示缺少 BSS 要求的基本速率，无法进入正常数据传输。');

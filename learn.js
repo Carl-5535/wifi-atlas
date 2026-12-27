@@ -53,6 +53,7 @@ function lesson(id) {
     ${rateLinks(id)}
     ${aggregationLinks(id)}
     <section class="lab" aria-label="交互演示">${labFor(id)}</section>
+    ${trailIndex[id]?`<section class="case-panel protocol-trail" tabindex="-1" aria-label="${trailIndex[id][0]}">${trailView(id,{})}</section>`:''}
     ${caseIndex[id]?'<section class="case-panel worked-example" tabindex="-1" aria-label="配套实验"></section>':''}
     ${['fd','upr'].includes(id)?'<section class="case-panel discovery-reader" aria-label="发现帧逐字段解读"></section>':''}
     ${radioModel(id)}
@@ -111,6 +112,14 @@ document.addEventListener('click',event=>{
   const button=event.target.closest('.lesson button');
   if (!button) return;
   const root=button.closest('.lesson'), id=root.dataset.lesson, d=button.dataset;
+  if ('jumpTrail' in d||button.closest('.protocol-trail')) {
+    handleTrail(root,button,event.detail===0);
+    return;
+  }
+  if ('reset' in d&&root.trail) {
+    delete root.trail;
+    root.querySelector('.protocol-trail').innerHTML=trailView(id,{});
+  }
   if (button.closest('.extra-wire')) {
     handlePacket(root,button,event.detail===0);
     return;

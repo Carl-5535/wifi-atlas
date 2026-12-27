@@ -1,0 +1,88 @@
+"""Cross-check walkthrough bytes offline. Requires Scapy 2.6.1 and Node.js."""
+import json
+from pathlib import Path
+import subprocess
+from zlib import crc32
+
+from scapy.layers.dot11 import Dot11, Dot11FCS
+from scapy.layers.eap import EAP, EAPOL, EAPOL_KEY
+
+
+def delimiter_crc(header):
+    # Same wire bit order as in the UI, but use a left-shifting register.
+    reg = 0xff
+    for octet in header:
+        for bit in range(8):
+            feedback = (reg >> 7) ^ ((octet >> bit) & 1)
+            reg = ((reg << 1) & 0xff) ^ (7 if feedback else 0)
+    return int(f"{reg ^ 255:08b}"[::-1], 2)
+
+
+def check_mac(data, damaged=False):
+    frame = Dot11FCS(data)
+    assert bytes(frame) == data and frame.addr1, key
+    assert (frame.fcs != crc32(data[:-4])) == damaged, key
+    return frame
+
+
+def check_elements(data):
+    while data:
+        assert len(data) >= 2 and data[1] + 2 <= len(data), key
+        data = data[2 + data[1]:]
+
+
+def check_stream(data, mode, condition):
+    cursor = 0
+    for i in range([1, 4, 2][mode]):
+        hit = i == (1 if mode == 1 else 0)
+        length = len(data)
+        if mode:
+            assert cursor % 4 == 0 and data[cursor + 3] == 0x4e, key
+            header = data[cursor:cursor+2]
+            assert (delimiter_crc(header) != data[cursor+2]) == (hit and condition == 2), key
+            # This fixture damages only the CRC byte. Length remains readable for cross-checking.
+            length = int.from_bytes(header, 'little') >> 4
+            cursor += 4
+        mpdu = check_mac(data[cursor:cursor+length], hit and condition == 1)
+        assert mpdu.type == 2 and mpdu.subtype == 8 and mpdu.SC >> 4 == 100+i, key
+        cursor += length
+        if cursor < len(data):
+            cursor += (-cursor) % 4
+    assert cursor == len(data), key
+
+
+root = Path(__file__).resolve().parents[1]
+samples = json.loads(subprocess.check_output(['node', 'tests/trail-samples.cjs'], cwd=root))
+seen = set()
+for key, sample in samples.items():
+    body = bytes.fromhex(sample['hex'])
+    if body in seen:
+        continue
+    seen.add(body)
+    topic, m, c, step = key.split('/')
+    label = sample['label']
+    if topic == 'amsdu' and step == '0':
+        check_stream(body, int(m), int(c))
+        continue
+    if label == '压缩反馈':
+        prefix = Dot11(body)
+        assert (prefix.type, prefix.subtype, body[24:26]) == (0, 13, b'\x1e\x00'), key
+        assert int.from_bytes(body[26:31], 'little') >> 30 & 63 == 12, key
+        continue
+    frame = check_mac(body, label == 'HE TB · B' and c == '2')
+    if frame.type == 2 and frame.subtype == 0:
+        assert frame.haslayer(EAPOL) and frame[EAPOL].len == len(body)-40, key
+        if frame[EAPOL].type == 3:
+            assert frame.haslayer(EAPOL_KEY), key
+            assert frame[EAPOL_KEY].key_data_length == len(body)-135, key
+            assert frame[EAPOL_KEY].key_replay_counter == (int(label[1])+1)//2, key
+        else:
+            assert frame.haslayer(EAP) and frame[EAP].len == frame[EAPOL].len, key
+    if frame.type == 0:
+        offset = {0:28, 1:30, 2:34, 3:30, 4:24, 5:36, 8:36, 11:30}.get(frame.subtype)
+        if frame.subtype == 13 and body[24] == 6:
+            offset = 38 if body[25] == 1 else 40
+        if offset:
+            check_elements(body[offset:-4])
+
+print(f'Walkthrough checks passed for {len(seen)} distinct byte sequences.')
