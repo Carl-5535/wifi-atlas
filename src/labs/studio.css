@@ -159,6 +159,15 @@
 .full-spectrum i{flex:1;background:#d9dcd4;border-radius:3px}
 .full-spectrum i.included{background:#22766a}
 .full-spectrum i.primary{background:var(--orange)}
+.full-spectrum i.psc{box-shadow:inset 0 -3px 0 #22766a}
+.full-spectrum i.included.psc{box-shadow:inset 0 -3px 0 #fff}
+.psc-index{width:100%;text-align:left}
+.psc-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+.psc-chips button{min-width:46px;min-height:30px;padding:3px 8px;border:1px solid #acccc4;border-radius:5px;background:#f4f7f3;color:#1b5f54;font:600 13px var(--mono);cursor:pointer}
+.psc-chips button:hover{border-color:var(--orange)}
+.psc-chips button[aria-pressed=true]{background:#22766a;border-color:#1d6a5f;color:white}
+.psc-chips button:disabled{opacity:.45;border-style:dashed;cursor:not-allowed}
+.psc-index .studio-hint{margin:7px 0 0}
 .listen-marker{position:absolute;bottom:0;height:100%;border-left:2px dashed #20766a;background:#20816d1c;pointer-events:none}
 .switch-bands{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}
 .switch-bands>div{padding:12px 8px;border:1px dashed #cbd0c6;border-radius:7px;display:grid;gap:4px;color:#626761;background:#fafaf8;font-size:13px}

@@ -25,7 +25,7 @@ const observationNotes={
   ],
   rnr:[
     'Reduced Neighbor Report',
-    'RNR 让设备先从已监听的信道了解邻居，常用于从 2.4 或 5 GHz 发现 6 GHz。',
+    'RNR 让设备先从已监听的信道了解邻居，最常见的是同一台路由器用 2.4 或 5 GHz 的信标通告自己的 6 GHz BSS。',
     '在 IE 201 中先看工作类别、信道和 TBTT 信息长度。若邻居 BSS Parameters 为 0x22，与 0x02 按位与为 0x02，表示同名。与 0x20 按位与为 0x20，表示该邻居有 UPR 提示。',
     '没有该子字段就不能读 B1、B5。RNR 属于发送提示的那一帧。还要转到目标信道确认网络是否仍在，是否真正发出发现帧。',
     'rnrBits'

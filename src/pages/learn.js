@@ -170,7 +170,11 @@ document.addEventListener('click',event=>{
     updateReference(root);
     return;
   }
-  if (d.choice) {
+  if (d.psc) {
+    const {block,slot}=pscPlace(Number(d.psc));
+    labState.offset=block;
+    labState.primary=slot;
+  } else if (d.choice) {
     if (d.choice==='uplink') labState.stage=0;
     if (d.choice==='anytime' && pick('anytime',0)!==Number(d.value)) labState.phase=1;
     labState[d.choice]=Number(d.value);
@@ -195,7 +199,7 @@ document.addEventListener('click',event=>{
   if (!local) root.querySelector('.beacon-view').innerHTML=beaconView(id);
   if (!local) mountStudio(root);
   if (keyboard) {
-    const selector=d.choice?`[data-choice="${d.choice}"][aria-pressed=true]`:'draw' in d?'[data-draw]':'[data-reset]';
+    const selector=d.psc?`[data-psc="${d.psc}"]`:d.choice?`[data-choice="${d.choice}"][aria-pressed=true]`:'draw' in d?'[data-draw]':'[data-reset]';
     const focus=button.matches('.csa-next') ? lab.querySelector('.csa-next')
       : button.closest('.ftm-octet') ? root.querySelector(`.ftm-octet [data-choice="${d.choice}"]`)
       : (local||(tableSwitch&&root.querySelector('.beacon-view'))||lab).querySelector(selector)||lab.querySelector('[data-choice=offset]:enabled');

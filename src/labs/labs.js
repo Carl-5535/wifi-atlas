@@ -30,6 +30,15 @@ function spectrumPlan(id,s) {
   const base=legacy?5000:5950,center=first+2*(count-1);
   return {legacy,count,total,blocks,stride,offset,first,center,base};
 }
+// Preferred scanning channels: 5 + 16n over the 59-channel 6 GHz example table.
+const pscChannels=Array.from({length:15},(_,i)=>5+16*i);
+// Where a 6 GHz channel sits in the current width, or null when no shown block contains it.
+// 320 MHz blocks overlap by 160 MHz, so a channel can sit in a block that starts before its own stride.
+function pscPlace(ch,s=labState) {
+  const count=2**((s.width??1)+1),stride=count===16?8:count,blocks=Math.floor((59-count)/stride)+1;
+  const cell=(ch-1)/4,block=Math.min(Math.floor(cell/stride),blocks-1);
+  return ch%4===1&&cell<block*stride+count?{block,slot:cell-block*stride}:null;
+}
 function spectrumLab(id) {
   const initial = {psc:1,band6:1,bw320:3,wide:2,bond:0}[id];
   const {legacy,count,blocks:blockCount,offset,first,center,base}=spectrumPlan(id,labState);
@@ -51,7 +60,7 @@ function spectrumLab(id) {
     `将主信道从 CH ${channels[0]} 换到 CH ${channels.at(-1)}，中心仍是 CH ${center}。中心频率 = 5000 + 5 × ${center} = ${base+center*5} MHz。这里只展示 5 GHz 的 CH 36～64。${channels.at(-1)>=52?'此频块覆盖 CH 52 或更高的示例 DFS 信道，应核对当地要求。':'能否使用完整带宽还取决于终端能力和信道忙闲。'}`);
   const facts = metrics(['主信道','CH '+primary],['主频率',5950+primary*5+' MHz'],['PSC 匹配',isPSC(primary)?'是':'否']);
   return experiment(id==='psc'?'找出优先扫描信道':'主信道与频块中心',controls,block+facts,
-    `${isPSC(primary)?'CH '+primary+' = 5 + 16 × '+((primary-5)/16)+'，属于 PSC。':'CH '+primary+' 不在优先扫描序列中。只扫 PSC 的终端可能错过它。'}整个频块由 ${count} 个 20 MHz 子信道组成，换主信道不会移动频块中心。这里用完整 6 GHz 频谱举例，实际部署须检查当地规则。`);
+    `${isPSC(primary)?'CH '+primary+' = 5 + 16 × '+((primary-5)/16)+'，是 15 个 PSC 中的第 '+((primary-5)/16+1)+' 个。':'CH '+primary+' 不在优先扫描序列中。只扫 PSC 的终端可能错过它。'}整个频块由 ${count} 个 20 MHz 子信道组成，换主信道不会移动频块中心。这里用完整 6 GHz 频谱举例，实际部署须检查当地规则。`);
 }
 function discoveryLab(id) {
   if (id==='rnr') {
@@ -61,7 +70,7 @@ function discoveryLab(id) {
     return experiment('从一个频段发现另一个频段',
       choices('broadcast','RNR 元素',['不携带','携带'],1)+choices('ssid','网络名称',['不同名','同名']),
       `<div class="neighbor-map"><div>${icon('waves',30)}<b>5 GHz</b><small>Studio</small></div><section class="${enabled?'':'missing'}"><strong>${enabled?'RNR · IE 201':'无 RNR'}</strong><span></span><small>${enabled?'CH 37 · Same SSID = '+same:'无目标信道提示'}</small></section><div>${icon('waves',30)}<b>6 GHz</b><small>${high}</small></div></div>`,
-      enabled?`终端从 5 GHz 信标中读到 6 GHz 主信道 37。${same?'Same SSID 位为 1。':'两网名称不同，Same SSID 位为 0，仍然可以通告。'}这条提示还不代表已经关联。`:'这帧没有携带目标信道。终端仍可能通过 PSC 扫描或带内帧发现目标，单帧缺失也不能证明所有信标都没有 RNR。');
+      enabled?`同一台路由器的 5 GHz BSS 在信标里通告自己的 6 GHz BSS，终端从中读到主信道 37。${same?'Same SSID 位为 1。':'两网名称不同，Same SSID 位为 0，仍然可以通告。'}这条提示还不代表已经关联。`:'这帧没有携带目标信道。终端仍可能通过 PSC 扫描或带内帧发现目标，单帧缺失也不能证明所有信标都没有 RNR。');
   }
   const start = id==='fd'?1:2;
   const {mode,step,ticks:entries}=discoverySchedule(id,labState);

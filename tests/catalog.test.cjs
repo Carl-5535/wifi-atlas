@@ -7,8 +7,8 @@ const source=readScripts(
   'labs/rate','labs/aggregation','labs/labs','content/observations'
 );
 const {stageTopics,spectrumPlan,generationKeys,generationGroups,catalogHash,readCatalog,catalogIds,courseOrder,beaconTopics,
-  studyPaths,scenarioIds,features,chapters,searchRoutes,pathContent,aggregationState,trafficLink,linkKey}=runInNewContext(
-  source+'\n({stageTopics,spectrumPlan,generationKeys,generationGroups,catalogHash,readCatalog,catalogIds,courseOrder,beaconTopics,studyPaths,scenarioIds,features,chapters,searchRoutes,pathContent,aggregationState,trafficLink,linkKey})',
+  studyPaths,scenarioIds,features,chapters,searchRoutes,pathContent,aggregationState,trafficLink,linkKey,pscChannels,pscPlace}=runInNewContext(
+  source+'\n({stageTopics,spectrumPlan,generationKeys,generationGroups,catalogHash,readCatalog,catalogIds,courseOrder,beaconTopics,studyPaths,scenarioIds,features,chapters,searchRoutes,pathContent,aggregationState,trafficLink,linkKey,pscChannels,pscPlace})',
   {document:{addEventListener(){}},pad:n=>n}
 );
 test('one canonical topic per lesson with explicit introduction, enhancements and generic mechanisms',()=>{
@@ -79,6 +79,24 @@ test('5 GHz bonding examples and overlapping 6 GHz plans use separate grids',()=
   }
   assert.equal(spectrumPlan('wide',{width:1,offset:1}).center,58);
   assert.equal(spectrumPlan('bw320',{offset:1}).center,63);
+});
+test('preferred scanning channels follow 5 + 16n and jump into a block of the current width',()=>{
+  assert.deepEqual(Array.from(pscChannels),[5,21,37,53,69,85,101,117,133,149,165,181,197,213,229]);
+  for (const width of [0,1,2,3]) for (const ch of pscChannels) {
+    const place=pscPlace(ch,{width});
+    // CH 225–233 leave 60 MHz, so the last PSC is only a primary at 40 MHz.
+    if (ch===229&&width) {assert.equal(place,null);continue}
+    assert.ok(place,ch+' @ '+width);
+    const plan=spectrumPlan('psc',{width,offset:place.block,primary:place.slot});
+    assert.equal(plan.first+4*place.slot,ch);
+    assert.equal(plan.offset,place.block);
+  }
+  // 320 MHz blocks overlap by 160 MHz: CH 197 sits in the last block, nine slots in.
+  assert.deepEqual({...pscPlace(197,{width:3})},{block:5,slot:9});
+  assert.deepEqual({...pscPlace(21,{})},{block:1,slot:1});
+  // Any raster channel can be located; only 5 + 16n is a PSC.
+  assert.deepEqual({...pscPlace(9,{})},{block:0,slot:2});
+  for (const ch of [6,0,237]) assert.equal(pscPlace(ch,{}),null);
 });
 test('slow download path opens the exact same radio and batch settings',()=>{
   const urls=Array.from(pathContent(scenarioIds.indexOf('slow')).matchAll(/href="([^"]+)"/g),m=>m[1].split('/'));

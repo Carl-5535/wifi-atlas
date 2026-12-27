@@ -7,7 +7,7 @@ const source=readScripts(
   'trails/delivery-trails','trails/link-trails','trails/discovery-trails','trails/spectrum-trails',
   'trails/queue-trails','trails/signal-trails','trails/performance-trails','trails/trails'
 );
-const study=runInNewContext(source+'\n({trailIndex,trailView,trailModel,accessFrame,eapolPacket,protectedNotice,delimiterCrc,aggregateStream,setupLink,linkAction,capabilityFrame,transitionPacket,reportPrefix,wifiCrc,cckSymbol})',{document:{addEventListener(){}}});
+const study=runInNewContext(source+'\n({trailIndex,trailView,trailModel,trailOffers,accessFrame,eapolPacket,protectedNotice,delimiterCrc,aggregateStream,setupLink,linkAction,capabilityFrame,transitionPacket,reportPrefix,wifiCrc,cckSymbol})',{document:{addEventListener(){}}});
 module.exports=study;
 if(require.main===module){
   const samples={};

@@ -174,8 +174,20 @@ function enrichBoard(id,board) {
   if (['psc','wide','bond','band6','bw320'].includes(id)) {
     const {legacy,total,count:n,offset,blocks,stride}=spectrumPlan(id,labState);
     const first=offset*stride;
-    const cells=Array.from({length:total},(_,i)=>`<i class="${i>=first&&i<first+n?'included':''} ${i===first+pick('primary',1)?'primary':''}"></i>`).join('');
-    prepend(`<div class="full-spectrum" aria-label="完整示例频谱中的当前频块"><div class="studio-line"><b>${legacy?'5 GHz · CH 36–64':'6 GHz 全频段示意'}</b><span>每格 20 MHz</span></div><div>${cells}</div></div>`);
+    // Cell i is channel 1 + 4i, so every fourth cell from index 1 is a PSC (5 + 16n).
+    const psc=i=>!legacy&&i%4===1;
+    const cells=Array.from({length:total},(_,i)=>`<i class="${i>=first&&i<first+n?'included':''} ${i===first+pick('primary',1)?'primary':''} ${psc(i)?'psc':''}"></i>`).join('');
+    const overview=legacy?'5 GHz 示例频谱中的当前频块':'6 GHz 全频段示意，共 59 个 20 MHz 信道，底边带标记的 15 个是优先扫描信道：'+pscChannels.join('、');
+    prepend(`<div class="full-spectrum" aria-label="${overview}"><div class="studio-line"><b>${legacy?'5 GHz · CH 36–64':'6 GHz 全频段示意'}</b><span>${legacy?'每格 20 MHz':'每格 20 MHz · 底边标记为 PSC'}</span></div><div>${cells}</div></div>`);
+    if (id==='psc') {
+      const active=first+pick('primary',1),placed=pscChannels.map(ch=>pscPlace(ch));
+      const missing=pscChannels.filter((_,i)=>!placed[i]);
+      board.querySelector('.full-spectrum').insertAdjacentHTML('afterend',`<div class="psc-index" role="group" aria-label="优先扫描信道一览，共 15 个。点击跳到该信道">
+        <div class="studio-line"><b>优先扫描信道 PSC · 15 个</b><span>编号 5 + 16 × n · 频率 5950 + 5 × 编号 MHz</span></div>
+        <div class="psc-chips">${pscChannels.map((ch,i)=>{const label=`CH ${ch} · ${5950+5*ch} MHz${placed[i]?'':'，当前宽度下不在可选频块内'}`;
+          return `<button type="button" data-psc="${ch}" aria-pressed="${(ch-1)/4===active}" aria-label="${label}" title="${label}" ${placed[i]?'':'disabled'}>${ch}</button>`;}).join('')}</div>
+        ${missing.length?`<p class="studio-hint">当前宽度下 CH ${missing.join('、')} 不在可选频块内：频段末尾 CH 225–233 只剩 60 MHz。</p>`:''}</div>`);
+    }
     if(blocks>1) slider('offset','拖动频块位置',0,blocks-1,offset,`第 ${offset+1} / ${blocks} 块`);
   } else if (id==='fd'||id==='upr') {
     const {arrival,next,step}=discoverySchedule(id,labState);

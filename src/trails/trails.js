@@ -1,6 +1,8 @@
 // Process and calculation views share navigation without changing main lab state.
+// Each lesson offers only the modes it owns: the lesson's initial mode, plus any mode it lists
+// as a fourth entry when a shared model has modes without a page of their own.
 const trailIndex={
-  psc:['选择扫描信道',scanTrail,0],band6:['从低频段找到 6 GHz',scanTrail,0],
+  psc:['只扫 PSC 找到网络',scanTrail,0],band6:['从低频段找到 6 GHz',bandTrail,0],
   rnr:['按长度读邻居和链路',scanTrail,1],upr:['识别周期广播',scanTrail,2],fd:['从摘要核对完整通告',scanTrail,3],
   ftm:['从四个时刻算距离',rangeTrail,0],
   csa:['切换公告与新信道',switchTrail,0],dfs:['雷达事件与信道回退',switchTrail,1],band5:['换频后的工作带宽',switchTrail,2],
@@ -9,21 +11,21 @@ const trailIndex={
   bw320:['从位图数可用频块',widthTrail,2],mru:['分配索引与用户归属',widthTrail,3],
   acs:['选信道与异色复用',reuseTrail,0],
   legacy:['速率和成员资格',erpTrail,0],compat:['ERP 保护如何生效',erpTrail,1],
-  csma:['同一终端的队列竞争',queueTrail,0],rts:['预约时长与超时',queueTrail,2],
+  csma:['同一终端的队列竞争',queueTrail,0,[0,1]],rts:['预约时长与超时',queueTrail,2,[2]],
   twt:['从缓存到取回数据',wakeTrail,0],
-  dsss:['解扩和差分判决',spreadTrail,0],cck:['从相位生成码字',spreadTrail,2],
+  dsss:['解扩和差分判决',spreadTrail,0,[0]],cck:['从相位生成码字',spreadTrail,2,[1,2]],
   ofdm:['频偏与相邻载波泄漏',leakageTrail,0],
   qam64:['64-QAM 的判决余量',evmTrail,0],qam256:['256-QAM 的判决余量',evmTrail,1],
   qam1024:['1024-QAM 的判决余量',evmTrail,2],qam4096:['4096-QAM 的判决余量',evmTrail,3],
   siso:['单路接收与分集',matrixTrail,0],mimo:['从两路观测恢复数据',matrixTrail,1],nss:['从能力表到实际流数',matrixTrail,2],
   gi:['从接收记录读 GI 和 LTF',rateTrail,0],phy:['从符号数算发送时长',rateTrail,1],
   mcs:['试发与速率回退',rateTrail,2],throughput:['链路瓶颈与排队',rateTrail,3],
-  mapc:['协调开销与并发收益',coordinationTrail,0],uhr:['慢包与丢包的代价',coordinationTrail,2],
-  wpa2:['从 PSK 到数据帧',accessTrail,0],wpa3:['SAE 与安全能力',accessTrail,1],
-  rsn:['企业认证与四次握手',accessTrail,2],pmf:['管理帧如何受保护',accessTrail,4],
+  mapc:['协调开销与并发收益',coordinationTrail,0,[0,1]],uhr:['慢包与丢包的代价',coordinationTrail,2,[2]],
+  wpa2:['从 PSK 到数据帧',accessTrail,0,[0]],wpa3:['SAE 与安全能力',accessTrail,1,[1]],
+  rsn:['企业认证与四次握手',accessTrail,2,[2,3]],pmf:['管理帧如何受保护',accessTrail,4,[4]],
   amsdu:['子帧与重传范围',aggregateTrail,0],ampdu:['分隔符与错误恢复',aggregateTrail,1],
   blockack:['窗口与多 TID 确认',ackTrail,0],
-  ofdma:['上行触发与确认',scheduleTrail,0],mu:['探测反馈与用户分流',scheduleTrail,3],
+  ofdma:['上行触发与确认',scheduleTrail,0,[0,2]],mu:['探测反馈与用户分流',scheduleTrail,3,[1,3]],
   mlo:['从建链到链路切换',multiLinkTrail,0],
   bss:['双方能力如何取交集',associationTrail,0],roam:['从邻居建议到 FT',handoffTrail,0]
 };
@@ -55,15 +57,22 @@ function trailModel(id,state={}) {
   const index=state.index??result.start??0;
   return {...result,mode,title,index,active:result.steps[index]};
 }
-// Shared examples can switch topics in place (e.g. WPA2 → WPA3).
+// Owner of a mode for the heading icon: the lesson that starts on it.
 function trailTopic(id,mode) {
   const [,build,initial]=trailIndex[id];
   if(mode===initial)return id;
   return Object.keys(trailIndex).find(key=>trailIndex[key][1]===build&&trailIndex[key][2]===mode)||id;
 }
-function trailChoices(name,items,picked) {
-  if(items.length<2)return '';
-  return `<div class="wire-flags" role="group" aria-label="${name==='mode'?'过程选择':'对照条件'}">${items.map((label,i)=>`<button data-trail-${name}="${i}" aria-pressed="${i===picked}">${label}</button>`).join('')}</div>`;
+// A lesson offers only its own modes. Modes of other lessons stay on their pages;
+// a model used by one lesson keeps every mode.
+function trailOffers(id,mode) {
+  const own=trailIndex[id][3];
+  return own?own.includes(mode):trailTopic(id,mode)===id;
+}
+function trailChoices(name,items,picked,id) {
+  const shown=name==='mode'?items.map((_,i)=>i).filter(i=>trailOffers(id,i)):[...items.keys()];
+  if(shown.length<2)return '';
+  return `<div class="wire-flags" role="group" aria-label="${name==='mode'?'过程选择':'对照条件'}">${shown.map(i=>`<button data-trail-${name}="${i}" aria-pressed="${i===picked}">${items[i]}</button>`).join('')}</div>`;
 }
 // Only named radio endpoints get device graphics. Arrows also occur in
 // calculations (for example c0 → c7), where the whole label stays intact.
@@ -90,7 +99,7 @@ const stepIcons={
   '指定队列':'queue','累积队列':'queue','触发':'trigger','预约':'clock','倒计时':'clock','核对时长':'clock',
   '第一周期':'clock','第二周期':'clock','服务机会':'clock','扣除等待':'clock',
   'SAE':'swap','建立保护':'shield','保护要求':'shield','认证请求':'shield','认证回应':'shield',
-  '主动探测':'search','信道探测':'pulse','找边界':'search','找位':'search','选信道':'search',
+  '主动探测':'search','信道探测':'pulse','找边界':'search','找位':'search','选信道':'search','列出 PSC':'grid','监听 CH 5':'search','读主信道':'field','核对信道':'field','低频段线索':'waves','定向监听':'search',
   '查位图':'grid','数频块':'grid','匹配用户':'users','查用户':'users','读参数':'tune','读元数据':'field',
   '发起调度':'timeline','安排发送':'timeline','装入交换':'timeline','交换意向':'swap','内部仲裁':'compare',
   '补发':'reset','封装':'layers','查分配':'layers','数据':'layers','叠加':'layers','分离':'compare',
@@ -124,7 +133,7 @@ function trailView(id,state) {
   const field=frame?.fields.find(f=>f.key===a.key);
   return `<header><h3>${icon(trailTopic(id,mode),26)}${t.title}</h3><button class="trail-reset" data-trail-reset aria-label="重置过程">${icon('reset',15)}<span>重置<span>过程</span></span></button></header>
     <p class="wire-note">独立合成示例 · ${t.scope}</p>
-    <div class="trail-options">${trailChoices('mode',t.modes,mode)}${trailChoices('condition',t.conditions,t.condition)}</div>
+    <div class="trail-options">${trailChoices('mode',t.modes,mode,id)}${trailChoices('condition',t.conditions,t.condition)}</div>
     <div class="trail-canvas">
       ${t.figure}
       <div class="trail-route" role="group" aria-label="按先后选择步骤">${steps.map((s,i)=>trailButton(s,i,t)).join('')}</div>

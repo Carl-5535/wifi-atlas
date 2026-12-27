@@ -227,12 +227,15 @@ async function check() {
       assert.equal(await page.locator('.interrupted[aria-pressed=true][aria-label*="异常"] svg').count(),1);
       assert.equal(await page.locator('.protocol-trail .field-position').count(),0);
       assert.equal(await page.locator('.trail-reader').count(),0);
-      await click('[data-trail-mode="4"]');
+      // Only this lesson's modes are offered; PMF's process stays on the PMF page.
+      assert.equal((await page.locator('[data-trail-mode]').allInnerTexts()).join(','),'企业 802.1X,公共 OWE');
+      await enterTrail('pmf');
       await click('[data-trail-condition="1"]');
+      await click('[data-trail-inspect]');
       assert.equal(await selected(),'mmie');
       await click('[data-trail-reset]');
       assert.equal(await page.locator('.trail-reader').count(),0);
-      assert.equal(page.url(),url+'#features/rsn');
+      assert.equal(page.url(),url+'#features/pmf');
       await enterTrail('ampdu');
       await click('[data-trail-condition="2"]');
       await click('[data-trail-inspect]');
@@ -298,22 +301,20 @@ async function check() {
       assert.equal(await selected(),'header');
       assert.equal(await page.locator('.trail-reader option[value=linkInfo]').count(),0);
       await enterTrail('csa');
-      await click('[data-trail-mode="2"]');
+      assert.equal(await page.locator('[data-trail-mode]').count(),0);
+      await enterTrail('band5');
       await click('[data-trail-inspect]');
       assert.equal(await selected(),'width');
       await enterTrail('csma');
       await click('[data-trail-step="2"]');
       assert.match(await detail(),/虚拟碰撞/);
       await enterTrail('qam4096');
-      const headingIcon=()=>find('.protocol-trail h3 svg').innerHTML();
-      const dense=await headingIcon();
+      assert.equal(await page.locator('[data-trail-mode]').count(),0);
+      const nominal=await find('.trail-readings').innerText();
       await click('[data-trail-condition="2"]');
       assert.match(await find('.trail-readings').innerText(),/越界/);
-      await click('[data-trail-mode="0"]');
-      assert.notEqual(await headingIcon(),dense);
-      assert.match(await find('.trail-readings').innerText(),/正确/);
       await click('[data-trail-reset] svg');
-      assert.equal(await headingIcon(),dense);
+      assert.equal(await find('.trail-readings').innerText(),nominal);
       await enterTrail('gi');
       await click('[data-trail-condition="2"]');
       await click('[data-trail-inspect]');
@@ -323,7 +324,8 @@ async function check() {
       await click('[data-trail-condition="2"]');
       assert.match(await detail(),/1625000 B/);
       await enterTrail('mapc');
-      await click('[data-trail-mode="2"]');
+      assert.equal((await page.locator('[data-trail-mode]').allInnerTexts()).join(','),'协调分时,协调复用');
+      await enterTrail('uhr');
       await click('[data-trail-condition="2"]');
       assert.match(await takeaway(),/P99 降到 8 ms/);
     }

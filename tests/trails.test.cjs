@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {trailIndex,trailView,trailModel,accessFrame,eapolPacket,protectedNotice,delimiterCrc,aggregateStream,setupLink,linkAction,capabilityFrame,transitionPacket,reportPrefix,wifiCrc}=require('./trail-samples.cjs');
+const {trailIndex,trailView,trailModel,trailOffers,accessFrame,eapolPacket,protectedNotice,delimiterCrc,aggregateStream,setupLink,linkAction,capabilityFrame,transitionPacket,reportPrefix,wifiCrc}=require('./trail-samples.cjs');
 const field=(frame,key)=>frame.fields.find(f=>f.key===key);
 const raw=(frame,key)=>Buffer.from(field(frame,key).octets);
 const le=(frame,key)=>raw(frame,key).readUInt16LE();
@@ -40,6 +40,64 @@ test('walkthrough branches render all field offsets including partial frames and
         }
       }
     }
+  }
+});
+test('scan list reads the primary channel back from HE Operation and leaves UPR frames to the UPR path',()=>{
+  const labels=condition=>trailModel('psc',{condition}).steps.map(s=>s.label).join(',');
+  assert.equal(labels(0),'列出 PSC,监听 CH 5,读主信道,完整通告');
+  assert.equal(labels(1),'列出 PSC,监听 CH 5,低频段线索,定向监听,读主信道,完整通告');
+  assert.equal(labels(2),'列出 PSC,监听 CH 5,未捕获');
+  // The step that explains the result is selected first; the scan list itself carries no frame.
+  assert.equal(trailModel('psc').active.label,'读主信道');
+  assert.equal(trailModel('psc',{condition:1}).active.label,'读主信道');
+  assert.equal(trailModel('psc').steps[0].frame,null);
+  for (const [condition,ch] of [[0,5],[1,9]]) {
+    const t=trailModel('psc',{condition}),read=t.steps.find(s=>s.label==='读主信道'),beacon=read.frame;
+    assert.equal(read.key,'primary');
+    assert.equal(raw(beacon,'primary')[0],ch);
+    assert.equal(beacon.fields.at(-2).key,'minRate');
+    // CH 5 stays silent only when the primary is not a PSC; the RNR clue then names CH 9.
+    assert.equal(t.steps[1].frame===null,condition===1);
+    assert.equal(t.steps[1].warn,condition===1);
+    assert.match(t.result,ch===5?/1\.54 s.*6\.04 s/:/RNR 读到 CH 9/);
+  }
+  const miss=trailModel('psc',{condition:2});
+  assert.equal(miss.active.label,'未捕获');
+  assert.equal(miss.active.frame,null);
+  const clue=trailModel('psc',{condition:1}).steps.find(s=>s.label==='低频段线索').frame;
+  assert.equal(raw(clue,'operating')[1],9);
+  assert.equal(raw(clue,'params')[0]&32,0);
+  const upr=trailModel('upr');
+  assert.equal(raw(upr.steps[0].frame,'params')[0]&32,32);
+  assert.ok(upr.steps.some(s=>s.label==='40 TU'));
+  // The 6 GHz band lesson keeps the low-band RNR as its starting point and has no mode row.
+  const band=trailModel('band6');
+  assert.equal(band.modes.join(','),'从低频段找到 6 GHz');
+  assert.equal(band.steps.map(s=>s.label).join(','),'邻居线索,核对信道,监听信标,核对主信道,完整通告');
+  assert.doesNotMatch(trailView('band6',{}),/data-trail-mode/);
+  assert.equal(raw(trailModel('band6',{condition:1}).steps.at(-1).frame,'primary')[0],9);
+});
+test('mode rows offer only the current lesson\'s own modes',()=>{
+  const row=id=>[...trailView(id,{}).matchAll(/data-trail-mode="(\d)"[^>]*>([^<]+)</g)].map(m=>m[2]).join(',');
+  // Shared models: other lessons' processes stay on their pages.
+  for (const id of ['psc','rnr','upr','fd','qam4096','csa','wpa2','uhr','rts','dsss']) assert.equal(row(id),'',id);
+  // Modes a lesson owns explicitly, and every mode of a model it uses alone.
+  assert.equal(row('rsn'),'企业 802.1X,公共 OWE');
+  assert.equal(row('mapc'),'协调分时,协调复用');
+  assert.equal(row('csma'),'队列争用,TXOP 预算');
+  assert.equal(row('cck'),'5.5 Mbps CCK,11 Mbps CCK');
+  assert.equal(row('ofdma'),'上行分频,下行分频');
+  assert.equal(row('mu'),'上行分流,探测与下行分流');
+  assert.equal(row('blockack'),'64 位,256 位,多 TID');
+  assert.equal(row('ftm'),'时间配对,参考校正');
+  assert.equal(row('ampdu'),'A-MPDU,两层聚合');
+  assert.equal(row('amsdu'),'A-MSDU,两层聚合');
+  assert.equal(row('band6'),'');
+  assert.doesNotMatch(trailView('psc',{}),/相关技术/);
+  // Every offered mode still renders for the lesson that offers it, and each lesson keeps its own.
+  for(const [id,[,build,initial]] of Object.entries(trailIndex)) {
+    assert.ok(trailOffers(id,initial),id);
+    for(let m=0;m<build(0).modes.length;m++) if(trailOffers(id,m)) assert.doesNotMatch(trailView(id,{mode:m}),/undefined|NaN/,id+' '+m);
   }
 });
 test('security choices change RSN, RSNXE, EAP and EAPOL fields and lengths',()=>{
