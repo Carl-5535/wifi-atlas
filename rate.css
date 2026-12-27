@@ -48,13 +48,13 @@
 .guard-list{border-top:1px solid #d4d5ce;padding-top:14px}
 .guard-row{display:grid;grid-template-columns:48px 1fr 68px 108px;align-items:center;margin-top:9px;gap:6px;font:14px var(--mono);color:var(--muted)}
 .guard-row>b{text-align:left}
-.guard-row>div{display:flex;background:#e9e9e3;border-radius:3px;overflow:hidden}
+.guard-row>.guard-bar{display:flex;background:#e9e9e3;border-radius:3px;overflow:hidden}
 .guard-row i{background:#cc633a}
-.guard-row div span{width:80%;background:#567c7a;color:#fff;font-size:12px;line-height:24px}
+.guard-row .guard-bar span{width:80%;background:#567c7a;color:#fff;font-size:12px;line-height:24px}
 .guard-row strong{text-align:right}
 .guard-row.chosen{color:#ac3609;font-weight:700}
 .guard-row.chosen i{background:var(--orange)}
-.guard-row.chosen div span{background:#215e5b}
+.guard-row.chosen .guard-bar span{background:#215e5b}
 
 /* One column is one transmission interval, one row is one independent stream. */
 .nss-limit,.nss-limit b,.nss-limit span{display:flex;align-items:center;gap:7px}
@@ -87,9 +87,9 @@
 .phy-speed strong{font:700 clamp(40px,4.9vw,66px)/1.1 var(--sans);letter-spacing:-.055em;color:var(--ink);font-variant-numeric:tabular-nums}
 .phy-speed small{font-size:14px;color:#4b504b}
 .phy-widths{border-block:1px solid #d6d6cd;padding:14px 0}
-.phy-widths>div:not(.scope-line){display:grid;grid-template-columns:28px 1fr 68px;align-items:center;gap:9px;font:15px var(--mono);margin-top:8px;color:#4e5854}
+.phy-widths>button{display:grid;grid-template-columns:28px 1fr 68px;align-items:center;gap:9px;font:15px var(--mono);margin-top:8px;color:#4e5854}
 .phy-widths b:last-child{text-align:right}
-.phy-widths>div:not(.scope-line)>span{background:#e5e7e1;border-radius:3px}
+.phy-widths>button>span{background:#e5e7e1;border-radius:3px}
 .phy-widths i{display:block;height:11px;background:#53827f;border-radius:3px}
 .phy-widths .chosen i{background:var(--orange)}
 .phy-widths .chosen b{color:#b43407}
@@ -131,7 +131,7 @@
   .code-cells{gap:2px}
   .code-cells i{height:19px}
   .guard-row{grid-template-columns:43px 1fr 56px 85px;font-size:12px;gap:3px}
-  .guard-row div span{font-size:10px}
+  .guard-row .guard-bar span{font-size:10px}
   .nss-grid{grid-template-columns:30px repeat(8,1fr);gap:3px}
   .nss-grid span,.nss-grid i{height:26px;font-size:14px}
   .nss-grid b{font-size:11px}

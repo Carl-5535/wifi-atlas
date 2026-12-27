@@ -21,27 +21,34 @@ function experiment(title,control,drawing,result) {
   <div class="conclusion" role="status"><span>${icon('eye',19)}</span><p>${result}</p></div>`;
 }
 
+function spectrumPlan(id,s) {
+  const legacy=id==='bond'||id==='wide';
+  const idx=s.width??({psc:1,band6:1,bw320:3,wide:2,bond:0}[id]);
+  const count=2**(idx+1),total=legacy?8:59,stride=count===16?8:count;
+  const blocks=Math.floor((total-count)/stride)+1;
+  const offset=Math.min(s.offset??0,blocks-1),first=(legacy?36:1)+4*offset*stride;
+  const base=legacy?5000:5950,center=first+2*(count-1);
+  return {legacy,count,total,blocks,stride,offset,first,center,base};
+}
 function spectrumLab(id) {
   const initial = {psc:1,band6:1,bw320:3,wide:2,bond:0}[id];
-  const idx = pick('width',initial);
-  const width = [40,80,160,320][idx];
-  const count = width/20;
-  // Show one complete block at a time. The two 320 MHz plans overlap by 160 MHz.
-  const blockCount = width===320 ? 6 : Math.floor(59/count);
-  const offset = Math.min(pick('offset',0),blockCount-1);
-  const first = 1+4*offset*(width===320 ? 8 : count);
+  const {legacy,count,blocks:blockCount,offset,first,center,base}=spectrumPlan(id,labState);
+  const width=count*20;
   const channels = Array.from({length:count},(_,i)=>first+4*i);
-  const center = first+2*(count-1);
   const primary = channels[Math.min(pick('primary',1),count-1)];
-  const isPSC = n=>n%16===5;
-  const controls = choices('width','信道宽度',['40','80','160','320'].map(v=>v+' MHz'),initial)+
+  const isPSC = n=>!legacy&&n%16===5;
+  const widths=id==='bond'?[40]:legacy?[40,80,160]:[40,80,160,320];
+  const controls = (id==='bond'?'':choices('width','信道宽度',widths.map(v=>v+' MHz'),initial))+
     `<div class="choice-row"><b>频块位置</b><div class="block-step"><button data-choice="offset" data-value="${offset-1}" aria-label="上一个频块" ${offset?'':'disabled'}>${icon('left',17)}</button><strong>CH ${first} – ${channels.at(-1)}</strong><button data-choice="offset" data-value="${offset+1}" aria-label="下一个频块" ${offset===blockCount-1?'disabled':''}>${icon('right',17)}</button></div></div>`;
   const block = `<div class="spectrum">
-    <div class="scope-line"><span>6 GHz</span><span>选择下方任一主 20 MHz 信道</span></div>
+    <div class="scope-line"><span>${legacy?5:6} GHz</span><span>选择下方任一主 20 MHz 信道</span></div>
     <div class="spectrum-bracket"><span>${width} MHz</span></div>
     <div class="spectrum-strip ${count>8?'wide-strip':''}" style="--count:${count}">${channels.map((n,i)=>`<button data-choice="primary" data-value="${i}" class="${isPSC(n)?'preferred':''}" aria-pressed="${n===primary}" aria-label="主信道 ${n} ${isPSC(n)?'PSC':''}">${n}</button>`).join('')}</div>
-    <div class="freq-cap">中心 CH ${center} · ${5950+center*5} MHz</div>
-    <div class="symbol-key"><span>选定的主信道</span><span>优先扫描信道 PSC</span></div></div>`;
+    <div class="freq-cap">中心 CH ${center} · ${base+center*5} MHz</div>
+    <div class="symbol-key"><span>选定的主信道</span>${legacy?'':'<span>优先扫描信道 PSC</span>'}</div></div>`;
+  if (legacy) return experiment(id==='bond'?'绑定两个 20 MHz 信道':'主信道与宽信道中心',controls,
+    block+metrics(['主信道','CH '+primary],['主频率',base+primary*5+' MHz'],['子信道',count+' × 20 MHz']),
+    `将主信道从 CH ${channels[0]} 换到 CH ${channels.at(-1)}，中心仍是 CH ${center}。中心频率 = 5000 + 5 × ${center} = ${base+center*5} MHz。这里只展示 5 GHz 的 CH 36～64。${channels.at(-1)>=52?'此频块覆盖 CH 52 或更高的示例 DFS 信道，应核对当地要求。':'能否使用完整带宽还取决于终端能力和信道忙闲。'}`);
   const facts = metrics(['主信道','CH '+primary],['主频率',5950+primary*5+' MHz'],['PSC 匹配',isPSC(primary)?'是':'否']);
   return experiment(id==='psc'?'找出优先扫描信道':'主信道与频块中心',controls,block+facts,
     `${isPSC(primary)?'CH '+primary+' = 5 + 16 × '+((primary-5)/16)+'，属于 PSC。':'CH '+primary+' 不在优先扫描序列中。只扫 PSC 的终端可能错过它。'}整个频块由 ${count} 个 20 MHz 子信道组成，换主信道不会移动频块中心。这里用完整 6 GHz 频谱举例，实际部署须检查当地规则。`);
@@ -57,12 +64,9 @@ function discoveryLab(id) {
       enabled?`终端从 5 GHz 信标中读到 6 GHz 主信道 37。${same?'Same SSID 位为 1。':'两网名称不同，Same SSID 位为 0，仍然可以通告。'}这条提示还不代表已经关联。`:'这帧没有携带目标信道。终端仍可能通过 PSC 扫描或带内帧发现目标，单帧缺失也不能证明所有信标都没有 RNR。');
   }
   const start = id==='fd'?1:2;
-  const mode = pick('mode',start);
-  const interval = pick('interval',1)?20:10;
-  const step = mode?interval:100;
+  const {mode,step,ticks:entries}=discoverySchedule(id,labState);
   const label = ['Beacon','FILS Discovery','UPR'][mode];
-  const entries = Array.from({length:100/step+1},(_,i)=>i*step);
-  const plot = `<div class="time-diagram"><div class="scope-line"><span>${mode?label+' + Beacon':'仅 Beacon'}</span><span>1 TU = 1.024 ms</span></div><div class="time-strip">${entries.map(t=>`<i style="left:${t}%" class="${t%100?'pulse p'+mode:'beacon'}"><small>${t}</small></i>`).join('')}</div><p>信标周期 100 TU　·　时间轴单位 TU</p></div>`;
+  const plot = `<div class="time-diagram"><div class="scope-line"><span>${mode?label+' + Beacon':'仅 Beacon'}</span><span>1 TU = 1.024 ms</span></div><div class="time-strip">${entries.map(t=>`<i style="left:calc((100% - 26px) * ${t/100})" class="${t%100?'pulse p'+mode:'beacon'}"><small>${t}</small><button data-tick="${t}" aria-label="查看 ${t} TU 的 ${t%100?label:'Beacon'}"></button></i>`).join('')}</div><p>点选帧查看下方字节 · 信标周期 100 TU</p></div>`;
   return experiment('观察两次信标之间的发现帧',
     choices('mode','带内辅助',['仅信标','FILS Discovery','UPR'],start)+(mode?choices('interval','示意间隔',['10 TU','20 TU'],1):''),
     plot+metrics(['额外帧数',entries.length-2],['图中最大间隔',(step*1.024).toFixed(2)+' ms']),
@@ -171,8 +175,8 @@ function modulationLab(id) {
   if(id==='cck') {
     const fast=pick('fast',1);
     return experiment('比较 CCK 的两档速率',choices('fast','调制模式',['5.5 Mbps','11 Mbps'],1),
-      cells(Array.from({length:8},(_,i)=>'b'+i),i=>fast||i<4)+metrics(['每符号有效比特',fast?8:4],['符号率','1.375 M/s']),
-      '橙色表示一个符号可表示的信息位。两档 CCK 每符号都有 8 个码片。在相同符号率下，信息位从 4 增至 8，速率翻倍。');
+      cells(Array.from({length:8},(_,i)=>'b'+i),i=>fast||i<4)+metrics(['每符号有效比特',fast?8:4],['符号率','1.375 Msym/s']),
+      '绿色表示当前使用的信息位，橙色标出选中的格子。两档 CCK 每符号都有 8 个码片。在相同符号率下，信息位从 4 增至 8，速率翻倍。');
   }
 }
 function schedulingLab(id) {
@@ -203,8 +207,9 @@ function contextLab(id) {
       '两组样本均值一致，实时业务却会受到少数迟到包的影响。这里用最大值直观演示长尾现象，不将它当作高分位数。');
   }
   if(id==='roam'){
-    const pos=pick('pos',1);
-    const [a,b]=[[-42,-80],[-62,-61],[-80,-43]][pos];
+    const position=labState.position??[0,50,100][pick('pos',1)];
+    const pos=position>55?2:position>45?1:0;
+    const [a,b]=roamSignal(position);
     return experiment('终端移动时的切换选择',choices('pos','终端位置',['会议室','门口','走廊'],1),
       bars([['AP A',100+a,a+' dBm',pos!==2],['AP B',100+b,b+' dBm',pos===2]]),
       pos===1?'两侧信号接近，示例终端暂时保持连接。真实漫游决策可能还会考虑滞回、负载和历史表现。':'当前倾向 AP '+(pos===0?'A':'B')+'。同名网络下改变关联 BSSID 也属于漫游。');
@@ -216,13 +221,13 @@ function contextLab(id) {
 }
 // One FTM/ACK pair. Durations use ns, propagation speed is rounded to 0.30 m/ns.
 function ftmLab() {
-  const distance=[3,6,12][pick('distance',1)];
+  const distance=labState.meters??[3,6,12][pick('distance',1)];
   const detour=pick('reflection',0)?3:0;
-  const flight=Math.round((distance+detour)/0.30);
+  const flight=Number(((distance+detour)/0.30).toFixed(3));
   const turnaround=40000;
-  const total=turnaround+2*flight;
-  const rtt=total-turnaround;
-  const range=rtt*0.30/2;
+  const rtt=Number((2*flight).toFixed(2));
+  const total=turnaround+rtt;
+  const range=Number((rtt*0.30/2).toFixed(2));
   const controls=choices('distance','设备间直线距离',['3 m','6 m','12 m'],1)+
     choices('reflection','信号路径',['直达','单程绕行 3 m']);
   const timing=`<div class="ftm-timing">
@@ -283,6 +288,7 @@ function csaLab() {
 }
 function labFor(id) {
   if (id==='csma') return csmaLab();
+  if (id==='rts') return csmaLab(true);
   if (isAggregation(id)) return aggregationLab(id);
   if (Object.hasOwn(rateLessons,id)) return rateLessons[id].diagram();
   if (Object.hasOwn(radioLessons,id)) return radioLessons[id].diagram();

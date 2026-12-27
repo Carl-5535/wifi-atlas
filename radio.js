@@ -14,38 +14,6 @@ function radioLinks(id) {
   </nav>`;
 }
 
-// Ideal rectangular observation window. Positions are normalized by subcarrier spacing.
-function ofdmLab() {
-  const he=pick('he',1), offset=pick('detune',0)/4;
-  const useful=he?12.8:3.2, spacing=1000/useful;
-  const sinc=x=>x===0?1:Math.abs(Math.sin(Math.PI*x)/(Math.PI*x));
-  const bins=[-2,-1,0,1,2];
-  const x=f=>300+100*f, y=a=>143-a*125;
-  const curve=k=>Array.from({length:301},(_,i)=>{
-    const f=i/50-3;
-    return (i?'L':'M')+x(f).toFixed(1)+' '+y(sinc(f-k-offset)).toFixed(2);
-  }).join('');
-  const graph=`<div class="tones">
-    <div class="scope-line"><span>20 MHz · ${he?256:64} 点 FFT</span><span>归一化幅度</span></div>
-    <svg viewBox="0 0 600 158" role="img" aria-label="五条相邻子载波的幅度谱，橙点标记中间子载波在各接收频点的幅度">
-      <path d="M0 143H600" stroke="#9a9a93"/>
-      ${bins.map(k=>`<path d="M${x(k)} 5V143" stroke="#acada7" stroke-dasharray="4 4"/>`).join('')}
-      ${bins.filter(k=>k).map(k=>`<path d="${curve(k)}" fill="none" stroke="#607b80" stroke-width="1.8"/>`).join('')}
-      <path d="${curve(0)}V143H0Z" fill="#f4511b15"/>
-      <path d="${curve(0)}" fill="none" stroke="#ed5017" stroke-width="3"/>
-      ${bins.map(k=>`<circle r="5.5" cx="${x(k)}" cy="${y(sinc(k-offset))}" stroke="#fff" stroke-width="1.5" fill="#d43e08"/>`).join('')}
-    </svg>
-    <div class="tone-axis">${bins.map(k=>`<span>${k?'k '+(k>0?'+':'−')+' '+Math.abs(k):'k'}</span>`).join('')}</div>
-    <p>虚线标记接收机的 FFT 频点，橙点显示子载波 k 在这些频点的幅度。</p>
-  </div>`;
-  const leak=(sinc(1-offset)**2*100).toFixed(1);
-  return experiment('频谱重叠，为什么还能分开？',
-    choices('he','20 MHz 数据符号',['802.11a','Wi-Fi 6 · HE'],1)+choices('detune','收发频率偏差',['对齐','右偏 ¼ 个间隔']),
-    graph+metrics(['有效符号时长',useful+' μs'],['子载波间隔',spacing+' kHz'],['泄漏到 k + 1',leak+'%']),
-    `相邻子载波间隔 Δf = 1 / 有效符号时长。${offset?
-      `所有子载波相对接收频点向右偏移，橙色子载波有约 ${leak}% 的理想峰值功率落到右邻频点，形成载波间干扰（ICI）。`:
-      '在一个完整的有效符号内，相邻子载波恰好多走一个周期。接收机在 k 处取值时，其他曲线都过零，这就是正交。'} 这里仅画出 ${he?'242 个有效子载波中的 5 个。共 234 个数据子载波和 8 个导频。':'52 个有效子载波中的 5 个。共 48 个数据子载波和 4 个导频。'}`);
-}
 
 function guardInterval() {
   const gi=guardTimes[pick('guard',0)], delay=[0.4,1.2,2.4][pick('echo',1)];
@@ -67,83 +35,6 @@ function echoDiagram(gi,delay) {
   </div>`;
 }
 
-// HE, 20 MHz. Tone counts include pilot tones. Each letter has one spatial stream.
-const ruPlans=[
-  [[242,'A']],
-  [[106,'A'],[26,'B'],[106,'C']],
-  Array.from('ABCDEFGHI',name=>[26,name]),
-  [[106,'AD'],[26,'B'],[106,'C']]
-];
-function ofdmaLab() {
-  const plan=pick('plan',1), units=ruPlans[plan], selected=pick('unit',0);
-  const [tones,users]=units[selected];
-  const index=[0,5,11][pick('mcs',1)];
-  const {mod,bits,num,den}=mcsTable[index];
-  const dataTones={26:24,106:102,242:234};
-  const rate=n=>phyRate({mcs:index,gi:0.8,nss:1},dataTones[n]).mbps;
-  const total=units.reduce((sum,[n,names])=>sum+rate(n)*names.length,0);
-  const count=units.reduce((sum,[,names])=>sum+names.length,0);
-  const map=`<div class="ru-map">
-    <div class="scope-line"><span>20 MHz · 同一时刻</span><span>低频 → 高频</span></div>
-    <div class="ru-grid" role="group" aria-label="选择一个资源单元" style="grid-template-columns:${units.map(([n])=>n+'fr').join(' ')}">
-      ${units.map(([n,names],i)=>`<button data-choice="unit" data-value="${i}" aria-pressed="${i===selected}" aria-label="终端 ${names.split('').join(' 和 ')}，${n} 个子载波">
-        <span>${Array.from(names,name=>`<b>${name}</b>`).join('')}</span><small>${n}</small>
-      </button>`).join('')}
-    </div>
-    <p>${plan?'点选色块查看 RU。':'整段信道留给终端 A。'}字母代表终端，数字是子载波数。${plan===3?'A 和 D 在同一个 RU 上各用一条空间流。':'图中省略空子载波。'}</p>
-    <div class="ru-calc"><strong>${users.split('').join('、')} · ${tones} 个子载波</strong>
-      <span>${dataTones[tones]} 个数据 + ${tones-dataTones[tones]} 个导频</span>
-      <div>${dataTones[tones]} × ${bits} × ${num}/${den} ÷ 13.6 μs = <b>${rate(tones).toFixed(1)} Mbps</b> / 流</div>
-    </div>
-  </div>`;
-  const result=[
-    '单用户使用整个 20 MHz 的 242 个有效子载波。切换到多用户分配，比较每条流的速率和所有用户的总和。',
-    'A 和 C 各用 106 个子载波，B 只用中间的 26 个。三台终端能同时传输，分到较小 RU 的终端每个符号携带的比特更少。',
-    '9 台终端可以同时接收各自的短报文。小 RU 也要留出导频，因此各流的标称速率相加仍低于整段单流速率。',
-    '横向划分 RU 用的是 OFDMA，左侧 RU 内再用 MU-MIMO 分开 A 和 D。此处总速率增加来自额外的空间流。'
-  ][plan];
-  return experiment('20 MHz 能分给几台终端？',
-    choices('plan','资源分配',['单用户','3 个 RU','9 个 RU','混合复用'],1)+choices('mcs','调制与编码方案',['MCS 0','MCS 5','MCS 11'],1),
-    map+metrics(['同时服务',count+' 台'],['全带宽单流',rate(242).toFixed(1)+' Mbps'],['本次合计',total.toFixed(1)+' Mbps']),
-    `${result}本例每台终端用一条流，采用 ${mod}、${num}/${den} 码率和 0.8 μs 保护间隔。上方计算的是物理层速率，未扣除协议开销。${toRate('mcs','拆解 MCS '+index,{mcs:index,nss:1,bw:20})} ${toRate('phy','计算 20 MHz 整带单流速率',{mcs:index,nss:1,bw:20})}`);
-}
-
-// A and B each have two equal blocks of data. Each block uses two streams for one interval.
-function muMimoLab() {
-  const requested=pick('parallel',1), condition=pick('separation',0);
-  const parallelRounds=requested?[2,1,0][condition]:0;
-  const rounds=[];
-  for (let i=0;i<2;i++) {
-    if (i<parallelRounds) rounds.push('AB');
-    else rounds.push('A','B');
-  }
-  const bands=`<div class="mu-map">
-    <div class="mu-topology">
-      <b>${icon('waves',22)}AP · 4×4</b><span>同一信道</span>
-      <b>${icon('phone',20)}A · 2×2</b><b>${icon('phone',20)}B · 2×2</b>
-    </div>
-    <div class="scope-line"><span>可用空间流 ↑</span><span>发送时间 →</span></div>
-    <div class="mu-slots" role="img" aria-label="${rounds.map((r,i)=>`第 ${i+1} 段给 ${r==='AB'?'A 和 B':r}`).join('，')}">
-      <div class="mu-axis"><span>2 条</span><span>2 条</span><small>时段</small></div>
-      ${[0,1,2,3].map(i=>{
-        const names=rounds[i]||'';
-        const block=name=>name?`<b class="user-${name}">${name}<small> × 2</small></b>`:'<i></i>';
-        return `<div class="mu-slot">${block(names[1])}${block(names[0])}<small>${names?(names.length===2?'MU':'SU')+' '+(i+1):'—'}</small></div>`;
-      }).join('')}
-    </div>
-    <p>每个色块用两条空间流传一份数据。上下对齐的色块同时发送，斜纹表示没有使用的空间或时间。</p>
-  </div>`;
-  const result=!requested?'采用单用户 MIMO 时，每个时段由一台终端接收两条流。A、B 各有两份数据，共需四个时段。':[
-    '两组信道能分开。接入点在每个时段给 A 和 B 各发两条流，两个时段就能完成。',
-    '第一轮可以并发。之后两组信道变得相似，示例中的接入点改为先发给 A，再发给 B。',
-    '两组信道过于相似，难以压低另一用户的干扰。示例中的接入点退回单用户传输，逐台发送。'
-  ][condition];
-  return experiment('四条空间流，能同时给谁用？',
-    choices('parallel','下行调度',['仅分时 SU','允许并发 MU'],1)+
-      (requested?choices('separation','两台终端的信道特征',['容易区分','随后变相似','始终相似']):''),
-    bands+metrics(['最多同时服务',parallelRounds?'2 台':'1 台'],['最多并发流',parallelRounds?'4 条':'2 条'],['传完四份数据',rounds.length+' 个时段']),
-    result+'这里固定每条流的速率，省略探测、确认和重传。实际调度也会考虑队列中有多少数据。'+toRate('nss','查看单台终端的两条空间流',{nss:2}));
-}
 
 function exchange(id) {
   const spatial=id==='mu', uplink=pick('uplink',spatial?0:1);
@@ -166,11 +57,24 @@ function exchange(id) {
   ];
   const hint=uplink?'Basic Trigger 表明 AP 作了安排。还要核对随后同一响应时段内的上行数据，才能判断有几台终端真正参与。':
     spatial?'探测和反馈可以先完成，再用于后面的多次发送。终端移动会让反馈逐渐失效，AP 可能重新探测或改用分时。':'HE-SIG-B 和 HE Data 是同一个下行 PPDU 的不同部分。只有看到不同用户占用不同 RU，才能确认这里使用了频分多址。';
+  const stage=pick('stage',0);
+  const [frame,who,explain]=steps[stage];
+  const local=who==='AP 调度', reverse=who==='终端 → AP';
   return `<header><h2>${spatial?'空间流是怎样分开的？':'终端怎样知道该用哪个 RU？'}</h2><span>Wi-Fi 6 · 帧交换示例</span></header>
     <div class="lab-controls">${choices('uplink','传输方向',['下行 · AP 发给终端','上行 · 终端发给 AP'],spatial?0:1)}</div>
-    <ol class="radio-steps">${steps.map(([frame,who,explain],i)=>`<li>
-      <i>${i+1}</i><div><strong>${frame}</strong><small>${who}</small></div><p>${explain}</p>
+    <ol class="radio-steps" aria-label="点选帧交换步骤" style="--steps:${steps.length}">${steps.map(([title,direction],i)=>`<li>
+      <button data-choice="stage" data-value="${i}" aria-pressed="${i===stage}">
+        <i>${i+1}</i><strong>${title}</strong><small>${direction}</small>
+      </button>
     </li>`).join('')}</ol>
+    <div class="radio-exchange" role="status">
+      <div class="radio-direction" aria-label="${who}">
+        <b class="${reverse?'':'sending'}">${icon('waves',20)}AP</b>
+        <span>${frame}<i>${local?'':icon(reverse?'left':'right',20)}</i></span>
+        <b class="${reverse?'sending':''}">${icon('phone',19)}终端</b>
+      </div>
+      <p>${explain}</p>
+    </div>
     <p class="radio-result" role="status">${hint}</p>`;
 }
 

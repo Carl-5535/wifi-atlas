@@ -8,8 +8,8 @@ function directory(selected, active) {
     </div>`).join('')}
   </aside>`;
 }
-function lessonCard(id) {
-  const [name,title]=features[id];
+function lessonCard(id,gen) {
+  const name=features[id][0],title=generationCaption(id,gen);
   if (id==='ftm') return `<a class="topic-card ftm-card" href="#features/ftm">
     <div><strong>${name}</strong><span>${title}</span></div>
     <small>${icon('waves',15)} Beacon 对照</small>
@@ -17,25 +17,23 @@ function lessonCard(id) {
     ${icon('right',18)}
   </a>`;
   return `<a href="#features/${id}" class="topic-card">
-    <div><strong>${name}</strong>${icon('right',18)}</div><span>${title}</span>
+    <div><strong>${name}</strong>${icon('right',18)}</div><span>${title}${caseIndex[id]&&!gen?`<em>${caseIndex[id][1]}</em>`:''}</span>
     <small>${beaconTopics.has(id)?icon('waves',15)+' Beacon 对照':icon('tune',15)+' 交互演示'}</small>
   </a>`;
 }
 function catalog(section) {
+  const state=readCatalog(location.hash);
   return `<div class="catalog">
     <div class="catalog-heading">
       <h1>${section?section[1]:'技术图谱'}</h1>
-      <p>${section?section[3]:'点开一项技术，看看设备如何发现彼此、建立连接和传送数据。'}</p>
+      <p>${section?section[3]:'按代际、技术主题或使用场景查找交互演示。'}</p>
       <button class="btn secondary" data-action="search">${icon('search',18)}搜索技术</button>
     </div>
-    ${section?'':`<a class="lead-course" href="#features/psc">
-      <div><small>6 GHz 发现　 /　 PSC</small><h2>手机怎样找到 6 GHz 网络？</h2>
-      <p>有些信道会被优先扫描，换一条主信道就能看出区别。</p><b>查看频谱图 ${icon('right',17)}</b></div>
-      <div class="lead-art" aria-hidden="true"><span class="device sprite-6" style="--x:0%;--y:100%"></span>${icon('waves',105)}</div>
-    </a>`}
-    ${(section?[section]:syllabus).map(([key,name,symbol,description,ids])=>`<section class="topic-group">
+    ${catalogHeader(state)}
+    <p class="no-results" hidden>当前分类没有 Beacon 对照。切换到「全部」可查看其他演示。</p>
+    ${state.gen?generationCards(state.gen):(section?[section]:syllabus).map(([key,name,symbol,description,ids])=>`<section class="topic-group">
       ${section?'':`<header><a href="#features/group/${key}">${icon(symbol,21)}<h2>${name}</h2>${icon('external',15)}</a><span>${description}</span></header>`}
-      <div class="topic-grid" data-group="${key}">${ids.map(lessonCard).join('')}</div></section>`).join('')}
+      <div class="topic-grid" data-group="${key}">${ids.map(id=>lessonCard(id)).join('')}</div></section>`).join('')}
   </div>`;
 }
 function lesson(id) {
@@ -44,21 +42,29 @@ function lesson(id) {
   const number=courseOrder.indexOf(id);
   const related=stageTopics(id);
   const arrowLink=(t,dir)=>`<a href="#features/${t}">${dir<0?icon('left',17):''}<span><small>${dir<0?'上一项':'下一项'}</small>${features[t][0]}</span>${dir>0?icon('right',17):''}</a>`;
-  return `<article class="lesson" data-lesson="${id}">
-    <div class="crumbs"><a href="#features">技术图谱</a> / <a href="#features/group/${key}">${group}</a>
+  return `<article class="lesson interactive-lesson" data-lesson="${id}">
+    <div class="crumbs">${catalogReturn()} / <a href="#features/group/${key}">${group}</a>
       <span>${pad(ids.indexOf(id)+1)} / ${pad(ids.length)}</span></div>
     <header class="lesson-heading"><h1>${name}<span>${title}</span></h1><p>${body}</p></header>
+    ${['uhr','mapc'].includes(id)?`<div class="draft-notice">Wi-Fi 8 · P802.11bn 草案。以下为原理示例。${draftNotice}</div>`:''}
+    ${caseJump(id)}
+    ${lessonTools(id)}
     ${radioLinks(id)}
     ${rateLinks(id)}
     ${aggregationLinks(id)}
     <section class="lab" aria-label="交互演示">${labFor(id)}</section>
+    ${caseIndex[id]?'<section class="case-panel worked-example" tabindex="-1" aria-label="配套实验"></section>':''}
+    ${['fd','upr'].includes(id)?'<section class="case-panel discovery-reader" aria-label="发现帧逐字段解读"></section>':''}
     ${radioModel(id)}
     ${radioLessons[id]?`<section class="radio-panel">${radioLessons[id].detail()}</section>`:''}
     <div class="beacon-view">${beaconView(id)}</div>
+    ${morePackets(id)}
+    ${observationFor(id)}
     ${radioNotes(id)}
     ${rateNotes(id)}
     ${aggregationNotes(id)}
     ${id==='csma'?csmaNotes():''}
+    ${id==='rts'?rtsNotes():''}
     ${id==='ftm'?ftmObservations():''}
     <div class="lesson-copy"><h2>原理与应用</h2><p>${example}</p>
     ${related.length?`<div class="milestones">相关节点 ${related.map(g=>`<a href="#timeline/${g.id}">${g.name} ${icon('external',13)}</a>`).join('')}</div>`:''}</div>
@@ -70,12 +76,18 @@ function featuresPage() {
   const [,route,key]=location.hash.split('/');
   const id=route==='802.11mc'?'ftm':Object.hasOwn(chapters,route)?route:null;
   const section=id?chapters[id]:route==='group'?syllabus.find(t=>t[0]===key):null;
-  labState=id==='csma'?csmaState(key):Object.hasOwn(rateLessons,id)?rateState(id,key):isAggregation(id)?aggregationState(key,id):{};
+  labState=id==='rts'?rtsState(key):id==='csma'?csmaState(key):Object.hasOwn(rateLessons,id)?rateState(id,key):isAggregation(id)?aggregationState(key,id):{};
   document.title=(id?features[id].slice(0,2).join(' '):section?.[1]||'技术图谱')+' · Wi-Fi 演进图鉴';
   app.innerHTML=`<div class="wrap learn-wrap">${directory(section?.[0],id)}${id?lesson(id):catalog(section)}</div>`;
+  if (!id) filterCatalog(readCatalog(location.hash));
   if (Object.hasOwn(rateLessons,id)) syncRateLinks(id);
   if (isAggregation(id)) syncAggregationLinks(id);
-  if (id==='csma') mountCsma();
+  if (id==='csma'||id==='rts') mountCsma();
+  if (id==='ofdm') paintOfdm(app.querySelector('.lab'),false);
+  if (id) {
+    mountStudio(app.querySelector('.lesson'));
+    mountExample(app.querySelector('.lesson'));
+  }
   revealChapter();
 }
 function revealChapter() {
@@ -99,7 +111,43 @@ document.addEventListener('click',event=>{
   const button=event.target.closest('.lesson button');
   if (!button) return;
   const root=button.closest('.lesson'), id=root.dataset.lesson, d=button.dataset;
-  if (id==='csma') {
+  if (button.closest('.extra-wire')) {
+    handlePacket(root,button,event.detail===0);
+    return;
+  }
+  if ('reset' in d && root.packetState) {
+    delete root.packetState;
+    root.querySelector('.packet-body').innerHTML=packetDetails(id,{});
+  }
+  if ('jumpCase' in d || 'jumpWire' in d || button.closest('.worked-example')) {
+    handleExample(root,button,event.detail===0);
+    return;
+  }
+  if ('reset' in d && root.study) {
+    delete root.study;
+    mountExample(root);
+  }
+  if (button.matches('[data-tick]')||button.closest('.discovery-reader')) {
+    changeReader(root,button,event.detail===0);
+    return;
+  }
+  if (studioAction(root,button,event.detail===0)) return;
+  if ((id==='mu'||id==='ofdma') && button.closest('.lab')) {
+    if (id==='mu' && 'reset' in d) stopMu();
+    if (!('reset' in d)) {
+      changeMultiuser(id,button,event);
+      return;
+    }
+  }
+  if (id==='ofdm' && button.closest('.lab') && !('reset' in d)) {
+    changeOfdm(button);
+    return;
+  }
+  if (id==='throughput' && d.compare!==undefined) {
+    compareThroughput(root.querySelector('.lab'),button,event.detail===0);
+    return;
+  }
+  if (id==='csma'||id==='rts') {
     controlCsma(button,event.detail===0);
     return;
   }
@@ -109,10 +157,11 @@ document.addEventListener('click',event=>{
   }
   if (Object.hasOwn(rateLessons,id)) {
     changeRate(root,button,event.detail===0);
+    updateReference(root);
     return;
   }
   if (d.choice) {
-    if (d.choice==='plan' && pick('plan',1)!==Number(d.value)) labState.unit=0;
+    if (d.choice==='uplink') labState.stage=0;
     if (d.choice==='anytime' && pick('anytime',0)!==Number(d.value)) labState.phase=1;
     labState[d.choice]=Number(d.value);
     if(d.choice==='width') {
@@ -129,13 +178,17 @@ document.addEventListener('click',event=>{
   const local=button.closest('.model-body,.radio-panel');
   if (model && (local===model || 'reset' in d)) model.innerHTML=radioLessons[id].model();
   if (detail && (local===detail || 'reset' in d)) detail.innerHTML=radioLessons[id].detail();
-  if (!local && (!tableSwitch || !detail)) lab.innerHTML=labFor(id);
+  if (!local && (!tableSwitch || !detail)) {
+    lab.innerHTML=labFor(id);
+    if (id==='ofdm') paintOfdm(lab,false);
+  }
   if (!local) root.querySelector('.beacon-view').innerHTML=beaconView(id);
+  if (!local) mountStudio(root);
   if (keyboard) {
     const selector=d.choice?`[data-choice="${d.choice}"][aria-pressed=true]`:'draw' in d?'[data-draw]':'[data-reset]';
     const focus=button.matches('.csa-next') ? lab.querySelector('.csa-next')
       : button.closest('.ftm-octet') ? root.querySelector(`.ftm-octet [data-choice="${d.choice}"]`)
-      : (local||tableSwitch||lab).querySelector(selector)||lab.querySelector('[data-choice=offset]:enabled');
+      : (local||(tableSwitch&&root.querySelector('.beacon-view'))||lab).querySelector(selector)||lab.querySelector('[data-choice=offset]:enabled');
     focus?.focus({preventScroll:true});
   }
 });

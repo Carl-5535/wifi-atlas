@@ -5,6 +5,11 @@
 /test-results/
 *.log
 
+# Local project goals, review notes and agent instructions
+/GOAL.md
+/AGENTS.md
+/docs/coverage.md
+
 # Per-machine settings
 .env
 .env.*

@@ -51,9 +51,10 @@ function aggregationState(key,id) {
       if (link) useTrafficLink(state,link);
       if (tcp==='1') state.tcp=1;
       if (batch.endsWith('_pct')) state.percent=1;
-      if (/^[2-5]-\d{1,9}$/.test(competition)) {
-        const [stations,seed]=competition.split('-').map(Number);
-        state.contest={stations,seed};
+      const match=/^([2-5])-(\d{1,9})(?:-([hv])([01]))?$/.exec(competition);
+      if (match) {
+        state.contest={stations:Number(match[1]),seed:Number(match[2])};
+        if (match[3]) Object.assign(state.contest,{hidden:match[3]==='h',rts:match[4]==='1'});
       }
     }
   }
@@ -70,6 +71,7 @@ function batchKey({bytes,group,loss,ssn,speed,custom,mode=2,tcp=0,percent=0,cont
   if (custom) params+='_'+linkKey(custom);
   if (percent) params+='_pct';
   if (contest) params+='!'+contest.stations+'-'+contest.seed;
+  if (contest?.hidden!==undefined) params+='-'+(contest.hidden?'h':'v')+Number(contest.rts);
   return params;
 }
 function aggregationHash(id,state) {
@@ -162,6 +164,10 @@ function syncAggregationLinks(id) {
 }
 function changeAggregation(root,button,keyboard) {
   const id=root.dataset.lesson,{choice,value,packet}=button.dataset;
+  if (button.dataset.tx!==undefined) {
+    selectTransmission(root,id,Number(button.dataset.tx),keyboard);
+    return;
+  }
   if (button.hasAttribute('data-reset')) labState=aggregationState(null,id);
   else if (packet!==undefined) labState.loss^=1<<Number(packet);
   else if (choice==='accessModel') {
@@ -185,14 +191,16 @@ function changeAggregation(root,button,keyboard) {
   const opened=lab.querySelector('.agg-math').open;
   const oldWidths=Array.from(lab.querySelectorAll('.agg-track b'),el=>el.style.width);
   const oldTop=button.getBoundingClientRect().top;
-  lab.innerHTML=aggregationLab(id);
+  if (button.hasAttribute('data-reset')) delete root.inspectedTx;
+  if (packet!==undefined) root.inspectedTx={packet:Number(packet),repeat:false};
+  lab.innerHTML=aggregationLab(id,root.inspectedTx);
   lab.querySelector('.agg-math').open=opened;
   syncAggregationLinks(id);
   const selector=packet!==undefined?`[data-packet="${packet}"]`:choice?`[data-choice="${choice}"][data-value="${value}"]`:'[data-reset]';
   const control=lab.querySelector(selector);
   if (keyboard) control?.focus({preventScroll:true});
   // A changed explanation can reflow above the comparison on a narrow screen.
-  if (choice==='loss') window.scrollBy(0,control.getBoundingClientRect().top-oldTop);
+  if (choice==='loss' && (oldTop<0||control.getBoundingClientRect().top+control.offsetHeight>innerHeight)) control.scrollIntoView({block:'center'});
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     lab.querySelectorAll('.agg-track b').forEach((bar,i)=>{
       bar.animate([{width:oldWidths[i]},{width:bar.style.width}],{duration:230,easing:'ease-out'});
@@ -211,7 +219,7 @@ function aggregationControls(id) {
     ${bytes!==1500||single?'':max===2?'<p>当前 PHY 速率低于 10 Mbps，本例将每组 1500 B 报文限制为 2 份，以缩短单次传输。</p>':'<p>本例将 A-MSDU 长度上限设为 7935 B。每份 1500 B 时，两种聚合都最多选 4 份，保持分组一致。</p>'}
   </div>`;
 }
-function packetTile(id,burst,i,bit) {
+function packetTile(id,burst,i,bit,selected) {
   const error=damaged(labState.loss,i);
   const ba=id==='blockack', inner=id==='amsdu';
   const seq=seqNo(burst.seq,inner?0:bit);
@@ -219,13 +227,13 @@ function packetTile(id,burst,i,bit) {
   const state=error?'bad':pending?'shared':'ok';
   const mark=ba?(burst.bitmap===null?'—':error?'0':'1'):error?'×':pending?'↻':'✓';
   const result=error?'出错':pending?'随整帧重传':'已确认';
-  return `<button type="button" data-packet="${i}" class="agg-tile ${state}" aria-pressed="${error}"
+  return `<button type="button" data-packet="${i}" class="agg-tile ${state}${selected?' traced':''}" aria-pressed="${error}"
     aria-label="报文 ${letter(i)}，序列号 ${seq}，${result}${ba&&burst.bitmap!==null?'，位 '+bit+' 为 '+mark:''}，点击切换首发错误">
     <strong>${letter(i)}</strong>${inner?'':`<small>${seq}</small>`}
     <span>${ba?`<small>b${bit}</small>`:inner?'':'<small>FCS</small>'}<b>${mark}</b></span>
   </button>`;
 }
-function burstMap(id,current) {
+function burstMap(id,current,event) {
   const {group}=labState;
   const ba=id==='blockack', inner=id==='amsdu';
   const caption=inner?'同一框内共用一个 MAC 头和一个 FCS':ba?'每列对应一个序列号和一个确认位':'每个报文独立编号、独立校验';
@@ -233,9 +241,9 @@ function burstMap(id,current) {
     const ok=b.missing.length===0;
     const head=inner?'SN '+b.seq:ba?'SSN '+b.seq:'PPDU '+(i+1);
     const answer=b.bitmap===null?'超时':ba?maskText(b.bitmap):'BA · '+(group-b.missing.length)+'/'+group;
-    return `<div class="agg-burst">
+    return `<div class="agg-burst${event?.group===i?' tracing':''}" data-burst="${i}">
       <div class="agg-boundary"><b>${head}</b><span class="${ok?'':'warn'}">${inner?(ok?'FCS ✓':'FCS ×'):answer}</span></div>
-      <div class="agg-tiles">${b.ids.map((n,j)=>packetTile(id,b,n,j)).join('')}</div>
+      <div class="agg-tiles">${b.ids.map((n,j)=>packetTile(id,b,n,j,event?.ids.includes(n))).join('')}</div>
     </div>`;
   }).join('');
   const note=inner?'× 标记出错位置，↻ 表示同一帧内被连带重传的报文。':
@@ -313,10 +321,8 @@ function throughputComparison(id,results) {
     `假设每次都把出错的 A-MPDU 整组再发，估算吞吐量为 ${replay.goodput.toFixed(1)} Mbps。${saved>0?`用位图选择补发内容，本批节省 ${saved.toFixed(1)} μs。`:replay.resent>mpdu.resent?'虽然选择性重传减少了字节数，两种方式向上取整后用的符号数相同，因此没有省下时间。':'当前没有可跳过的重传数据，两种方式耗时相同。'}`:
     `这批数据用 ${names[chosen.mode]} 发完，吞吐量是逐包发送的 ${benefit.toFixed(2)} 倍。${placement?'':loss?'把出错位置切到「无丢包」，可以单独观察聚合节省的开销。':'点选 C 让它出错，再比较两种聚合的重传字节数。'}`;
   return `<section class="agg-compare">
-    <div class="agg-scenarios">
-      <h3>同一批数据，三种发法</h3>
-      ${rateOptions('loss','首发出错位置',[0,4,12,68],v=>({0:'无丢包',4:'仅 C',12:'C、D',68:'C、G'})[v])}
-    </div>
+    <div class="agg-scenarios"><h3>同一批数据，三种发法</h3>
+      <a class="rate-inline" href="${aggregationHash('throughput',batchContext(id,labState))}">查看应用层损耗 ${icon('right',14)}</a></div>
     <div class="agg-row agg-head"><b>有效吞吐量</b><span>Mbps · 浅色为无丢包时</span><b>当前</b><b>无丢包</b></div>
     ${chart}
     <div class="agg-row agg-head"><b>总耗时</b><span>μs · 橙色为补发</span><b>耗时</b><b>重传载荷</b></div>
@@ -324,16 +330,16 @@ function throughputComparison(id,results) {
     <p>每段代表一次发送，含接入、前导码和确认或超时等待。${placement}${comment}</p>
   </section>`;
 }
-function aggregationDetail(id,current) {
+function aggregationDetail(id,current,groupIndex=0) {
   const {group,bytes}=labState;
-  const burst=current.bursts[0];
+  const burst=current.bursts[groupIndex];
   const frame=(label,fields)=>`<div class="agg-fields">
     <b>${label}</b><div>${fields.map(([name,size])=>`<span>${name}<strong>${size}</strong></span>`).join('')}</div>
   </div>`;
   let title,diagram,note;
   if (id==='amsdu') {
     const size=14+bytes,pad=pad4(size);
-    title='拆开第一帧，校验覆盖到哪里？';
+    title=`拆开第 ${groupIndex+1} 组，校验覆盖到哪里？`;
     diagram=frame('外层 MPDU',[['MAC 头','26 B'],['A-MSDU',group+' 个子帧'],['FCS','4 B']])+
       frame('首个子帧',[['目的地址','6 B'],['源地址','6 B'],['长度','2 B'],['MSDU',bytes+' B'],['对齐',pad+' B']]);
     note=`每个子帧头占 14 B。相邻子帧按 4 B 对齐，末尾无需再填充。本组帧体长 ${group} × ${size} + ${group-1} × ${pad} = ${burst.first.length-34} B。外层 FCS 一次校验整个 MAC 头和帧体，接收端无法只确认其中一份。`;
@@ -344,14 +350,14 @@ function aggregationDetail(id,current) {
       frame('其中的 MPDU',[['MAC 头','26 B'],['MSDU',bytes+' B'],['FCS','4 B']]);
     note=`分隔符给出后面 MPDU 的长度。相邻子帧按 4 B 对齐，本组共 ${group} × ${size+4} + ${group-1} × ${pad} = ${burst.first.length} B。每个 MPDU 单独校验，共享的是一次发送机会和一个物理层前导码。`;
   } else {
-    title='从第一组的位图读出补发序列号';
+    title=`从第 ${groupIndex+1} 组的首发位图读出补发序列号`;
     const value=burst.bitmap;
     const bits=Array.from({length:8},(_,i)=>i<group&&value!==null?String((value>>i)&1):'—');
     diagram=`<div class="agg-byte">
       ${bits.map((v,i)=>`<div class="${v==='0'?'bad':v==='1'?'ok':''}"><small>b${i}</small><b>${v}</b><span>${i<group?seqNo(burst.seq,i):'·'}</span></div>`).join('')}
     </div>`;
-    const index=burst.missing.length?burst.missing[0]:0;
-    note=value===null?'首组全部出错，没有收到包含位图的块确认帧。本例等待超时，补发该组所有 MPDU。':
+    const index=burst.missing.length?burst.ids.indexOf(burst.missing[0]):0;
+    note=value===null?'本组全部出错，没有收到包含位图的块确认帧。本例等待超时，补发该组所有 MPDU。':
       `示例使用 64 位压缩位图，只放大首字节。假设未发送的高位为 0，按 b7 到 b0 写成二进制为 ${value.toString(2).padStart(8,'0')}，即 ${maskText(value)}。图上按序列号从 b0 开始，破折号表示未发送，不据此补发。b${index} 对应序列号 ${seqNo(burst.seq,index)}，${burst.missing.length?'此位为 0，需要补发。':'此位为 1，已经确认。'}`;
   }
   return `<section class="agg-detail"><h3>${title}</h3>${diagram}<p>${note}</p></section>`;
@@ -360,7 +366,7 @@ function aggregationMath(current) {
   const {bytes}=labState, link=trafficLink(labState), rate=phyRate(link);
   const c=exchangeCost;
   const phases={ba:'Block ACK',ack:'ACK',timeout:'超时'};
-  const actual=current.bursts.flatMap((b,i)=>[[i+1,'首发',b.first],...(b.repeat?[[i+1,'补发',b.repeat]]:[])]);
+  const actual=batchTransmissions(current).map(({group,repeat,tx})=>[group+1,repeat?'补发':'首发',tx]);
   const first=current.bursts[0].first;
   return `<details class="agg-math">
     <summary>${icon('tune',17)}逐次查看耗时与计算假设 ${icon('down',17)}</summary>
@@ -374,18 +380,73 @@ function aggregationMath(current) {
     <p>表中帧长含三地址 QoS MAC 头、FCS、分隔符和子帧间对齐。单个 MPDU 也计一个分隔符。符号估算另加 16 个服务位，忽略尾位、编码填充细节、加密和排队。表内仅统计正向数据及其无线确认，未扣除上层头部，也未计入反向 TCP 报文。</p>
   </details>`;
 }
-function aggregationLab(id) {
+// The same list drives the time ruler, inspection panel and accounting table.
+function batchTransmissions(current) {
+  return current.bursts.flatMap((b,group)=>[
+    {group,tx:b.first,ids:b.ids,repeat:false},
+    ...(b.repeat?[{group,tx:b.repeat,ids:b.retry,repeat:true}]:[])
+  ]);
+}
+// Track a packet, since a new loss pattern can shift all later indices.
+function transmissionIndex(events,trace) {
+  if (!trace) return 0;
+  const first=events.findIndex(e=>!e.repeat&&e.ids.includes(trace.packet));
+  if (first<0) return 0;
+  const next=events[first+1];
+  return trace.repeat&&next?.repeat&&next.ids.includes(trace.packet)?first+1:first;
+}
+function transmissionInspector(current,events,index) {
+  const {group,tx,ids,repeat}=events[index];
+  const end=events.slice(0,index+1).reduce((sum,e)=>sum+e.tx.time,0);
+  const phases=[['接入',exchangeCost.access],['前导码',exchangeCost.preamble],['数据',tx.dataTime],
+    [{ack:'ACK',ba:'Block ACK',timeout:'超时'}[tx.answer],exchangeCost[tx.answer]]];
+  return `<div class="agg-inspector" data-index="${index}">
+    <div class="agg-scenarios">
+      <h3>逐次查看发送</h3>
+      <div class="tx-buttons"><button data-tx="${index-1}" aria-label="前一次发送" ${index?'':'disabled'}>${icon('left',16)}</button>
+        <span>${index+1} / ${events.length}</span><button data-tx="${index+1}" aria-label="后一次发送" ${index+1===events.length?'disabled':''}>${icon('right',16)}</button></div>
+    </div>
+    <div class="tx-ruler" role="group" aria-label="选中一次发送，按耗时比例排列">
+      ${events.map((e,i)=>`<button data-tx="${i}" class="${e.repeat?'replayed':''}" style="flex:${e.tx.time}" aria-pressed="${index===i}"
+        aria-label="第 ${e.group+1} 组${e.repeat?'补发':'首发'}，${e.tx.time.toFixed(1)} 微秒"><small>${e.group+1}</small><span> · ${e.repeat?'补发':'首发'}</span></button>`).join('')}
+    </div>
+    <div class="tx-legend"><span>首发</span><span>补发</span><span>共 ${current.time.toFixed(1)} μs</span></div>
+    <div class="tx-receipt" role="status">
+      <div><b>第 ${group+1} 组${repeat?'补发':'首发'} · ${ids.map(letter).join(' ')}</b><strong>${tx.time.toFixed(1)} μs</strong></div>
+      <div class="tx-phases">${phases.map(([label,n])=>`<span>${label} <b>${Number(n.toFixed(1))} μs</b></span>`).join('')}</div>
+      <p>帧长 ${tx.length}&nbsp;B · ${tx.symbols} 个数据符号 · 累计 ${end.toFixed(1)}&nbsp;μs</p>
+    </div>
+  </div>`;
+}
+function selectTransmission(root,id,index,keyboard) {
+  const current=simulateBatch(id==='amsdu'?'amsdu':'ampdu',labState);
+  const events=batchTransmissions(current),event=events[index];
+  if (!event) return;
+  root.inspectedTx={packet:event.ids[0],repeat:event.repeat};
+  root.querySelector('.agg-inspector').outerHTML=transmissionInspector(current,events,index);
+  root.querySelector('.agg-detail').outerHTML=aggregationDetail(id,current,event.group);
+  const map=root.querySelector('.agg-map');
+  map.querySelectorAll('[data-burst]').forEach((el,i)=>el.classList.toggle('tracing',i===event.group));
+  map.querySelectorAll('[data-packet]').forEach(el=>el.classList.toggle('traced',event.ids.includes(Number(el.dataset.packet))));
+  if (keyboard) root.querySelector('.tx-ruler [aria-pressed=true]').focus({preventScroll:true});
+}
+function aggregationLab(id,trace) {
   if (id==='throughput') return throughputLab();
   const results=compareBatch(labState),current=results[id==='amsdu'?1:2];
+  const events=batchTransmissions(current),index=transmissionIndex(events,trace);
   const title={amsdu:'一处出错，整帧都要重传吗？',ampdu:'哪些帧可以留下？',blockack:'接收端确认了哪些帧？'}[id];
   return `<div class="lab-head"><h2>${icon('tune',20)}${title}</h2><button data-reset>${icon('reset',16)}重置</button></div>
     ${aggregationControls(id)}
-    <div class="drawing">${burstMap(id,current)}</div>
+    <div class="drawing agg-board">
+      <div class="agg-scenarios"><h3>8 份报文 · ${current.bursts.length} 组</h3>
+        ${rateOptions('loss','首发出错位置',[0,4,12,68],v=>({0:'无丢包',4:'仅 C',12:'C、D',68:'C、G'})[v])}</div>
+      ${burstMap(id,current,trace&&events[index])}
+    </div>
     ${batchSummary(id,current,results)}
     ${labState.contest?`<p class="csma-fixed">此页按单台终端、每次接入 100 μs 比较聚合方式。<a href="${aggregationHash('throughput',batchContext(id,labState))}">回到 ${labState.contest.stations} 台终端的竞争结果 ${icon('right',14)}</a></p>`:''}
+    <div class="agg-inspect-grid">${transmissionInspector(current,events,index)}${aggregationDetail(id,current,events[index].group)}</div>
     ${throughputComparison(id,results)}
-    ${aggregationMath(current)}
-    ${aggregationDetail(id,current)}`;
+    ${aggregationMath(current)}`;
 }
 function aggregationNotes(id) {
   if (id==='throughput') return throughputNotes();

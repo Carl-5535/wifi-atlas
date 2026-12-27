@@ -4,25 +4,62 @@
 
 [桌面预览](preview/desktop.png) · [手机预览](preview/mobile.png) · [技术图谱预览](preview/topics.png) · [信标对照预览](preview/beacon.png)
 
+每个技术页都提供可复算或可对照的实例，并说明判断依据和适用范围。站内模拟值用于解释原理，原有的匿名测距信标样本单独标注。
+
 ## 页面架构
 
 | 页面 | 直接打开的示例 | 读者可以做什么 |
 | --- | --- | --- |
-| 演进历程 | [从 1997 年开始](index.html#timeline/legacy) | 选取节点、左右切换、自动播放、点击设备标注 |
-| 技术图谱 | [全部技术](index.html#features) | 分组浏览、切换演示参数、查看信标字段与相关年代 |
-| 代际对比 | [Wi-Fi 6 与 Wi-Fi 7](index.html#compare/ax,be) | 选择两个节点，交换位置，点击代表性特性 |
-| 应用分支 | [物联网](index.html#branches/iot) | 切换家庭与办公、物联网、毫米波通信和车联网 |
+| 演进历程 | [从 1997 年开始](index.html#timeline/legacy) | 切换到[规格趋势](preview/trend.png)，点选柱条查看对应年代的设备和技术 |
+| 技术图谱 | [全部技术](index.html#features) | 按 9 个分类浏览 49 个条目，切换紧凑列表，筛选 21 个带信标对照的条目 |
+| 代际对比 | [Wi-Fi 6 与 Wi-Fi 7](index.html#compare/ax,be) | 选取常用组合、交换位置、对比[峰值和带宽](preview/compare.png)，也可只看差异 |
+| 应用分支 | [物联网](index.html#branches/iot) | 在四种[应用场景](preview/branches.png)中挑选感兴趣的问题，跳转到相关技术页 |
 
 首页从 Wi-Fi 7 开始，点击「自动播放」可从 1997 年顺序浏览。在时间轴页面使用左右方向键或在主图上左右滑动可切换年代。按 Ctrl K 或 ⌘ K 搜索，回车打开第一项，Esc 关闭弹窗。
 
 ## 交互式技术页
 
-当前共有 9 类、48 项技术。每项都有独立地址，可直接在浏览器收藏或分享。示意图根据本地选择即时更新，不读取真实网络数据。
+按代际打开 [Wi-Fi 4](index.html#features/gen/n)、[Wi-Fi 5](index.html#features/gen/ac)、[Wi-Fi 6](index.html#features/gen/ax)、[Wi-Fi 6E](index.html#features/gen/axe)、[Wi-Fi 7](index.html#features/gen/be)、[Wi-Fi 8 草案](index.html#features/gen/bn)。目录先列变化，再列沿用和通用机制。筛选 [Wi-Fi 6 的 Beacon 对照](index.html#features/gen/ax/beacon/compact) 后，可进入详情再用面包屑或浏览器后退返回。[查看代际目录](preview/generation.png)
+
+八条场景路径包含聚合与重传、信道竞争、多用户传输、发现与接入、[漫游断音](index.html#features/path/roam)、[待机耗电](index.html#features/path/sleep)、[密集部署](index.html#features/path/dense) 和 [下载慢](index.html#features/path/slow)。最后一条使用同一组无线参数和报文。修改 PHY 后，点计算器的吞吐量链接可继续带入新的速率。
+
+进入带有「保存对照」的页面时，可以记下主实验参数，调整图表后并排查看结果，再用「恢复参数」回到之前的状态。对照只保留在当前页面，重置、刷新或离开页面就会清除。配套实验单独设置参数，也可单独重置。带 Beacon 的页面可以直接跳到字段表，表中存在相同项时可以选择「只看差异」。
+
+### 从时间轴追到字节
+
+打开 [UPR](index.html#features/upr) 或 [FILS Discovery](index.html#features/fd)，点选时间轴上的帧，再点字段名称、字节或下拉框。关闭 FD 安全摘要、切换长短标识，观察控制字、长度和后续偏移。下方的 5 GHz RNR 独立展示。对照 [UPR 预览](preview/upr.png)、[FD 预览](preview/fd.png) 和 [两份带注释的原始片段](docs/6ghz-discovery.md)。
+
+页面顶部有「逐字节查看报文」时，点击可直接定位到阅读器。橙色标出字段，深框圈出所选字节。点另一个字节，查看它的 B7 到 B0。打开完整字段表后，也可以在表内查看解释。UPR 还可比较只见一帧、连续监听和收到请求后三种记录。
+
+29 个技术页提供独立合成报文，另有 FD、UPR 的时间轴和 CSMA/CA 的 WMM 报文。TWT 页同时提供 TIM 与个体 TWT 协商。共 32 个页面能定位原始字节。Beacon 筛选只统计有信标对照表的页面，二者范围不同。
+
+| 从哪里打开 | 可以核对的变化 |
+| --- | --- |
+| [漫游](index.html#features/roam) | 跟随候选 BSSID，从邻居报告、BTM 接受或拒绝，一直读到新 AP 的重关联结果。[手机预览](preview/roam-bytes-mobile.png) |
+| [FTM](index.html#features/ftm) | 先查角色位，随后把跟随令牌与上一轮配对，用 AP 和终端的两段时间差复算 6 m。 |
+| [OFDMA](index.html#features/ofdma) 和 [MU-MIMO](index.html#features/mu) | 对比相同的两名用户分到两个 RU 或在同一 RU 上分流时的字段。[上行调度预览](preview/trigger-bytes.png) |
+| [320 MHz](index.html#features/bw320) 与 [MLO](index.html#features/mlo) | 对照 HE 和 EHT 中心段，检查打孔位图。比较两份信标中的链路地址和 MLD 地址。[打孔预览](preview/eht-bytes.png) |
+| [Block ACK](index.html#features/blockack) | 从 ADDBA 协商读到 BAR，再对照接收位图和超时。[块确认预览](preview/blockack-bytes.png) |
+
+### 场景配套实验
+
+| 打开原页 | 页首可跳到的实验 |
+| --- | --- |
+| [BSS](index.html#features/bss) · [RSN](index.html#features/rsn) | 扫描、认证、能力交集和关联失败。对照家庭、企业 802.1X/EAP、公共 OWE 与开放网络的接入步骤 |
+| [CSMA/CA](index.html#features/csma) · [ACS](index.html#features/acs) | [WMM / EDCA 起发时间和 TXOP](preview/edca.png)，BSS 颜色与 OBSS_PD 判断 |
+| [MCS](index.html#features/mcs) · [MU-MIMO](index.html#features/mu) | 信噪比、反馈和速率回退，波束成形收益与探测成本 |
+| [OFDMA](index.html#features/ofdma) · [宽信道](index.html#features/wide) | 触发帧、上行调度、信道打孔与主信道限制 |
+| [TWT](index.html#features/twt) · [漫游](index.html#features/roam) | 传统省电、TIM、DTIM 和 U-APSD，[802.11k/v/r 切换时序](preview/roaming.png) |
+| [MLO](index.html#features/mlo) · [UHR](index.html#features/uhr) | STR、NSTR、EMLSR 的收发重叠，比较均值、P95、P99 与丢包 |
+
+拖动 [PSC 频块](index.html#features/psc) 或 [FTM 手机距离](index.html#features/ftm) 可连续查看数值变化。[256-QAM](index.html#features/qam256) 支持点选星座图和方向键移动。[漫游](index.html#features/roam) 的路线、信号变化和切换位置是教学示例，实际行为取决于终端策略和环境。
+
+当前共有 9 类、49 项技术。每项都有独立地址，可直接在浏览器收藏或分享。示意图根据本地选择即时更新，不读取真实网络数据。
 
 - [6 GHz 发现](index.html#features/group/discovery) 包含 PSC、RNR、FILS Discovery 和 UPR。
 - [定位与测距](index.html#features/group/location) 通过 [802.11mc · FTM](index.html#features/ftm) 演示往返时间与距离的关系，区分模拟测距和匿名信标样本。[查看测距预览](preview/ftm.png)
 - [信道与频谱](index.html#features/group/spectrum) 展示主信道、宽信道中心、DFS 及选频方式。打开 [CSA 信道切换公告](index.html#features/csa) 可逐帧查看切换时机、发送限制与公告字节。[查看切换预览](preview/csa.png)
-- [网络与接入](index.html#features/group/access) 介绍 SSID、BSS、多 BSSID 通告、速率集与漫游。
+- [网络与接入](index.html#features/group/access) 介绍 SSID、BSS、多 BSSID 通告、速率集、CSMA/CA、RTS/CTS 与漫游。
 - [安全与认证](index.html#features/group/security) 对照 WPA2、WPA3、RSN 和 PMF。
 - [天线与链路](index.html#features/group/spatial)、[多用户调度](index.html#features/group/resource)和[调制与编码](index.html#features/group/modulation) 展示多链路、资源分配及信号传输。
 - [速率与吞吐量](index.html#features/group/rate) 从调制、符号时长和空间流算出物理层速率，再比较聚合、确认与重传对有效吞吐量的影响。
@@ -33,11 +70,13 @@
 
 | 交互页面 | 可以观察什么 | 页面预览 |
 | --- | --- | --- |
-| [OFDM](index.html#features/ofdm) | 改变频偏，观察相邻子载波的零点。调整保护间隔，查看延迟回波是否进入 FFT 取样窗口。 | [查看频谱](preview/ofdm.png) |
-| [OFDMA](index.html#features/ofdma) | 在 20 MHz 信道中点选 RU、切换 MCS，比较 9 台终端收取不同大小报文的时间。 | [查看 RU 分配](preview/ofdma.png) |
-| [MU-MIMO](index.html#features/mu) | 比较两台 2×2 终端的分时与并发传输，观察预编码、信道探测和上行触发。 | [查看空间流](preview/mu.png) |
+| [OFDM](index.html#features/ofdm) | 点选五路子载波，拖动取样线查看合成幅度。连续改变频偏，观察相邻 FFT 频点的功率泄漏。还可调整保护间隔，观察延迟回波。 | [查看时域与频谱](preview/ofdm.png) |
+| [OFDMA](index.html#features/ofdma) | 在 20 MHz 信道中点选 RU 或终端，调整报文长度、切换 MCS，观察各用户的数据时长与填充。 | [查看 RU 分配](preview/ofdma.png) |
+| [MU-MIMO](index.html#features/mu) | 逐时段对照分时和并发，查看 AP 如何向两台 2×2 终端发送四份数据。改变信道条件，观察并发何时退回分时。 | [查看空间流](preview/mu.png) |
 
 三页之间可直接切换。速率、报文耗时和空间流都使用教学模型。Beacon 展示设备通告的能力。判断一次实际传输是否并发，还需查看对应的数据、用户与资源分配。
+
+OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单独将其报文调到 96～1500 B。各终端需要的符号数分别向上取整，最长的一路决定整轮数据时长。下方的九终端开销示例独立使用 MCS 5 和固定信令开销。MU-MIMO 的每个时段代表一次等长的数据传输。点击任一有效时段或播放按钮，查看正在使用的空间流和各终端累计收到的数据份数。两页都可以切换上下行、点选帧交换步骤查看收发方向。
 
 ### 从星座点到连接速率
 
@@ -50,7 +89,7 @@
 
 默认示例为 Wi-Fi 6、80 MHz、MCS 11、2 条空间流和 0.8 μs GI，约 1201 Mbps。四页间切换时，这五个参数会随地址保留。也可以直接打开 [Wi-Fi 7 双流 320 MHz 示例](index.html#features/phy/7-320-13-2-0.8)。速率按单用户占用整条连续信道计算，不含介质访问、信令等开销。分到部分带宽时可看 [OFDMA 的 RU 演示](index.html#features/ofdma)。
 
-### 同一批报文的三种发法
+### 同一批报文的聚合、确认与重传
 
 | 交互页面 | 可以观察什么 | 页面预览 |
 | --- | --- | --- |
@@ -60,6 +99,8 @@
 
 三个页面共用八份报文。点选 A～H 可切换任意首发出错位置。选 [每组四份、C 和 D 出错](index.html#features/amsdu/512-4-12-100-0)，再切换到「C、G」，可以对比错误集中在一组或分散到两组的影响。浅色条表示无丢包的吞吐量，耗时图中的橙色段表示补发。
 
+点选「逐次查看发送」中的任一时段，查看这次发送对应的报文、接入、前导码、数据和响应耗时。打开 [Block ACK 序列号回绕示例](index.html#features/blockack/512-4-68-4092-0)，选中第二组补发，首发位图的 b2 对应序列号 2，补发队列中这一组只需重发 G。[查看时间轴与位图](preview/blockack-detail.png)
+
 有效吞吐量按成功交付且不重复的 MSDU 比特数除以总耗时估算。教学模型假定八份报文已经就绪，补发一次即成功，接入、前导码和响应等待使用固定示例时长。展开「逐次查看耗时与计算假设」可检查每次发送的帧长、符号数、响应和耗时。应用实测还受排队、信道竞争、上层协议及其他链路影响。
 
 ### 从 PHY Rate 到应用吞吐量
@@ -67,6 +108,8 @@
 [Throughput 交互页](index.html#features/throughput) · [损耗图预览](preview/throughput.png) · [TCP 示例](index.html#features/throughput/512-8-4-100-0_2_1)
 
 从 PHY Rate 计算器带入链路参数，或从 A-MSDU、A-MPDU 和 Block ACK 带入同一批报文。可点选首发出错位置，比较逐包发送和两种聚合方式。损耗图可以切换 Mbps 和占初始 PHY 速率的百分比，展开每一行可查看计入的时间或扣除的字节数。
+
+点击「保存当前对照」可暂存当前参数。调整发送方式、报文错误或接入方式后，速率栏会显示应用吞吐量的变化。点击「最大损耗」可直接展开对应的计算。对照仅在本次页面内保留，刷新、离开或重置页面时清除。
 
 默认示例以 68.8 Mbps 发送 8 份 512 B 的 MSDU，用 A-MPDU 聚合，C 首发出错。MAC 层约为 34.0 Mbps。按无选项 IPv4、UDP 和 LLC/SNAP 头部估算，应用约为 31.6 Mbps。TCP 示例另计反向确认，假设每两段数据回一个纯 TCP ACK，四份反向报文按相同链路速率与聚合策略发送。表中各项差值取决于加入开销的先后顺序。
 
@@ -78,15 +121,42 @@
 
 在「网络与接入」中选择 CSMA/CA，切换 2～5 台终端、错峰起步、同槽碰撞或随机退避。可播放、暂停、调速、逐步前后查看或直接点选某一列。列宽相同，时间按每步显示的微秒数累加。下方的耗时条按时长占比分段。
 
+点选上方的终端可跟踪它在各步骤的退避值。圆环表示剩余时隙相对于该终端竞争窗口上限 CW 的比例。点击「定位下次起发」可跳到这台终端下一次争得发送机会的时刻。跟踪栏统计截至当前步骤的尝试和碰撞，页尾表格统计完整一轮。
+
 默认示例中 A 和 B 同时从 2 数到 0，C 从 5 数到 3 后冻结。超时后 A、B 的竞争窗口从 15 增到 31，分别抽到 4 和 9，C 保留 3 并先发。3 台终端各交付 8 份 512 B 报文，合计等待与退避 235 μs，碰撞与超时 624.8 μs，正常交换 1826.4 μs，应用合计约 34.02 Mbps。
 
 点击「在 Throughput 查看损耗」可继续调整 PHY、聚合方式、出错报文和传输层协议。选中的出错位置对每台终端都生效。返回竞争回放时会沿用终端数和随机种子。竞争和碰撞损耗在整条信道上统计，重叠发送只占一段时间，正向重传无需重复加入固定接入开销。TCP 反向确认在正向传输后另计，仍采用固定接入时间。
 
-这是单信道、各终端彼此可听的 DCF 教学模型。示例采用统一的帧间等待和超时，假设碰撞后一直重试到成功，没有模拟隐藏节点、捕获效应、不同优先级和重试上限。
+这个单信道 DCF 教学模型默认各终端彼此可听，也可从 RTS/CTS 页带入隐藏节点场景。示例采用统一的帧间等待和超时，假设碰撞后一直重试到成功，没有模拟捕获效应、不同优先级和重试上限。
+
+### RTS/CTS 与隐藏节点
+
+[关闭保护](index.html#features/rts) · [开启保护](index.html#features/rts/512-8-0-100-0!2-17908-h1) · [同槽发出 RTS](index.html#features/rts/512-8-0-100-0!2-1-h1) · [互相可听](index.html#features/rts/512-8-0-100-0!2-17908-v1)
+
+默认场景中 A 和 B 都能听到 AP，但互相听不到。A、B 的初始退避分别为 2 和 11。关闭保护时 B 晚 81 μs 发送，两个 DATA 在 AP 处重叠。开启后，B 能听到 AP 的 CTS，按其中的 Duration 更新 NAV，保留 5 个退避时隙。
+
+两幅拓扑图以当前讲解步骤的结束时刻为准，共用同一条正向时间刻度。选择「逐步讲解」可直接跳到该侧的关键事件。点击拓扑图上的开关标题可切换到另一侧对应步骤。播放从初始抽签开始，进度滑块按事件推进。展开逐帧时序可以查看单次交换中各方的发送和预约时段。
+
+| 默认报文配置 | 关闭 RTS/CTS | 开启 RTS/CTS |
+| --- | ---: | ---: |
+| A、B 互相听不到 | 3 次 DATA 碰撞，14.96 Mbps | 0 次 RTS 碰撞，39.96 Mbps |
+| A、B 互相可听 | 0 次碰撞，44.00 Mbps | 0 次碰撞，39.04 Mbps |
+
+对照表按相同初始退避和报文计算整轮应用合计吞吐量。示例中每次成功预约额外占用 88 μs，包含 RTS、CTS 和两段 SIFS。预约失败时，冲突与超时单独计入损耗。若另一台隐藏终端在 AP 响应开始前起发，模型按本次交换失败处理，重叠的空口时间只计算一次。选择 3～5 台终端时，仅 A 和 B 之间可能互相听不到。其他终端均可互听。
+
+[数据碰撞预览](preview/rts.png) · [CTS 与 NAV 预览](preview/rts-on.png) · [Throughput 预约开销预览](preview/rts-throughput.png)
 
 ## 继续扩充内容
 
 修改后先提供本地预览和变更说明，待仓库所有者明确通过 review 后再提交和推送。
+
+运行 `node --test tests/*.test.cjs` 完成模型、分类和原始字节测试。可选的 `python tests/check_frames.py` 需要 Python、Scapy 2.6.1 和 Node.js，调用 [合成样本生成器](tests/frame-samples.cjs) 做独立解码和校验。此项不采集流量，不需要无线网卡。字段布局、报文交互和信标参数分别见 [帧阅读器](frames.js)、[多帧交换](exchanges.js)、[信道和网络通告](operation-examples.js) 与 [示例入口](packet-examples.js)。
+
+已有 Playwright 和 Chromium 时，可运行 `node tests/browser-check.cjs`，验证离线打开、六种宽度、目录返回、按场景查找、帧字段联动及旧链接。可用环境变量 `PW_CHANNEL=chrome` 选择本机安装的 Chrome。
+
+修改界面或新增交互前，先阅读[页面与交互设计规范](docs/design.md)。新增技术页沿用相同的布局、控件和报文阅读方式。
+
+代际、场景和筛选地址在 [catalog.js](catalog.js) 与 [explore.js](explore.js)。帧的原始字节、结构和偏移来自 [frames.js](frames.js) 的有序字段。配套实验由 [case-models.js](case-models.js) 计算，[case-view.js](case-view.js) 绘制。每个技术键在 [observations.js](observations.js) 中维护一份独立实例和出处。新增条目时同步更新分类、帧和算例测试。浏览站点本身无需安装依赖。
 
 ### 增加技术条目
 
@@ -96,7 +166,11 @@
 4. 若需在时间轴展示，另将条目键加入对应节点的 `features` 列表。前 3 项决定设备图上的标注。单纯的相关技术可只关联时间节点，不占用标注。
 5. 通过 `index.html#features/条目键` 验证直达、刷新、重置和移动端排版，补充相关参考资料。
 
-OFDM、OFDMA 和 MU-MIMO 的图形、可展开示例与帧交换流程集中在 [radio.js](radio.js)，对应样式在 [radio.css](radio.css)。三个条目的内容与别名仍在 [topics.js](topics.js) 中维护。
+[studio.js](studio.js) 和 [studio.css](studio.css) 负责参数对照、可选图形、滑块和信标差异筛选。[explore.js](explore.js) 和 [explore.css](explore.css) 负责阅读路线、目录筛选、演进趋势、代际图表和场景入口。`node --test tests/studio.test.cjs` 可检查发送时间轴、位图回绕、漫游信号和图表单位。运行 `node --test tests/*.test.cjs` 可执行全部模型测试。
+
+OFDM 的时域、频谱与取样交互在 [ofdm.js](ofdm.js)，共用布局和波形图样式见 [experiments.css](experiments.css)。运行 `node --test tests/ofdm.test.cjs` 可验证子载波间隔、正交性、波形叠加与频偏泄漏。
+
+OFDMA 和 MU-MIMO 的调度图与交互在 [multiuser.js](multiuser.js) 和 [multiuser.css](multiuser.css)，保护间隔、可展开示例与帧交换流程见 [radio.js](radio.js) 和 [radio.css](radio.css)。运行 `node --test tests/multiuser.test.cjs` 可验证 RU 速率与填充、空间流调度和 CSMA/CA 终端跟踪。三个条目的内容与别名在 [topics.js](topics.js) 中维护。
 
 四个速率页面由 [rate.js](rate.js) 和 [rate.css](rate.css) 实现。整带计算器与 OFDMA 示例共用 MCS 表和 `phyRate()`。修改公式或地址参数后，可在项目根目录运行 `node --test tests/rate.test.cjs` 校验所有可选组合和跨页参数。浏览网站本身无需 Node.js。
 
@@ -105,6 +179,8 @@ OFDM、OFDMA 和 MU-MIMO 的图形、可展开示例与帧交换流程集中在 
 [throughput.js](throughput.js) 和 [throughput.css](throughput.css) 负责逐项损耗图和实测对照。`node --test tests/throughput.test.cjs` 可核对 MAC 层与原聚合模型的一致性、超时与补发是否重复计费、TCP 反向报文耗时和应用层载荷。
 
 [csma.js](csma.js) 和 [csma.css](csma.css) 实现共享信道时间轴。`contentionRun()` 复用 `simulateBatch()` 返回的发送与补发序列。报文参数末尾可选的 `!3-1` 表示 3 台终端和种子 1，种子 0、1 对应两种预设开局。运行 `node --test tests/csma.test.cjs` 可校验倒计时、冻结与窗口变化、重传、链接还原和跨页面耗时。
+
+[rts.js](rts.js) 和 [rts.css](rts.css) 复用 CSMA/CA 的事件序列与播放器，并用两次 `throughputModel()` 计算保护开关的对照结果。链接可附加 `-h1` 等参数，`h` 表示 A、B 互相听不到，`v` 表示互相可听，末位 1 或 0 表示是否开启保护。运行 `node --test tests/rts.test.cjs` 核对错时起发、同槽碰撞、NAV、计时与跨页参数。
 
 ### 增加年代与分支
 

@@ -1,0 +1,145 @@
+/* Shared visual language for frequency and spatial multiplexing. */
+.lab-controls.multi-options{padding:0 var(--edge) 16px;gap:12px 24px}
+.multi-options .choice-row button{padding-inline:13px}
+.drawing.multi-board{display:block;padding:17px var(--edge);background:#f5f5f0;text-align:left}
+.multi-heading,.multi-heading>*,.ru-guide,.ru-size label,.ru-chart-key,.ru-chart-key span,.mu-status,.mu-play{display:flex;align-items:center;gap:6px}
+.multi-heading,.ru-guide,.ru-size label{justify-content:space-between;flex-wrap:wrap}
+.multi-heading h3{font-size:15px;line-height:1.5}
+.multi-heading span,.ru-guide,.ru-chart-key,.mu-play span{font-size:12px;color:var(--muted)}
+.multi-heading strong,.ru-size output,.ru-calc b{color:var(--teal);font:700 16px var(--mono)}
+.multi-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.18fr);gap:14px}
+.multi-pane{display:flex;flex-direction:column;background:white;min-width:0;border-radius:10px;padding:15px 18px;border:1px solid var(--line)}
+.multi-pane p{font-size:13px;line-height:1.65;color:var(--muted)}
+.multi-summary{padding:17px var(--edge)}
+.multi-summary .readings{text-align:center;margin-bottom:14px;font-variant-numeric:tabular-nums}
+.multi-summary .readings div:last-child dd,.multi-summary p strong{color:var(--teal)}
+.multi-summary p{font-size:14px;line-height:1.8}
+.multi-summary p+p{font-size:13px;color:var(--muted);margin-top:4px}
+.multi-summary .rate-inline{font-size:13px}
+
+/* Frequency allocation above, concurrent symbol durations below. */
+.ru-grid{display:grid;gap:7px;margin:9px 0 5px}
+.ru-grid button{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:0;background:white;color:#51534e;padding:4px 4px 5px;border:1px solid #d9ddd5;border-radius:9px}
+.ru-grid button>span{display:flex;flex-direction:column;gap:3px;height:68px}
+.ru-grid b{position:relative;flex:1;display:grid;align-items:center;text-align:center;font:700 19px var(--mono);color:white;background:linear-gradient(to top,#0001,transparent),var(--user);border-radius:5px}
+.ru-grid b:before,.ru-grid b:after{position:absolute;content:'';left:6px;right:6px;height:6px;background:repeating-linear-gradient(to right,#ffffff70 0 1px,transparent 1px 6px)}
+.ru-grid b:before{top:2px}
+.ru-grid b:after{bottom:2px}
+.ru-grid b:not(:only-child):before,.ru-grid b:not(:only-child):after{display:none}
+.ru-grid b:not(:only-child):is(.chosen,:hover){box-shadow:inset 0 0 0 2px #282923,inset 0 0 0 3px #fff}
+.ru-grid small{font:600 13px var(--mono)}
+.ru-grid button:is(:hover,[aria-pressed=true]),.mu-slot:is(:hover:enabled,[aria-pressed=true]){border-color:#e65e26;box-shadow:0 0 0 1px #e65e26;color:var(--rust);background:#fff5ed}
+.ru-guide{margin:8px 0 14px}
+.ru-calc .multi-heading{gap:4px 10px}
+.user-symbol{display:inline-grid;place-items:center;background:var(--user);color:white;border-radius:6px;font:700 16px var(--mono);width:27px;height:27px;margin-right:2px}
+.ru-calc p{margin:6px 0 0}
+.ru-formula{font:14px/1.6 var(--mono);color:#40423f;margin:2px 0 12px}
+.ru-size{padding-top:12px;margin-top:auto;border-top:1px solid #e3e5de}
+.ru-size label{font-size:14px;font-weight:600}
+.ru-size input{display:block;width:100%;margin:3px 0;height:26px}
+.ru-size>div{display:flex;gap:7px}
+.ru-size button,.mu-play button{font-size:13px;min-height:32px;padding:5px 12px;border-radius:6px;border:1px solid var(--line)}
+.ru-size button{flex:1}
+.ru-size button:is(:hover,[aria-pressed=true]){color:var(--rust);background:#fff1e7;border-color:#f8ad87}
+.ru-users{display:flex;flex:1;flex-direction:column;justify-content:center;gap:3px;margin:9px 0}
+.ru-users button{display:grid;width:100%;grid-template-columns:25px 56px minmax(0,1fr) 70px;align-items:center;gap:8px;padding:4px 6px;border-radius:6px;border:1px solid transparent;font:13px var(--mono);color:#4b504f;text-align:right}
+.ru-users button:hover,.ru-users button[aria-pressed=true]{border-color:color-mix(in srgb,var(--user) 36%,white);background:color-mix(in srgb,var(--user) 6%,white)}
+.ru-users button b{font-size:16px;text-align:center;color:var(--user)}
+.ru-users button i,.mu-slot i{background:repeating-linear-gradient(125deg,#eeefe9 0 4px,#dce0d7 4px 6px);overflow:hidden;border-radius:4px}
+.ru-users button i{display:block;height:15px}
+.ru-users em{height:100%;display:block;background:var(--user);min-width:1px}
+.ru-chart-key{gap:5px 15px;flex-wrap:wrap}
+.ru-chart-key span:first-child:before,.ru-chart-key span:nth-child(2):before{content:'';width:10px;height:10px;border-radius:2px;background:#4d625d}
+.ru-chart-key span:nth-child(2):before{background:repeating-linear-gradient(125deg,#eeefe9 0 3px,#b4b9b1 3px 5px)}
+.ru-chart-key span:last-child{margin-left:auto;font-family:var(--mono)}
+.ru-wait{margin-top:10px;padding-top:10px;border-top:1px solid #e3e5de}
+
+/* Logical streams and the paired scheduling timeline. */
+.mu-topology{display:grid;grid-template-columns:82px 1fr 96px;grid-template-rows:repeat(2,90px);align-items:center;isolation:isolate;background:radial-gradient(#dce1de .8px,transparent 1px) center / 15px 15px;margin:auto 0}
+.mu-ap,.mu-device{display:grid;justify-items:center;align-content:center;border-radius:10px;gap:4px}
+.mu-ap{grid-row:1/3;min-height:83px;background:#202524;color:white;font:600 14px var(--mono)}
+.mu-device{color:var(--muted);background:#f9f9f6;border:1px solid #dedfd8;min-height:75px;font-size:12px}
+.mu-device.online{border-color:color-mix(in srgb,var(--user) 46%,white);background:color-mix(in srgb,var(--user) 8%,white);color:var(--user)}
+.mu-device b{display:flex;gap:3px;align-items:center;font:700 14px var(--mono)}
+.mu-device div{display:flex;gap:4px;margin-top:2px}
+.mu-device i{display:block;background:#dedfd7;width:25px;height:6px;border-radius:3px}
+.mu-device i.filled{background:var(--user)}
+.mu-topology>svg{grid-row:1/3;grid-column:2;display:block;width:100%;height:180px;overflow:visible}
+.mu-topology g{color:#bec4bd;fill:currentColor;stroke:currentColor;stroke-width:2.2}
+.mu-topology path{fill:none;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.mu-topology g:not(.online) path{stroke-dasharray:4 6;stroke-width:1.5}
+.mu-topology g:not(.online) .arrowhead,.mu-topology .mu-travel{display:none}
+.mu-topology .online{color:var(--user)}
+@media (prefers-reduced-motion:no-preference){
+  .mu-topology .online .mu-travel{display:block;stroke-dasharray:3 100;stroke-width:6;animation:mu-travel 1.25s ease-in-out both}
+  .mu-topology .online:nth-child(even) .mu-travel{animation-delay:.12s}
+}
+@keyframes mu-travel{0%{stroke-dashoffset:3;opacity:0}18%,82%{opacity:1}100%{stroke-dashoffset:-100;opacity:0}}
+.mu-network p{padding-top:6px}
+.mu-slots,.mu-ref{display:grid;grid-template-columns:54px repeat(4,minmax(0,1fr));gap:6px;align-items:center}
+.mu-slots{margin:14px 0}
+.mu-ref{grid-column:1/-1;font:600 13px var(--mono);text-align:center}
+.mu-ref span:first-child{color:var(--muted);font:13px var(--sans)}
+.mu-ref span:not(:first-child){padding-block:5px;margin-inline:4px;background:color-mix(in srgb,var(--user) 10%,white);color:var(--user);border-radius:4px}
+.mu-axis,.mu-slot{display:grid;grid-template-rows:repeat(2,42px) 18px;gap:4px;align-items:stretch;justify-content:stretch;border-radius:8px;padding:4px;border:1px solid transparent;font-size:13px;text-align:center;color:var(--muted)}
+.mu-axis{align-items:center;padding-inline:0}
+.mu-slot:disabled{cursor:default;opacity:.62}
+.mu-slot b{display:flex;justify-content:center;align-items:center;gap:5px;border-radius:4px;font:600 16px var(--mono);background:var(--user);color:white}
+.mu-slot b small{font-size:13px}
+.mu-axis small,.mu-slot>small{font:13px/18px var(--mono);white-space:nowrap}
+.mu-play{border-top:1px solid var(--line);padding-top:11px;margin-top:auto}
+.mu-play button{padding:6px;min-width:34px}
+.mu-play [data-mu=play]{min-width:80px;background:#1e2523;color:white}
+.mu-play button:hover:enabled{border-color:var(--orange)}
+.mu-play button:disabled{opacity:.4;cursor:default}
+.mu-play span{margin-left:auto;font:13px var(--mono)}
+.mu-status{margin-top:13px;gap:4px 13px;flex-wrap:wrap;font-size:14px}
+.mu-status strong{color:var(--rust)}
+@container (max-width:760px){
+  .multi-columns{grid-template-columns:minmax(0,1fr);gap:10px}
+  .multi-options .choice-row button{padding-inline:8px;font-size:13px}
+  .multi-options{gap:10px}
+  .mu-topology{grid-template-rows:repeat(2,80px);margin:6px 0}
+  .mu-topology>svg{height:160px}
+  .mu-device{min-height:70px}
+  .ru-user{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:10px}
+  .ru-size{border-top:none;margin:0;padding:0}
+  .ru-formula{margin-bottom:0}
+}
+@container (max-width:620px){
+  .lab-controls.multi-options{gap:10px}
+  .multi-options .choice-row{flex:1 0 100%;align-items:stretch}
+  .multi-options .choice-row button{flex:1;font-size:12px;padding-inline:3px}
+  .multi-pane{padding:12px}
+  .ru-user{display:flex}
+  .ru-calc,.ru-size{width:100%}
+  .ru-calc p,.ru-formula{font-size:12px}
+  .ru-grid{gap:3px}
+  .ru-grid button{padding:3px 1px;border-radius:6px}
+  .ru-grid b{font-size:15px;border-radius:4px}
+  .ru-grid b:before,.ru-grid b:after{left:3px;right:3px}
+  .ru-grid small{font-size:11px}
+  .ru-size button{padding-inline:3px}
+  .ru-users button{grid-template-columns:17px 44px minmax(0,1fr) 60px;font-size:12px;gap:5px;padding-inline:3px}
+  .ru-users button b{font-size:14px}
+  .ru-chart-key{gap:4px 9px}
+  .multi-summary .readings dd{font-size:clamp(12px,3.75cqi,18px)}
+  .mu-topology{grid-template-columns:73px 1fr 84px}
+  .mu-status,.multi-summary p{font-size:13px}
+  .mu-slots,.mu-ref{grid-template-columns:42px repeat(4,minmax(0,1fr));gap:3px}
+  .mu-axis,.mu-slot{font-size:12px;grid-template-rows:repeat(2,36px) 17px;padding:2px;min-width:0}
+  .mu-axis small,.mu-slot>small,.mu-slot b small{font-size:11px}
+  .mu-slot b{gap:2px;font-size:14px}
+  .mu-play span{font-size:12px}
+}
+@container (max-width:350px){
+  .multi-options .choice-row button{font-size:11px;padding-inline:1px}
+  .multi-heading h3,.multi-heading strong,.ru-calc b{font-size:13px}
+  .mu-play [data-mu=play]{min-width:62px}
+  .mu-play{gap:4px}
+  .mu-play button{min-width:29px;padding-inline:2px}
+  .mu-ap,.mu-device b{font-size:12px}
+  .mu-topology{grid-template-columns:64px 1fr 76px}
+  .mu-slots,.mu-ref{grid-template-columns:34px repeat(4,minmax(0,1fr));gap:2px}
+  .mu-ref span:first-child,.mu-axis{font-size:11px}
+}

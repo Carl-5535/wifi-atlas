@@ -2,6 +2,9 @@
 // is a transmission from simulateBatch, including any selective MAC retry.
 // The shared clock advances once per busy interval, even for simultaneous TX.
 const dcfTiming={difs:34,slot:9,cwMin:15,cwMax:1023};
+// Example control frames at 24 Mbps. The wait after DATA already includes SIFS.
+const protectionTiming={rts:28,cts:28,sifs:16};
+const staggeredSeed=17908; // A draws 2 and B draws 11.
 const csmaNames=['A','B','C','D','E'];
 function csmaState(key) {
   const batch=aggregationState(key,'throughput');
@@ -16,12 +19,13 @@ function csmaHash(state) {
 function nextWindow(cw) {
   return Math.min(dcfTiming.cwMax,2*(cw+1)-1);
 }
-function contentionRun(batch,{stations,seed}) {
+function contentionRun(batch,{stations,seed,hidden=false,rts=false}) {
   const {difs,slot,cwMin}=dcfTiming;
+  const {rts:request,cts,sifs}=protectionTiming;
   const queue=batch.bursts.flatMap(({first,repeat})=>repeat?[first,repeat]:[first]);
   const retries=new Set(batch.bursts.map(b=>b.repeat).filter(Boolean));
   const events=[];
-  let now=0, rounds=0, idle=0, collisions=0, wasted=0;
+  let now=0, rounds=0, idle=0, collisions=0, wasted=0, handshake=0;
   // A reproducible draw makes scrubbing and following a link deterministic.
   let sequence=seed+1;
   const random=cw=>{
@@ -34,8 +38,8 @@ function contentionRun(batch,{stations,seed}) {
     i,cw:cwMin,left:seed<2?initial[i]:random(cwMin),cursor:0,failed:0,
     sent:0,collisions:0,frozen:0
   }));
-  const record=(kind,duration,senders=[],retrying=[])=>{
-    events.push({kind,duration,start:now,round:rounds,senders,retrying,
+  const record=(kind,duration,senders=[],retrying=[],info={})=>{
+    events.push({kind,duration,start:now,round:rounds,senders,retrying,...info,
       lanes:nodes.map(n=>({left:n.left,cw:n.cw,done:n.cursor===queue.length}))});
     now+=duration;
   };
@@ -47,27 +51,70 @@ function contentionRun(batch,{stations,seed}) {
     record('difs',difs);
     const slots=Math.min(...ready.map(n=>n.left));
     idle+=slots;
-    for (let s=0;s<slots;s++) {
-      for (const n of ready) n.left--;
-      record('slot',slot);
+    for (let s=0;s<slots;) {
+      // Preserve the ends of long backoffs without making the player walk
+      // through hundreds of otherwise identical idle slots.
+      const ticks=(hidden||rts) && s===2 && slots>12?slots-5:1;
+      for (const n of ready) n.left-=ticks;
+      record('slot',slot*ticks,[],[],{ticks});
+      s+=ticks;
     }
     const tx=ready.filter(n=>n.left===0);
+    const first=tx[0];
+    const air=n=>rts?request:exchangeCost.preamble+queue[n.cursor].dataTime;
+    const start=now;
+    // A and B cannot sense each other. Every other station can sense both.
+    // Their local countdown overlaps the first uplink, never the global idle clock.
+    const peer=hidden && tx.length===1 && first.i<2?ready.find(n=>n.i===1-first.i):null;
+    const delay=peer?peer.left*slot:Infinity;
+    const vulnerable=air(first)+sifs;
+    const offset=delay<vulnerable?delay:0;
+    const frame=rts?'RTS':'DATA';
+    const isRetry=n=>n.failed||retries.has(queue[n.cursor]);
+    if (offset) {
+      const ticks=peer.left;
+      peer.left=0;
+      record('blind',offset,[first.i],isRetry(first)?[first.i]:[],{blind:peer.i,ticks,frame});
+      tx.push(peer);
+    }
     const senders=tx.map(n=>n.i);
-    const retrying=tx.filter(n=>n.failed||retries.has(queue[n.cursor])).map(n=>n.i);
+    const retrying=tx.filter(isRetry).map(n=>n.i);
     const collision=tx.length>1;
-    const longest=Math.max(...tx.map(n=>queue[n.cursor].dataTime));
-    const frameTime=exchangeCost.preamble+longest;
-    const reply=collision?'timeout':queue[tx[0].cursor].answer;
-    record(collision?'collision':retrying.length?'retry':'send',frameTime,senders,retrying);
-    record(reply,exchangeCost[reply],senders,retrying);
-    if (reply==='ba' && retries.has(queue[tx[0].cursor+1])) events.at(-1).partial=true;
+    const reply=collision?'timeout':queue[first.cursor].answer;
+    const dataTime=exchangeCost.preamble+queue[first.cursor].dataTime;
+    // Reserve the expected response even if the simulated DATA is later lost.
+    const normalAck=batch.mode==='ampdu' && batch.bursts[0].ids.length>1?'ba':'ack';
+    const expected=reply==='timeout'?normalAck:reply;
+    const nav=rts && !collision?Math.ceil(sifs+dataTime+exchangeCost[expected]):0;
+    const countdown=until=>{
+      if (!peer) return {};
+      const ticks=Math.min(peer.left,Math.floor(until/slot)-Math.floor((now-start)/slot));
+      peer.left-=ticks;
+      return {blind:peer.i,ticks};
+    };
     if (collision) {
       collisions++;
-      wasted+=frameTime+exchangeCost.timeout;
+      const busy=Math.max(...tx.map(n=>air(n)+(n===first?0:offset)));
+      record('collision',busy-offset,senders,retrying,{frame,offset,lengths:tx.map(air),gap:offset>=air(first)});
+      wasted+=busy+exchangeCost.timeout;
+    } else {
+      const retryData=retries.has(queue[first.cursor])||(!rts && first.failed);
+      if (rts) {
+        record('rts',request,senders,retrying,{...countdown(request),reservation:nav+sifs+cts});
+        record('cts',sifs+cts,senders,retrying,{...countdown(vulnerable),nav});
+        handshake+=request+cts+2*sifs;
+      }
+      record(retryData?'retry':'send',dataTime+(rts?sifs:0),senders,retrying,
+        rts?{nav,protected:true}:countdown(dataTime));
     }
+    const partial=reply==='ba' && retries.has(queue[first.cursor+1]);
+    record(reply,exchangeCost[reply],senders,retrying,{partial,frame:collision?frame:'DATA',
+      ...(!collision&&!rts?countdown(vulnerable):{})});
+    if (collision && rts) events.at(-1).ctsTimeout=true;
+    if (peer && !collision) peer.frozen+=now-start-vulnerable;
     for (const n of ready) {
-      if (n.left>0) {
-        n.frozen+=frameTime+exchangeCost[reply];
+      if (!tx.includes(n)) {
+        if (n!==peer) n.frozen+=now-start;
         continue;
       }
       n.sent++;
@@ -87,18 +134,19 @@ function contentionRun(batch,{stations,seed}) {
     if (pending().length) record('resume',0,senders);
   }
   record('done',0);
-  return {events,nodes,stations,seed,elapsed:now,rounds,idle,collisions,wasted,
+  return {events,nodes,stations,seed,elapsed:now,rounds,idle,collisions,wasted,hidden,rts,handshake,
     access:rounds*difs+idle*slot};
 }
 function csmaScenario(seed) {
-  return seed===0?'错峰起步':seed===1?'同槽碰撞':'随机退避';
+  return seed===0?'错峰起步':seed===1?'同槽碰撞':seed===staggeredSeed?'先后起发':'随机退避';
 }
 function csmaSummary(model) {
   const r=model.race;
   const items=[
     ['等待与退避',r.access,'idle'],
     ['碰撞与超时',r.wasted,'crash'],
-    ['正常交换',model.macTime-r.access-r.wasted-model.errorTime,'data'],
+    ['正常交换',model.macTime-r.access-r.wasted-r.handshake-model.errorTime,'data'],
+    ['RTS/CTS 预约',r.handshake,'control'],
     ['报文出错增量',model.errorTime,'damage'],
     ['反向 TCP 确认',model.backTime,'reverse']
   ].filter(([,amount],i)=>i<3||amount>0);
@@ -107,25 +155,27 @@ function csmaSummary(model) {
     <div class="csma-cost" aria-hidden="true">${items.map(([,amount,kind])=>`<i class="${kind}" style="width:${100*amount/model.time}%"></i>`).join('')}</div>
     <div class="csma-key">${items.map(([name,amount,kind])=>`<div><i class="${kind}"></i>${name} <b>${amount.toFixed(1)} μs</b></div>`).join('')}</div>
     <p>共等待 ${r.rounds} 次 DIFS，倒数 ${r.idle} 个空闲时隙。${r.collisions?
-      `发生 ${r.collisions} 次碰撞，同一时刻发出的帧只按最长的一帧和一次超时计时。`:
+      `发生 ${r.collisions} 次${r.rts?'预约':'数据发送'}冲突，重叠部分只计一次，每次冲突另计一次超时。`:
       '本次没有发生碰撞。'}终端冻结时，信道上的交换已经计时，无需再把冻结时间相加。${model.errorTime?'报文出错增量只计额外等待和补发，不含重新接入时间。':''}</p>
-    <details class="csma-stats"><summary>各台终端分别重传了几次？${icon('down',16)}</summary>
-      <table><thead><tr><th>终端</th><th>发送</th><th>碰撞</th><th>重传</th><th>冻结时间</th></tr></thead>
+    <details class="csma-stats"><summary>各台终端分别${r.rts?'重试':'重传'}了几次？${icon('down',16)}</summary>
+      <table><thead><tr><th>终端</th><th>尝试</th><th>碰撞</th><th>重试</th><th>冻结时间</th></tr></thead>
       <tbody>${r.nodes.map(n=>`<tr><th scope="row">${csmaNames[n.i]}</th><td>${n.sent}</td><td>${n.collisions}</td>
         <td>${n.sent-model.actual.bursts.length}</td><td>${n.frozen.toFixed(1)} μs</td></tr>`).join('')}</tbody></table>
-      <p>每次发送都计一次，包括重传。同一次碰撞会记在所有参与终端名下。冻结时间只统计其他终端发送和等待响应时，本机暂停倒计时的时长。</p>
+      <p>每次${r.rts?'请求发送':'发送数据'}都计一次尝试，包括重试。同一次碰撞会记在所有参与终端名下。冻结时间只统计其他终端交换期间，本机暂停倒计时的时长。</p>
     </details>
   </section>`;
 }
 
 const csmaLabels={
   draw:'抽签',difs:'DIFS',slot:'空闲',send:'发送',collision:'碰撞',timeout:'超时',
-  resume:'更新',retry:'重传',ba:'BA',ack:'ACK',done:'完成'
+  resume:'更新',retry:'重传',ba:'BA',ack:'ACK',done:'完成',rts:'RTS',cts:'CTS',blind:'倒数'
 };
 const csmaList=indexes=>indexes.map(i=>csmaNames[i]).join('、');
 function csmaExplanation(event,race,index) {
   const {kind,senders,lanes}=event;
   const names=csmaList(senders);
+  const protection=(race.hidden||race.rts||csmaPlayer?.rtsPage)?rtsExplanation(event,race):null;
+  if (protection) return protection;
   const paused=lanes.flatMap((lane,i)=>!lane.done && lane.left>0?[i]:[]);
   const waiting=paused.length?`${csmaList(paused)} 冻结剩余计数。`:'';
   const ready=lanes.flatMap((lane,i)=>!lane.done && lane.left===0?[i]:[]);
@@ -135,6 +185,7 @@ function csmaExplanation(event,race,index) {
     case 'difs':
       return ['先听满一个 DIFS',`信道连续空闲 ${event.duration} μs，这一段不减计数。${ready.length?csmaList(ready)+' 已经为零，接下来可以发送。':'接下来每过一个完整的空闲时隙，计数减 1。'}`];
     case 'slot':
+      if (event.ticks>1) return ['连续空闲，继续倒数',`合并显示 ${event.ticks} 个空闲时隙，共 ${event.duration} μs。所有仍在竞争的终端各减 ${event.ticks}。`];
       return ['空闲一个时隙，计数减 1',`经过 ${event.duration} μs。${ready.length?csmaList(ready)+' 数到 0，下一步开始发送。':'所有仍在竞争的终端继续倒数。'}`];
     case 'collision':
       return [names+' 同时发送，发生碰撞',`它们在同一时隙边界起发，发出前都没听见对方。这里假设 AP 无法解码。${waiting}`];
@@ -166,12 +217,82 @@ function csmaCell(event,lane,i) {
   const active=event.senders.includes(i);
   const {kind}=event;
   if (lane.done) return '<span class="finished">完</span>';
+  if (event.blind===i && !['cts','ack','ba','timeout'].includes(kind)) return `<span class="unheard">${lane.left}</span>`;
+  if (active && kind==='blind') return `<span class="send">${event.frame}</span>`;
+  if (!active && event.protected) return '<span class="nav">NAV</span>';
   if (kind==='resume' && active) return `<span class="fresh">${lane.left}</span>`;
   if (!active && event.senders.length && kind!=='resume') return `<span class="frozen">${lane.left}</span>`;
   if (active) return `<span class="${kind}">${event.partial?'部分':csmaLabels[kind]}</span>`;
   return `<span class="${lane.left===0?'zero':''}">${lane.left}</span>`;
 }
-function csmaTimeline(race,index,width) {
+// A delayed hidden sender joins the first transmission at the collision.
+// A protected DATA frame belongs to the access attempt that sent its RTS.
+function csmaAttempts(race,station) {
+  const attempts=[];
+  race.events.forEach((e,index)=>{
+    if (!e.senders.includes(station)) return;
+    if (e.kind==='blind'||e.kind==='rts'||
+        (e.kind==='send'||e.kind==='retry')&&!e.protected||
+        e.kind==='collision'&&(!e.offset||e.senders[0]!==station)) attempts.push(index);
+  });
+  return attempts;
+}
+function stationPhase(event,i) {
+  const {kind,senders,lanes,protected:reserved,blind}=event;
+  const lane=lanes[i], active=senders.includes(i);
+  if (lane.done) return ['已完成','done'];
+  if (kind==='draw'||kind==='resume'&&active) return [kind==='draw'?'抽取退避值':'重新抽取','drawn'];
+  if (kind==='difs') return ['等待 DIFS','idle'];
+  if (kind==='slot'||kind==='resume') return [lane.left?'退避倒数':'准备发送',lane.left?'idle':'ready'];
+  if (active) {
+    if (kind==='collision') return [event.frame+' 碰撞','clash'];
+    if (kind==='timeout') return ['响应超时','clash'];
+    if (kind==='cts') return ['收到 CTS','held'];
+    if (kind==='rts') return ['请求预约','held'];
+    if (kind==='ba'||kind==='ack') return [event.partial?'部分确认':'收到确认','sent'];
+    return [kind==='retry'?'重传数据':kind==='blind'?'发送 '+event.frame:'发送数据','sent'];
+  }
+  if (reserved||kind==='cts') return ['NAV 保护','held'];
+  if (blind===i && !['ack','ba','timeout'].includes(kind)) return ['继续倒数','ready'];
+  return ['冻结计数','frozen-count'];
+}
+function csmaMonitor(stations) {
+  return `<div class="csma-focus">
+    <div class="csma-counters" role="group" aria-label="选择要跟踪的终端" style="--stations:${stations}">
+      ${csmaNames.slice(0,stations).map((name,i)=>`<button data-watch="${i}">
+        <span class="csma-dial"><strong></strong></span>
+        <span class="csma-identity">${icon('phone',16)}${name}<small></small></span>
+        <span class="csma-phase"></span></button>`).join('')}
+    </div>
+    <div class="csma-watch"><span></span><button data-attempt></button></div>
+  </div>`;
+}
+function paintCounters({root,model:{race},index,watch}) {
+  const event=race.events[index];
+  root.querySelectorAll('[data-watch]').forEach((button,i)=>{
+    const lane=event.lanes[i], [label,phase]=stationPhase(event,i);
+    const selected=i===watch;
+    const left=lane.done?'✓':lane.left;
+    button.setAttribute('aria-pressed',selected);
+    button.setAttribute('aria-label',`跟踪终端 ${csmaNames[i]}，${label}${lane.done?'':`，剩余 ${lane.left} 格，CW ${lane.cw}`}`);
+    button.dataset.phase=phase;
+    button.style.setProperty('--arc',(lane.done?100:100*lane.left/lane.cw)+'%');
+    button.querySelector('strong').textContent=left;
+    button.querySelector('small').textContent=lane.done?'':'CW '+lane.cw;
+    button.querySelector('.csma-phase').textContent=label;
+  });
+  const attempts=csmaAttempts(race,watch);
+  const next=attempts.find(i=>i>index);
+  const sent=attempts.filter(i=>i<=index).length;
+  const collisions=race.events.slice(0,index+1).filter(e=>e.kind==='collision'&&e.senders.includes(watch)).length;
+  const name=csmaNames[watch], lane=event.lanes[watch];
+  root.querySelector('.csma-watch span').textContent=`跟踪 ${name} · ${lane.done?'已交付':`剩 ${lane.left} 格`} · 已尝试 ${sent} 次 · 碰撞 ${collisions} 次`;
+  const jump=root.querySelector('[data-attempt]');
+  jump.dataset.jump=next??attempts[0];
+  jump.innerHTML=`${next===undefined?'回看':'定位'} ${name} ${next===undefined?'首次':'下次'}起发 ${icon('right',14)}`;
+  root.querySelectorAll('.csma-jumps button').forEach(b=>b.setAttribute('aria-current',Number(b.dataset.jump)===index?'step':'false'));
+}
+function csmaTimeline(race,index,width,watch) {
   const events=race.events;
   const current=events[index];
   const capacity=width<450?Math.floor((width-48)/47):Math.floor((width-74)/54);
@@ -179,44 +300,58 @@ function csmaTimeline(race,index,width) {
   const start=Math.min(events.length-count,Math.max(0,index-Math.floor(count/2)));
   const columns=events.slice(start,start+count).map((event,offset)=>{
     const step=start+offset;
-    const cells=event.lanes.map((lane,i)=>csmaCell(event,lane,i)).join('');
+    const cells=event.lanes.map((lane,i)=>{
+      const cell=csmaCell(event,lane,i);
+      return i===watch?cell.replace('<span ','<span data-watched '):cell;
+    }).join('');
     const label=event.lanes.map((lane,i)=>csmaNames[i]+(lane.done?'已完成':` 剩 ${lane.left}`)).join('，');
     return `<button type="button" data-step="${step}" aria-current="${step===index?'step':'false'}"
       aria-label="第 ${step+1} 步，${csmaLabels[event.kind]}，${label}" title="第 ${step+1} 步 · ${event.duration.toFixed(1)} μs">
       <b>${csmaLabels[event.kind]}</b>${cells}</button>`;
   });
-  return `<div class="csma-lanes"><b>终端</b>${current.lanes.map((lane,i)=>`<div><strong>${csmaNames[i]}</strong><small>${lane.done?'已完成':'CW '+lane.cw}</small></div>`).join('')}</div>${columns.join('')}`;
+  return `<div class="csma-lanes"><b>终端</b>${current.lanes.map((lane,i)=>`<div ${i===watch?'data-watched':''}><strong>${csmaNames[i]}</strong><small>${lane.done?'已完成':'CW '+lane.cw}</small></div>`).join('')}</div>${columns.join('')}`;
 }
 
+function accessChoice(group,label,values,current) {
+  return `<div class="choice-row" role="group" aria-label="${label}"><b>${label}</b>
+    <div>${values.map(([value,name])=>`<button data-${group}="${value}" aria-pressed="${value===current}">${name}</button>`).join('')}</div></div>`;
+}
 let csmaPlayer=null;
-function csmaLab() {
+function csmaLab(rtsPage=false) {
   const model=throughputModel(labState);
   const {race,app,phy,back}=model;
   const {stations,seed,events}=race;
-  csmaPlayer={model,index:0,timer:null,speed:1};
-  const choice=(group,label,values,current)=>`<div class="choice-row" role="group" aria-label="${label}"><b>${label}</b>
-    <div>${values.map(([value,name])=>`<button data-${group}="${value}" aria-pressed="${value===current}">${name}</button>`).join('')}</div></div>`;
+  const index=rtsPage?events.findIndex(e=>['collision','send','cts'].includes(e.kind)):0;
+  csmaPlayer={model,index,timer:null,speed:1,rtsPage,intro:rtsPage,watch:0};
+  if (rtsPage) csmaPlayer.pair=rtsPair(model,labState);
   const collision=events.findIndex(e=>e.kind==='collision');
-  const freeze=events.findIndex(e=>['collision','send','retry'].includes(e.kind)&&e.lanes.some(l=>!l.done&&l.left>0));
+  const freeze=events.findIndex(e=>['collision','send','retry','cts'].includes(e.kind)&&e.lanes.some((l,i)=>!l.done&&l.left>0&&i!==e.blind));
   const jumps=[
+    ['开局',rtsPage?0:-1],
+    ['隐藏倒数',events.findIndex(e=>e.kind==='blind')],
     [collision===freeze?'碰撞与冻结':'首次碰撞',collision],
-    ['首次冻结',freeze===collision?-1:freeze],
+    ['首次冻结',freeze===collision||race.rts?-1:freeze],
+    ['RTS 请求',events.findIndex(e=>e.kind==='rts')],
+    ['CTS 预约',events.findIndex(e=>e.kind==='cts')],
+    ['保护数据',events.findIndex(e=>e.protected)],
     ['确认超时',events.findIndex(e=>e.kind==='timeout')],
     ['重新退避',events.findIndex((e,i)=>e.kind==='resume'&&events[i-1].kind==='timeout')],
-    ['首次重传',events.findIndex(e=>e.kind==='retry')],
+    [race.rts?'首次重试':'首次重传',events.findIndex(e=>e.kind==='retry'||(e.kind==='rts'&&e.retrying.length))],
     ['结束',events.length-1]
   ];
   const errors=packetIds.filter(i=>damaged(labState.loss,i)).map(letter);
-  return `<div class="lab-head"><h2>${icon('waves',20)}谁先用上信道？</h2><button data-reset>${icon('reset',16)}重置</button></div>
-    <div class="lab-controls csma-options">
-      ${choice('stations','终端数量',[2,3,4,5].map(n=>[n,n+' 台']),stations)}
-      ${choice('seed','起始场景',[0,1,2].map(i=>[i,csmaScenario(i)]),Math.min(seed,2))}
+  return `<div class="lab-head"><h2>${icon('waves',20)}${rtsPage?'预约如何改变碰撞结果？':'谁先用上信道？'}</h2><button data-reset>${icon('reset',16)}重置</button></div>
+    ${rtsPage?rtsControls(race):`<div class="lab-controls csma-options">
+      ${accessChoice('stations','终端数量',[2,3,4,5].map(n=>[n,n+' 台']),stations)}
+      ${accessChoice('seed','起始场景',(seed===staggeredSeed?[staggeredSeed,1,2]:[0,1,2]).map(i=>[i,csmaScenario(i)]),seed===staggeredSeed?seed:Math.min(seed,2))}
       <button class="reroll" data-roll>${icon('reset',14)}重新抽取</button>
     </div>
+    <div class="rts-context">${rtsStatus(labState)}<a class="rate-inline" href="${rtsHash(labState)}">${labState.contest.hidden===undefined?'加入隐藏节点，观察 RTS/CTS':'对比 RTS/CTS 开关'} ${icon('right',15)}</a></div>`}
     <div class="drawing csma-board">
       <div class="csma-now"></div>
+      ${rtsPage?rtsStage(csmaPlayer.pair):`${csmaMonitor(stations)}
       <div class="csma-timeline" role="group" aria-label="逐步查看终端的剩余时隙"></div>
-      <div class="csma-legend"><span><i class="frozen"></i>冻结</span><span><i class="collision"></i>碰撞</span><span><i class="retry"></i>重传</span><span><i class="ack"></i>发送 / 确认</span><small>数字为剩余时隙，列宽不代表时长</small></div>
+      <div class="csma-legend"><span><i class="frozen"></i>冻结</span><span><i class="collision"></i>碰撞</span><span><i class="retry"></i>重传</span><span><i class="ack"></i>发送 / 确认</span>${race.hidden?'<span><i class="unheard"></i>继续倒数</span>':''}<small>点选终端跟踪倒数。数字为剩余时隙，列宽不代表时长。</small></div>`}
       <div class="csma-play">
         <button data-control="play"></button>
         <button data-control="prev" aria-label="上一步" title="上一步">${icon('left',18)}</button>
@@ -227,7 +362,7 @@ function csmaLab() {
       </div>
       <div class="csma-jumps"><b>跳到</b>${jumps.filter(([,i])=>i>=0).map(([name,i])=>`<button data-jump="${i}">${name}</button>`).join('')}</div>
     </div>
-    <section class="csma-result">
+    ${rtsPage?rtsCompare(model,csmaPlayer.pair):`<section class="csma-result">
       <div class="csma-head"><h3>整轮应用吞吐量</h3><a class="rate-inline" href="${aggregationHash('throughput',labState)}">在 Throughput 查看损耗 ${icon('right',15)}</a></div>
       <div class="csma-metrics">
         <div><span>${stations} 台合计</span><strong>${app.toFixed(2)} <small>Mbps</small></strong></div>
@@ -236,7 +371,7 @@ function csmaLab() {
       </div>
       <p>PHY ${phy.mbps.toFixed(1)} Mbps · ${batchLabels[labState.mode]}${labState.mode?'（每组 '+labState.group+' 份）':''} · ${back?'TCP':'UDP'} · 每台 8 × ${labState.bytes} B${errors.length?' · 每台另设报文 '+errors.join('、')+' 出错':''}</p>
       ${back?'<p>上方回放只展示正向竞争。反向 TCP ACK 由 AP 依次回传，每次接入另按 100 μs 估算。</p>':''}
-    </section>${csmaSummary(model)}`;
+    </section>`}${csmaSummary(model)}`;
 }
 function paintCsma() {
   const {model:{race},index,root,timer,speed}=csmaPlayer;
@@ -244,7 +379,11 @@ function paintCsma() {
   const [title,detail]=csmaExplanation(event,race,index);
   const last=race.events.length-1;
   const step=root.querySelector('.csma-timeline');
-  step.innerHTML=csmaTimeline(race,index,step.clientWidth);
+  if (step) {
+    paintCounters(csmaPlayer);
+    step.innerHTML=csmaTimeline(race,index,step.clientWidth,csmaPlayer.watch);
+  }
+  else paintRts(csmaPlayer);
   root.querySelector('.csma-now').innerHTML=`<div><h3>${title}</h3><b>${event.duration?`<small>本步 +${event.duration.toFixed(1)} μs</small>`:''}累计 ${(event.start+event.duration).toFixed(1)} μs</b></div><p>${detail}</p>`;
   const range=root.querySelector('input');
   range.value=index;
@@ -263,7 +402,7 @@ function pauseCsma() {
 function stopCsma() {
   if (!csmaPlayer) return;
   pauseCsma();
-  csmaPlayer.observer.disconnect();
+  csmaPlayer.observer?.disconnect();
   csmaPlayer=null;
 }
 function advanceCsma() {
@@ -280,16 +419,23 @@ function advanceCsma() {
   paintCsma();
 }
 function mountCsma() {
-  const hash=csmaHash(labState);
+  const hash=csmaPlayer.rtsPage?rtsHash(labState):csmaHash(labState);
   if (location.hash!==hash) history.replaceState(null,'',hash);
+  const related=csmaPlayer.rtsPage?'csma':'rts';
+  for (const link of app.querySelectorAll('.chapter-items a,.lesson-nav a')) {
+    if (link.hash.split('/')[1]===related) link.href=related==='rts'?rtsHash(labState):csmaHash(labState);
+    if (link.hash.split('/')[1]===(csmaPlayer.rtsPage?'rts':'csma')) link.href=hash;
+  }
   const player=csmaPlayer;
   const root=player.root=app.querySelector('.lab');
   root.querySelector('input').addEventListener('input',event=>{
     pauseCsma();
+    player.intro=false;
     player.index=Number(event.target.value);
     paintCsma();
   });
   const diagram=root.querySelector('.csma-timeline');
+  if (!diagram) return paintCsma();
   player.observer=new ResizeObserver(()=>{
     if (player===csmaPlayer && diagram.clientWidth!==player.width) {
       player.width=diagram.clientWidth;
@@ -307,13 +453,19 @@ document.addEventListener('visibilitychange',()=>{
   }
 });
 function controlCsma(button,keyboard) {
-  const {control,step,jump,stations,seed}=button.dataset;
+  const {control,step,jump,stations,seed,hidden,size,view}=button.dataset;
+  const protect=button.dataset.protect??view;
   const player=csmaPlayer;
   const last=player.model.race.events.length-1;
   const playing=Boolean(player.timer);
+  if (button.dataset.watch!==undefined) {
+    player.watch=Number(button.dataset.watch);
+    return paintCsma();
+  }
   pauseCsma();
   if (control==='play' && !playing) {
-    if (player.index===last) player.index=0;
+    if (player.index===last||player.intro) player.index=0;
+    player.intro=false;
     return advanceCsma();
   }
   if (control==='speed') {
@@ -324,23 +476,42 @@ function controlCsma(button,keyboard) {
   if (control==='prev') player.index=Math.max(0,player.index-1);
   if (step!==undefined || jump!==undefined) player.index=Number(step??jump);
   if (control || step!==undefined || jump!==undefined) {
+    if (control!=='speed') player.intro=false;
     paintCsma();
-    if (keyboard && step!==undefined) player.root.querySelector('[aria-current=step]').focus({preventScroll:true});
+    if (keyboard && step!==undefined) player.root.querySelector('[aria-current=step]')?.focus({preventScroll:true});
     return;
   }
   let focus;
   if (button.hasAttribute('data-reset')) {
-    labState=csmaState();
+    labState=player.rtsPage?rtsState():csmaState();
     focus='[data-reset]';
+  } else if (protect!==undefined || hidden!==undefined || size!==undefined) {
+    if (hidden!==undefined) labState.contest.hidden=hidden==='1';
+    if (protect!==undefined) labState.contest.rts=protect==='1';
+    if (size!==undefined) {
+      labState.bytes=Number(size);
+      labState.group=Math.min(labState.group,maxGroup(labState));
+    }
+    focus=`[data-${size?'size':protect?'protect':'hidden'}][aria-pressed=true]`;
   } else if (stations!==undefined) {
     labState.contest.stations=Number(stations);
     focus='[data-stations][aria-pressed=true]';
   } else if (seed!==undefined || button.hasAttribute('data-roll')) {
-    labState.contest.seed=seed==='0'||seed==='1'?Number(seed):2+Math.floor(Math.random()*999999998);
+    labState.contest.seed=[0,1,staggeredSeed].includes(Number(seed))?Number(seed):2+Math.floor(Math.random()*999999998);
     focus=seed?'[data-seed][aria-pressed=true]':'[data-roll]';
   } else return;
   stopCsma();
-  player.root.innerHTML=csmaLab();
+  player.root.innerHTML=csmaLab(player.rtsPage);
+  if (!player.rtsPage && !button.hasAttribute('data-reset')) {
+    csmaPlayer.watch=Math.min(player.watch,csmaPlayer.model.race.stations-1);
+    csmaPlayer.speed=player.speed;
+  }
+  if (view!==undefined) {
+    const e=player.model.race.events[player.index];
+    csmaPlayer.index=rtsAtTime(csmaPlayer.model.race,e.start+e.duration);
+    csmaPlayer.intro=false;
+    focus=`[data-view="${view}"]`;
+  }
   mountCsma();
   if (keyboard) player.root.querySelector(focus).focus({preventScroll:true});
 }
@@ -350,6 +521,6 @@ function csmaNotes() {
     ['为什么计数会停在原地？','多台终端共用同一个信道。听到其他终端发送时，剩余的时隙数会冻结。等交换结束，信道再次连续空闲满 DIFS 后，才从剩余值继续倒数。斜纹格里保留了当时的数值。'],
     ['碰撞以后为什么要扩大 CW？','如果两台终端总是同时重试，可能再次碰撞。示例中未收到确认时，CW 按 2 × (CW + 1) − 1 增大，从 15 到 31、63，最大为 1023。终端在 0 到 CW 之间重新抽取整数，收到确认后恢复到 15。'],
     ['没有收到 ACK 就一定发生了碰撞吗？','发送端只能知道确认没有按时到达。无线干扰、数据损坏或确认帧丢失也会造成超时。这里能看到所有终端的发送时刻，所以可以标出碰撞。Throughput 中单独选中的报文错误会叠加在竞争过程上。'],
-    ['这个示例简化了哪些细节？','采用 DCF 风格的单信道竞争，所有终端同时进入退避，彼此可听见。DIFS 取 34 μs，时隙取 9 μs，碰撞后统一等待 64 μs，再一起从 DIFS 开始。两种预设固定开局抽签，同槽碰撞还固定首次重抽。之后按链接中的随机种子取值。为便于比较，碰撞重试直到成功，忽略重试上限、EIFS、隐藏节点、捕获效应和不同业务优先级，速率与聚合沿用 Throughput 的教学参数。']
+    ['这个示例简化了哪些细节？','采用 DCF 风格的单信道竞争，所有终端同时进入退避，默认彼此可听见。通过 RTS/CTS 页可让 A、B 互为隐藏节点。DIFS 取 34 μs，时隙取 9 μs，碰撞后统一等待 64 μs，再一起从 DIFS 开始。预设固定开局抽签，同槽碰撞还固定首次重抽。之后按链接中的随机种子取值。为便于比较，碰撞重试直到成功，忽略重试上限、EIFS、捕获效应和不同业务优先级。']
   ],['dcf','ifs','cw']);
 }

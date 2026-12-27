@@ -2,26 +2,28 @@
 const syllabus = [
   ['discovery','6 GHz 发现','waves','终端去哪里找网络，在哪里收到线索？',['psc','rnr','fd','upr']],
   ['location','定位与测距','locate','怎样用信号的往返时间估算两台设备之间的距离？',['ftm']],
-  ['spectrum','信道与频谱','bandwidth','从选频到切换，看看接入点怎样使用信道。',['band6','bw320','dfs','csa','acs','band5','dual','bond','wide']],
-  ['access','网络与接入','home','从网络名称、速率集到终端接入和切换。',['bss','mbssid','legacy','compat','csma','roam']],
+  ['spectrum','信道与频谱','bandwidth','接入点可以根据干扰情况选择信道，换信道前可通过 CSA 通知终端。',['band6','bw320','dfs','csa','acs','band5','dual','bond','wide']],
+  ['access','网络与接入','home','从网络名称、速率集到终端接入和切换。',['bss','mbssid','legacy','compat','csma','rts','roam']],
   ['security','安全与认证','shield','区分身份认证、数据保护与管理帧保护。',['wpa2','wpa3','rsn','pmf']],
   ['spatial','天线与链路','layers','对照单链路、多链路和多条空间流。',['mlo','siso','mimo','mu','uhr']],
   ['resource','多用户调度','chip','设备如何分享频率、空间和时间？',['ofdma','mru','twt','mapc']],
   ['modulation','调制与编码','grid','观察扩频、子载波和星座图怎样承载比特。',['dsss','cck','ofdm','qam64','qam256','qam1024','qam4096']],
-  ['rate','速率与吞吐量','speed','从连接速率到应用吞吐量，看看报文聚合、确认和重传分别花了多少时间。',['mcs','gi','nss','phy','amsdu','ampdu','blockack','throughput']]
+  ['rate','速率与吞吐量','speed','固定物理层速率，对照聚合、确认和重传分别占用多少时间。',['mcs','gi','nss','phy','amsdu','ampdu','blockack','throughput']]
 ];
 
 // 简称、标题、原理、读图提示、关联的时间轴节点、检索别名
 const protocolTopics = {
-  csma: ['CSMA/CA','载波侦听与冲突避免','几台终端都想向同一个 AP 发数据。跟着每个时隙看，谁先数到零，谁要暂停，谁又会撞在一起？','终端通过物理载波侦听和虚拟载波侦听（NAV）判断信道忙闲。需要退避时，它从 0 到 CW 的整数中随机选一个，只在满足等待条件后的完整空闲时隙里递减。别的终端占用信道时，保留剩余计数。发送失败的一方扩大竞争窗口，重新抽取退避值。',['n','ac','ax','be'],'CSMA/CA CSMACA CSMA CA DCF 竞争窗口 CWmin CWmax 碰撞 冻结 随机退避 重传 ACK DIFS backoff contention 吞吐量'],
+  roam:['漫游','802.11k、v、r 与切换时延','终端决定何时换接入点。邻居报告可以缩小扫描范围，切换建议可以影响候选选择，快速过渡可以缩短重新接入的时间。','802.11k 的 Neighbor Report 列出候选 BSS 和信道。802.11v 的 BSS Transition Management（BTM）可向终端提出切换建议。802.11r 的 Fast BSS Transition（FT）要求双方支持兼容的安全配置和移动域。三者可分别使用，收到建议不能证明终端已经漫游。',['n','ac','ax','axe','be','bn'],'802.11k 802.11v 802.11r kvr 11k 11v 11r FT BTM 漫游断音 roam neighbor report 快速过渡'],
+  rts: ['RTS/CTS','隐藏节点与信道预约','A 和 B 都能听到 AP，却可能听不到彼此。比较开启和关闭 RTS/CTS 时的碰撞次数、预约开销和应用吞吐量。','RTS（请求发送）和 CTS（允许发送）是两种控制帧。发送方先按 CSMA/CA 竞争信道，赢得机会后发出 RTS。AP 回送 CTS，旁听到 CTS 的终端根据 Duration 更新网络分配向量（NAV），在预约期内推迟发送。RTS 也可能碰撞。实际网络中是否启用保护，还取决于帧长、设备策略和信道条件。',['legacy','n','ac','ax','be'],'RTS/CTS RTS CTS RTSCTS Request to Send Clear to Send 隐藏节点 隐藏终端 隐蔽站 Hidden Node Hidden Terminal 预约 虚拟载波侦听 NAV Duration 碰撞 吞吐量'],
+  csma: ['CSMA/CA','载波侦听与冲突避免','终端只在信道空闲时倒数。改变终端数量和初始退避值，逐时隙检查冻结、碰撞与重传。','终端通过物理载波侦听和虚拟载波侦听（NAV）判断信道忙闲。需要退避时，它从 0 到 CW 的整数中随机选一个，只在满足等待条件后的完整空闲时隙里递减。别的终端占用信道时，保留剩余计数。发送失败的一方扩大竞争窗口，重新抽取退避值。',['n','ac','ax','be'],'CSMA/CA CSMACA CSMA CA DCF 竞争窗口 CWmin CWmax 碰撞 冻结 随机退避 重传 ACK DIFS backoff contention 吞吐量'],
   throughput: ['Throughput','吞吐量与逐项损耗','同样的连接速率，应用每秒能收到多少数据？用同一批报文，逐项加入封装、信道等待、确认和重传，再看真正留给应用的部分。','吞吐量取决于统计哪些字节，以及传完这些字节用了多长时间。每台终端交付八份不重复的 MSDU。先算 MAC 层有效吞吐量，再只统计交给应用的载荷。选择 CSMA/CA 后，所有终端共享信道，合计吞吐量按整轮交付的总比特数除以总耗时计算。PHY Rate 已经计入调制、编码率和保护间隔，无需再次扣除。',['n','ac','ax','axe','be'],'Throughput Goodput PHY Rate 有效吞吐量 实际吞吐量 应用层 速率损耗 开销 UDP TCP ACK A-MSDU A-MPDU Block ACK 重传 丢包 空口效率'],
   amsdu: ['A-MSDU','报文聚合','把多个上层报文装进同一个 MAC 帧，能省下重复的帧头和确认。要是中间一个报文出错，其他报文还能留下吗？','MAC 从上层接收的每份数据叫 MSDU。A-MSDU 把多份 MSDU 放入同一个 MPDU 的帧体，共用外层 MAC 头、序列号和帧校验序列（FCS）。本例的发送端、接收端和业务标识 TID 相同。接收端看到 QoS Control 中的 A-MSDU Present 标志后，按子帧头逐份拆出数据。',['n','ac','ax','be'],'Aggregate MAC Service Data Unit A-MSDU 聚合帧 子帧 帧聚合 报文聚合 吞吐量 丢包 重传 FCS'],
   ampdu: ['A-MPDU','多帧聚合','一次占用信道，连续发送多个能单独校验的 MAC 帧。点选一个或多个出错位置，观察接收端留下了哪些帧、发送端需要补发哪些帧。','带有 MAC 头、帧体和 FCS 的完整帧叫 MPDU。A-MPDU 在每个 MPDU 前放置分隔符，让接收端在同一个物理层传输单元（PPDU）中找到各帧的边界。每帧独立校验，接收端用 Block ACK 一次报告多个序列号的接收状态。',['n','ac','ax','be'],'Aggregate MAC Protocol Data Unit A-MPDU 帧聚合 多帧聚合 报文聚合 Delimiter PPDU FCS 吞吐量 丢包 选择性重传'],
   blockack: ['Block ACK','块确认与选择性重传','接收端用一张位图告诉发送端哪些 MPDU 已经收到。点选出错的报文，看位图、补发队列和有效吞吐量一起变化。','这里假设双方已通过 ADDBA 为同一 TID 建立块确认会话，使用即时压缩块确认。位图从起始序列号 SSN 开始编号，位 i 对应 (SSN + i) mod 4096。在已发送的范围内，1 表示已确认，0 表示尚未确认。一个 MPDU 即使装有多个 MSDU，也只占一个确认位。',['n','ac','ax','be'],'BlockAck Block ACK BA BAR ADDBA 块确认 块应答 批量确认 压缩位图 bitmap 起始序列号 SSN 重传窗口 丢包 选择性重传 吞吐量'],
-  mcs: ['MCS','调制与编码方案','同样是 1024-QAM，为什么 MCS 11 比 MCS 10 快？选一个档位，看看每个星座点能表示多少比特，又有多少用来纠错。','MCS 是调制方式与编码率的组合索引。提高调制阶数会让星座点靠得更近，提高编码率则会减少纠错冗余。信道条件变差时，发送端可以降低 MCS，减少重传。这里展示 Wi-Fi 6 和 Wi-Fi 7 的常规档位，不含双载波调制或重复传输。',['ax','axe','be'],'Modulation and Coding Scheme MCS 0 MCS 11 MCS 13 BPSK QPSK QAM 码率 编码率 星座图'],
+  mcs: ['MCS','调制与编码方案','MCS 10 和 11 都采用 1024-QAM。切换两档，对比编码率、每符号信息量和理论速率。','MCS 是调制方式与编码率的组合索引。提高调制阶数会让星座点靠得更近，提高编码率则会减少纠错冗余。信道条件变差时，发送端可以降低 MCS，减少重传。这里展示 Wi-Fi 6 和 Wi-Fi 7 的常规档位，不含双载波调制或重复传输。',['ax','axe','be'],'Modulation and Coding Scheme MCS 0 MCS 11 MCS 13 BPSK QPSK QAM 码率 编码率 星座图'],
   gi: ['GI','保护间隔','同一份信号沿不同路径到达，晚到的回波可能混入下一个符号。改变保护间隔，观察接收机在哪一段时间取样，以及速率如何变化。','发送端把有效符号的末尾复制到开头，形成循环前缀（CP）。接收机跳过前缀，对后面 12.8 μs 的信号做 FFT。只要取样窗口内的各条路径都来自同一符号，延迟的副本就相当于这个符号的循环移位。',['ax','axe','be'],'Guard Interval GI 循环前缀 CP FFT 多径 回波 保护时间 符号间干扰 ISI'],
-  nss: ['NSS','空间流数量','接入点有四条发射链，手机就能同时收四条数据流吗？调整收发两端的能力和信道条件，看看八份数据需要分几轮发送。','NSS 表示同一时间、同一频率资源上传输的独立数据流数。发送端可以把一条流加权后送到多根天线。接收端要从叠加信号中分离多条流，还需要足够多的独立信道。这里看单个用户，MU-MIMO 则可以把空间流分给不同用户。',['n','ac','ax','axe','be'],'Number of Spatial Streams SS 空间流数 射频链 MIMO 信道秩 1x1 2x2 4x4'],
-  phy: ['PHY Rate','物理层速率计算器','设备显示的 1201 Mbps 是怎么算出来的？选择一组链路参数，看看每个 OFDM 符号能传多少数据，再除以发送它所需的时间。','这里计算单链路、单用户占用完整连续信道时的数据字段速率，假设各流采用相同 MCS，不使用打孔、双载波调制或重复传输。前导码、帧头、信道竞争、确认和重传都会占用空口时间，因此应用吞吐量通常更低。',['ax','axe','be'],'PHY Rate 速率计算器 协商速率 连接速率 链路速率 理论速率 吞吐量 MCS GI NSS HE EHT Mbps 1201'],
+  nss: ['NSS','空间流数量','并行流数受收发链和信道条件共同限制。固定 AP 四条发射链，减少终端接收链，对比八份数据的发送轮数。','NSS 表示同一时间、同一频率资源上传输的独立数据流数。发送端可以把一条流加权后送到多根天线。接收端要从叠加信号中分离多条流，还需要足够多的独立信道。这里看单个用户，MU-MIMO 则可以把空间流分给不同用户。',['n','ac','ax','axe','be'],'Number of Spatial Streams SS 空间流数 射频链 MIMO 信道秩 1x1 2x2 4x4'],
+  phy: ['PHY Rate','物理层速率计算器','将每个 OFDM 符号的信息量除以符号时长，得到物理层速率。保持其他参数不变，切换带宽或保护间隔，复算默认的 1201 Mbps。','这里计算单链路、单用户占用完整连续信道时的数据字段速率，假设各流采用相同 MCS，不使用打孔、双载波调制或重复传输。前导码、帧头、信道竞争、确认和重传都会占用空口时间，因此应用吞吐量通常更低。',['ax','axe','be'],'PHY Rate 速率计算器 协商速率 连接速率 链路速率 理论速率 吞吐量 MCS GI NSS HE EHT Mbps 1201'],
   ofdm: ['OFDM','正交频分复用','把一串数据分给许多子载波，让它们在同一个符号里并行传输。相邻子载波的频谱会重叠，接收机如何分开它们？','发送端先把比特映射成星座点，用 IFFT 把各子载波合成时域波形，再加上循环前缀。接收端去掉前缀，用 FFT 取回各频点的符号，并借助导频跟踪相位变化。OFDMA 进一步规定哪些子载波交给哪些用户。',['ax'],'Orthogonal Frequency Division Multiplexing FFT IFFT 子载波 正交 导频 保护间隔 GI 循环前缀 CP 频偏 多径 干扰'],
   ofdma: ['OFDMA','正交频分多址','把 OFDM 的子载波按规则组成资源单元（RU）。接入点可以把不同 RU 分给多台终端，让它们在同一段时间里各用一部分频率。','许多终端都只有短报文时，一次调度可以省去多次单独传输的开销。只有一个大文件要传时，整段信道给一个用户可能更合适。划分 RU 本身不会提高单流峰值，实际收益还取决于填充、触发和确认开销。',['be'],'Orthogonal Frequency Division Multiple Access RU Resource Unit 资源单元 HE-SIG-B Basic Trigger 触发帧 HE TB PPDU 上行 下行 OFDMA RA UORA 随机接入 MCS 速率'],
   mu: ['MU-MIMO','多用户多输入多输出','两台终端可以在同一时刻、同一组子载波上传输不同数据。接入点利用它们到各根天线的信道差异，把不同用户的空间流分开。','Wi-Fi 5 引入下行 MU-MIMO，Wi-Fi 6 增加上行 MU-MIMO。下行由接入点在发送前做预编码，上行由接入点在接收时分离信号。可用空间流数还受射频链数、终端能力和信道独立性限制。',['ax','axe','be'],'Multi User MIMO MUMIMO 多用户 空间复用 波束成形 Beamforming Sounding 信道探测 CSI NDPA NDP BFRP 反馈 预编码 MU-RTS 上行 下行 空间流 HE MU PPDU SU-MIMO'],
@@ -54,6 +56,8 @@ const courseOrder = syllabus.flatMap(section => section[4]);
 const stageTopics = id => timeline.filter(g=>g.features.includes(id) || protocolTopics[id]?.[4].includes(g.id));
 
 const reading = {
+  hidden: ['INET · 隐藏节点实验','https://inet.omnetpp.org/docs/showcases/wireless/hiddennode/doc/index.html'],
+  duration: ['IEEE 802.11 工作组 · RTS 与 CTS 帧格式','https://www.ieee802.org/11/Documents/DocumentArchives/1996_docs/1196079R2_scan.pdf#page=4'],
   dcf: ['DCF 信道接入','https://www.nsnam.org/docs/models/html/wifi-design.html'],
   cw: ['竞争窗口与退避计数','https://github.com/nsnam/ns-3-dev-git/blob/master/src/wifi/model/txop.cc'],
   ifs: ['IEEE 802.11 帧间隔示例','https://www.ieee802.org/1/files/public/docs2008/avb-phkl-802-11-qos-overview-0811-1.pdf#page=7'],

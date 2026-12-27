@@ -1,0 +1,119 @@
+// This index describes changes, independently of the timeline's three hotspots.
+// The topic ID and its model stay unique across every route.
+const generationGuide={
+  n:{name:'Wi-Fi 4',standard:'802.11n',summary:'一个终端可同时接收多条空间流。合并相邻信道增加带宽，聚合报文分摊每次发送的固定开销。',
+    first:['mimo','bond','amsdu','ampdu','mcs','nss'],enhanced:['gi','blockack']},
+  ac:{name:'Wi-Fi 5',standard:'802.11ac',summary:'5 GHz 支持 80 MHz、可选 160 MHz 和 256-QAM。下行 MU-MIMO 让 AP 同时向多台终端发送数据。',
+    first:['wide','qam256','mu'],enhanced:['mimo','ampdu','mcs','nss']},
+  ax:{name:'Wi-Fi 6',standard:'802.11ax',summary:'OFDMA 按频率分配资源。MU-MIMO 增加上行方向，AP 也可以同时接收多台终端的数据。TWT 把约定唤醒的机制带到更多网络。',
+    first:['ofdma','qam1024'],enhanced:['mu','twt','gi','mbssid','mcs']},
+  axe:{name:'Wi-Fi 6E',standard:'802.11ax',summary:'沿用 Wi-Fi 6 的物理层，扩展到 6 GHz。先用 PSC 缩小扫描范围，结合低频段 RNR 和目标信道上的发现帧寻找网络。',
+    first:['band6','psc','upr'],enhanced:['rnr','fd','mbssid']},
+  be:{name:'Wi-Fi 7',standard:'802.11be',summary:'多链路操作把多条链路纳入同一次连接。320 MHz 扩展带宽，4096-QAM 提高每个符号的比特数，Multi-RU 允许一个用户使用多个资源单元。',
+    first:['mlo','bw320','qam4096','mru'],enhanced:['ofdma','mcs','ampdu']},
+  bn:{name:'Wi-Fi 8',standard:'P802.11bn',summary:'研究重点是减少丢包和偶发长延迟。多 AP 协同示例用简化时隙解释思路，具体行为须以正式标准为准。',
+    first:['uhr','mapc'],enhanced:[],draft:true}
+};
+const sharedMechanisms=['bss','roam','csma','rts','phy','throughput','ofdm','siso','qam64','acs','dfs','csa','band5','dual','rsn','wpa2','legacy','compat','dsss','cck'];
+// Companion amendments and security profiles are not inventions of a PHY generation.
+const companionTopics={n:['pmf'],ac:['ftm'],ax:['wpa3']};
+const generationKeys=Object.keys(generationGuide);
+const generationRefs={
+  n:['IEEE 802.11n-2009','https://standards.ieee.org/ieee/802.11n/3952/'],
+  ac:['IEEE 802.11ac-2013','https://standards.ieee.org/ieee/802.11/4473/'],
+  ax:['IEEE 802.11ax-2021','https://standards.ieee.org/ieee/802.11ax/7180/'],
+  axe:['Wi-Fi Alliance · 6E 认证公告',sources[4][2]],
+  be:['IEEE 802.11be-2024','https://standards.ieee.org/ieee/802.11be/7516/']
+};
+const scenarioIds=['packets','airtime','users','discovery','roam','sleep','dense','slow'];
+const catalogTitle=key=>generationGuide[key]?.name||'技术图谱';
+const draftNotice='<a href="https://www.ieee802.org/11/email/stds-802-11-tgbn/msg06422.html" target="_blank" rel="noopener noreferrer">IEEE TGbn · D2.2 发布通知 ↗</a> · 2026-12-26 核对。版本信息仅用于说明制定进度。';
+function generationGroups(key) {
+  const g=generationGuide[key],earlier=[];
+  for (const id of generationKeys) {
+    if (id===key) break;
+    earlier.push(...generationGuide[id].first,...generationGuide[id].enhanced);
+  }
+  const seen=new Set();
+  const rows=[[g.draft?'草案研究方向':'首次引入',g.first],['本代增强',g.enhanced],['继续沿用',earlier],
+    ['通用',sharedMechanisms.concat(generationKeys.slice(0,generationKeys.indexOf(key)+1).flatMap(k=>companionTopics[k]||[]))]];
+  return rows.map(([label,ids])=>[label,ids.filter(id=>!seen.has(id)&&seen.add(id))]).filter(([,ids])=>ids.length);
+}
+function readCatalog(hash) {
+  const [,route,key,...flags]=hash.split('/');
+  const gen=route==='gen'&&Object.hasOwn(generationGuide,key)?key:'';
+  const section=route==='group'?syllabus.find(t=>t[0]===key):null;
+  const path=route==='path'?Math.max(0,scenarioIds.indexOf(key)):0;
+  const filters=route==='all'?[key,...flags]:flags;
+  return {gen,section,path,beacon:filters.includes('beacon'),compact:filters.includes('compact')};
+}
+function catalogHash({gen,section,path,beacon,compact}) {
+  const base=gen?'gen/'+gen:section?'group/'+section[0]:path?'path/'+scenarioIds[path]:beacon||compact?'all':'';
+  return ['#features',base,beacon?'beacon':'',compact?'compact':''].filter(Boolean).join('/');
+}
+function catalogIds(state) {
+  return state.gen?generationGroups(state.gen).flatMap(([,ids])=>ids):state.section?.[4]||courseOrder;
+}
+function catalogHeader(state) {
+  const {gen,section,path,beacon,compact}=state,g=generationGuide[gen];
+  const ids=catalogIds(state),count=ids.filter(id=>beaconTopics.has(id)).length;
+  const links=[['','按主题'],...generationKeys.map(k=>[k,generationGuide[k].name])];
+  const nav=section?'':`<nav class="gen-select" aria-label="按代际查找">${links.map(([id,title])=>
+    `<a href="${catalogHash({...state,gen:id,path:0})}" ${id===gen?'aria-current="page"':''}>${title}</a>`).join('')}</nav>`;
+  const intro=g?`<section class="gen-intro"><h2>${g.name} · ${g.standard}${g.draft?' · 草案':''}</h2>
+    <p>${g.summary}</p><small>${g.draft?draftNotice:`按相邻代际比较。设备是否支持各项功能需单独核对。 <a target="_blank" rel="noopener noreferrer" href="${generationRefs[gen][1]}">${generationRefs[gen][0]} ↗</a>`}</small></section>`:section?'':`<section class="lead-course">
+    <div class="path-select" role="group" aria-label="选择使用场景">${studyPaths.map(([title],i)=>`<button data-path="${i}" aria-pressed="${i===path}">${title}</button>`).join('')}</div>
+    <div class="path-content" aria-live="polite">${pathContent(path)}</div>
+    <div class="lead-art" aria-hidden="true"><span class="device sprite-6" style="--x:0%;--y:100%"></span>${icon('waves',105)}</div>
+  </section>`;
+  return nav+intro+`<div class="library-controls"><div class="explore-picks" role="group" aria-label="筛选演示">
+    <button data-library="all" aria-pressed="${!beacon}">全部 ${ids.length}</button>
+    ${count&&count<ids.length||beacon?`<button data-library="beacon" aria-pressed="${beacon}">Beacon 对照 ${count}</button>`:''}
+    </div><button data-explore="list" aria-pressed="${compact}">${icon('layers',16)}紧凑列表</button></div>`;
+}
+function generationCards(key) {
+  return generationGroups(key).map(([label,ids])=>`<section class="topic-group">
+    <header><h2>${label}</h2></header><div class="topic-grid">${ids.map(id=>lessonCard(id,key)).join('')}</div>
+  </section>`).join('');
+}
+function generationCaption(id,gen) {
+  if (id==='mu'&&gen) return gen==='ac'?'下行 MU-MIMO · AP 同时发送':'上下行 MU-MIMO · 多终端并发';
+  if (gen==='n'&&id==='bond') return '40 MHz · 绑定两个 20 MHz 信道';
+  if (gen==='ac'&&id==='wide') return '80 / 160 MHz 信道';
+  if (gen==='n'&&id==='mimo') return '单用户 MIMO';
+  return features[id][1];
+}
+function filterCatalog(state) {
+  const el=app.querySelector('.catalog');
+  if (!el) return;
+  el.dataset.origin=state.gen||state.path||state.beacon||state.compact?catalogHash(state):'';
+  for (const group of el.querySelectorAll('.topic-group')) {
+    for(const card of group.querySelectorAll('.topic-card')) {
+      card.hidden=state.beacon&&!beaconTopics.has(card.hash.split('/')[1]);
+    }
+    group.hidden=!group.querySelector('.topic-card:not([hidden])');
+  }
+  el.querySelector('.no-results').hidden=!!el.querySelector('.topic-card:not([hidden])');
+  el.classList.toggle('compact',state.compact);
+}
+function saveCatalog(change) {
+  const state={...readCatalog(location.hash),...change};
+  history.replaceState(null,'',catalogHash(state));
+  filterCatalog(state);
+  app.querySelectorAll('.gen-select a').forEach((a,i)=>a.href=catalogHash({...state,gen:generationKeys[i-1]||'',path:0}));
+}
+// A canonical lesson link stays shareable. Its breadcrumb remembers the list
+// used to enter it without appending a filter to the lesson's numeric arguments.
+let catalogOrigin='';
+function catalogReturn() {
+  if (!catalogOrigin) return '<a href="#features">技术图谱</a>';
+  const {gen,section,path,beacon}=readCatalog(catalogOrigin);
+  const title=gen?catalogTitle(gen):section?.[1]||studyPaths[path]?.[0];
+  return `<a href="${catalogOrigin}">${icon('left',13)} ${title}${beacon?' · Beacon':''}</a>`;
+}
+function searchRoutes() {
+  return [
+    ...generationKeys.map(key=>['代际目录',generationGuide[key].name+' 技术',generationGuide[key].standard,`href="#features/gen/${key}" data-dismiss`,'按代际查找']),
+    ...studyPaths.map(([name,question],i)=>['使用场景',name,question,`href="#features/path/${scenarioIds[i]}" data-dismiss`,''])
+  ];
+}

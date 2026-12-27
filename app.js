@@ -107,12 +107,14 @@ function timelinePage() {
       <div class="wrap track-head">
         <h2>${icon('timeline',24)}演进时间轴</h2>
         <span class="counter" aria-live="polite"></span>
+        <button class="chart-toggle" data-explore="trend" aria-label="规格趋势" aria-expanded="false">${icon('speed',17)}<span>规格趋势</span></button>
         <div class="controls">
           <button class="play" data-action="play"></button>
           <button class="round" data-action="prev" aria-label="上一代" title="上一代 (←)">${icon('left',19)}</button>
           <button class="round" data-action="next" aria-label="下一代" title="下一代 (→)">${icon('right',19)}</button>
         </div>
       </div>
+      <div class="wrap trend-view" hidden></div>
       <div class="track-scroll wrap">
         <div class="track-items" style="--count:${timeline.length}">
           ${timeline.map(g => `<button data-era="${g.id}" class="era" aria-label="${g.year} ${g.name}">
@@ -148,6 +150,7 @@ function showEra(g, animate = true) {
   app.querySelectorAll('.era').forEach(button => {
     button.setAttribute('aria-pressed', button.dataset.era === g.id);
   });
+  refreshTrend();
   revealSelection(animate);
   if (animate) history.replaceState(null, '', '#timeline/' + g.id);
 }
@@ -193,7 +196,7 @@ function togglePlay() {
 function libraryTitle(title, subtitle) {
   return `<div class="page-heading"><h1>${title}</h1><p>${subtitle}</p></div>`;
 }
-function comparePage() {
+function comparePage(differences=false) {
   const pair = compareIds.map(byId);
   const specs = [
     ['节点年份',g=>g.year], ['IEEE 标准',g=>g.standard], ['单链路峰值',g=>g.rate],
@@ -204,8 +207,9 @@ function comparePage() {
     const [a,b] = pair.map(get);
     return `<tr class="${a !== b?'diff':''}"><th scope="row">${label}</th><td>${a}</td><td>${b}</td></tr>`;
   }).join('');
-  app.innerHTML = `<section class="wrap subpage compare-page">
+  app.innerHTML = `<section class="wrap subpage compare-page${differences?' differences':''}">
     ${libraryTitle('代际对比','选择任意两个时间节点，对照无线规格和代表性技术。')}
+    ${compareControls(pair,differences)}
     <div class="compare-box">
       <table><thead><tr><th scope="col"><button class="btn secondary" data-action="swap">${icon('swap',18)} 交换<span>位置</span></button></th>
       ${pair.map((g,i)=>`<th scope="col">${sprite(g)}<div class="select-wrap"><select data-compare="${i}" aria-label="选择第 ${i+1} 项标准">${timeline.map(t=>`<option value="${t.id}" ${t===g?'selected':''}>${t.name}</option>`).join('')}</select>${icon('down',17)}</div></th>`).join('')}
@@ -221,6 +225,7 @@ function branchesPage() {
     ${libraryTitle('应用分支','从家庭到车联网，四种使用场景带来了不同的无线设计。')}
     <div class="branch-nav">${branches.map(t=>`<button data-branch="${t.id}" aria-pressed="${b===t}">${icon(t.icon,22)}${t.name}</button>`).join('')}</div>
     <div class="branch-intro"><h2>${b.headline}</h2><p>${b.intro}</p></div>
+    ${branchStudy(b)}
     ${!b.rows ? `<div class="home-grid">${timeline.map(g=>`<a href="#timeline/${g.id}">${sprite(g)}<div><strong>${g.name}</strong><small>${g.title}</small></div>${icon('external',16)}</a>`).join('')}</div>` :
     `<div class="branch-rows">${b.rows.map(([code,title,bands,width,summary])=>`<article><div><h3>${code}</h3><b>${title}</b></div><dl><dt>工作频段</dt><dd>${bands}</dd></dl><dl><dt>信道带宽</dt><dd>${width}</dd></dl><p>${summary}</p></article>`).join('')}</div>`}
   </section>`;
@@ -284,7 +289,8 @@ function searchPanel() {
   const results = panel.querySelector('.results');
   const index = [
     ...timeline.map(g=>['演进历程',g.name,g.year+' · IEEE '+g.standard,`href="#timeline/${g.id}" data-dismiss`,g.title+' '+(g.id==='ab'?'802.11b':'')]),
-    ...courseOrder.map(id=>[features[id][2],features[id][0],features[id][1],`href="#features/${id}" data-dismiss`,[id,protocolTopics[id]?.[5],beaconTopics.has(id)?'Beacon 信标':''].join(' ')]),
+    ...courseOrder.map(id=>[features[id][2],features[id][0],features[id][1]+(caseIndex[id]?' · '+caseIndex[id][1]:''),`href="#features/${id}" data-dismiss`,[id,protocolTopics[id]?.[5],caseIndex[id]?.[2],observationNotes[id][0],beaconTopics.has(id)?'Beacon 信标':''].join(' ')]),
+    ...searchRoutes(),
     ...branches.map(b=>['应用分支', b.name, b.rows?.map(r=>r[0]).join(' · ') || b.headline, `href="#branches/${b.id}" data-dismiss`,b.rows?.flat().join(' ') || ''])
   ];
   const normalize = v => v.toLowerCase().replace(/[\s.‑-]/g,'');
@@ -310,9 +316,14 @@ function searchPanel() {
 const render = {timeline: timelinePage, features: featuresPage, compare: comparePage, branches: branchesPage};
 function route() {
   stopCsma();
+  stopMu();
   stopPlay();
   if (panel.open) panel.close();
   const [name,id] = location.hash.slice(1).split('/');
+  if (name!=='features') catalogOrigin='';
+  else if (app.querySelector('.catalog')&&Object.hasOwn(chapters,id)) {
+    catalogOrigin=app.querySelector('.catalog').dataset.origin||'';
+  }
   page = Object.hasOwn(render,name) ? name : 'timeline';
   if (page==='timeline' && byId(id)) current = byId(id);
   if (page==='branches') branch = branches.find(b=>b.id===id) || branches[0];
@@ -330,7 +341,7 @@ function route() {
 }
 function updateCompare() {
   history.replaceState(null, '', '#compare/'+compareIds.join(','));
-  comparePage();
+  comparePage(!!app.querySelector('.compare-page.differences'));
 }
 const actions = {
   play:togglePlay, next:()=>step(1), prev:()=>step(-1),

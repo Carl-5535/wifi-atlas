@@ -18,7 +18,7 @@ const timeline = [
   },
   {
     id: 'g', name: '802.11g', year: '2003', standard: '802.11g', art: 2, device: '单天线家用路由器',
-    title: '让老设备也能接入新网络',
+    title: '2.4 GHz 支持 54 Mbps 和旧设备共存',
     intro: '802.11g 把 54 Mbps 的高速传输带回 2.4 GHz 频段。家里换了新路由器，原先使用 802.11b 的电脑依然可以联网。',
     rate: '54 Mbps', width: '20 MHz', bands: '2.4', modulation: '64-QAM', antennas: 'SISO',
     features: ['ofdm', 'compat', 'qam64']
@@ -32,7 +32,7 @@ const timeline = [
   },
   {
     id: 'ac', name: 'Wi-Fi 5', year: '2013', standard: '802.11ac', art: 4, device: '三天线千兆路由器',
-    title: '无线速率进入千兆时代',
+    title: '宽信道和 256-QAM 提高单链路速率',
     intro: '5 GHz 频段的宽信道和更高阶调制让无线传输突破千兆。后续设备还可以同时给多台终端发送数据，减少排队等待。',
     rate: '6.9 Gbps', width: '160 MHz', bands: '5', modulation: '256-QAM', antennas: '下行 MU-MIMO',
     features: ['mu', 'wide', 'qam256'],
@@ -40,7 +40,7 @@ const timeline = [
   },
   {
     id: 'ax', name: 'Wi-Fi 6', year: '2019', standard: '802.11ax', art: 5, device: '多天线高密度接入路由器',
-    title: '在人多的地方也能高效连接',
+    title: '用 OFDMA 同时服务多台设备',
     intro: '一条信道可以分成若干小块，同时分配给不同设备。在办公室、车站等繁忙场所，发一条短消息也不必独占整条信道。',
     rate: '9.6 Gbps', width: '160 MHz', bands: '2.4 / 5', modulation: '1024-QAM', antennas: '上下行 MU-MIMO',
     features: ['ofdma', 'qam1024', 'twt'],
@@ -56,16 +56,16 @@ const timeline = [
   },
   {
     id: 'be', name: 'Wi-Fi 7', year: '2024', standard: '802.11be', art: 7, device: '四天线三频无线路由器',
-    title: '迈入多链路时代',
-    intro: '借助多链路操作（MLO），设备能同时使用多个频段。当一条链路拥堵时，数据可以走另一条，减少等待。',
+    title: 'Wi-Fi 7 支持在一次连接中使用多条链路',
+    intro: '多链路操作（MLO）允许设备在多条链路间分配数据。一条链路拥堵时，另一条可用链路有机会减少等待。能否同时收发取决于双方的无线能力。',
     rate: '23 Gbps', width: '320 MHz', bands: '2.4 / 5 / 6', modulation: '4096-QAM', antennas: '上下行 MU-MIMO',
     features: ['mlo', 'bw320', 'qam4096', 'mru'],
     note: '按海报的 8 条空间流和 320 MHz 信道估算，单链路理论峰值约为 23 Gbps。实际终端的空间流通常更少，320 MHz 还需要当地开放相应的 6 GHz 频谱。'
   },
   {
     id: 'bn', name: 'Wi-Fi 8', year: '未来', standard: 'P802.11bn', art: 8, device: '未来无线接入点概念设计',
-    title: '让连接更可靠',
-    intro: '研发中的 Wi-Fi 8 关注信号变弱、网络拥堵和移动切换时的体验。走动中开视频会议，如何让偶尔出现的长时间卡顿更少？',
+    title: 'Wi-Fi 8 研究如何减少丢包和长延迟',
+    intro: '平均时延相同，少数迟到的报文仍会打断通话。P802.11bn 正在研究复杂网络下的可靠性，所列机制和参数仍可能变化。',
     rate: '待定', width: '320 MHz', bands: '2.4 / 5 / 6', modulation: '4096-QAM', antennas: 'MU-MIMO',
     features: ['uhr', 'mapc', 'roam'], draft: true,
     note: '802.11bn 仍在制定中。频段和参数仅展示研究方向及海报中的预期配置，最终以正式标准为准。'
@@ -99,7 +99,7 @@ const features = {
 };
 
 const branches = [
-  { id: 'home', icon: 'home', name: '家庭与办公', headline: '从一台电脑到满屋的设备', intro: '家用与办公网络沿着提高速率、容纳更多终端、降低时延的方向演进。沿时间轴可以逐一查看每代的变化。' },
+  { id: 'home', icon: 'home', name: '家庭与办公', headline: '多台终端共享信道和接入时间', intro: '终端同时开始下载时，需要竞争同一条信道。接入点也可以在一次发送中安排多个用户，缩短排队时间。' },
   { id: 'iot', icon: 'chip', name: '物联网', headline: '让远处的传感器也能联网', intro: '抄表和农业监测常常只需要传送少量数据。低于 1 GHz 的频段为更远的覆盖距离提供了另一种选择。', rows: [
     ['802.11af', '电视白频谱', '低于 1 GHz', '6 / 7 / 8 MHz', '利用当地许可范围内空闲的电视频道开展无线通信。'],
     ['802.11ah', 'Wi-Fi HaLow', '低于 1 GHz', '1 至 16 MHz', '以较窄的信道支持远距离、低功耗的设备连接。']

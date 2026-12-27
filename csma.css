@@ -131,3 +131,69 @@
   .csma-legend{gap:4px 7px}
   .csma-options .choice-row button{padding-inline:2px}
 }
+
+/* Keep the selected station visible across the countdown and the event table. */
+[data-lesson=csma] .csma-options{padding:0 var(--edge) 13px}
+[data-lesson=csma] .rts-context{margin:0 var(--edge) 12px}
+[data-lesson=csma] .csma-board{background:#f5f5f0;padding:15px var(--edge)}
+[data-lesson=csma] .csma-now p{margin:3px 0 8px}
+.csma-counters{display:grid;grid-template-columns:repeat(var(--stations),minmax(0,1fr));gap:10px}
+.csma-counters button{--status:#226a60;--tint:#dceee7;background:white;border-radius:10px;border:1px solid #dbddd5;padding:12px 9px;display:grid;grid-template-areas:"dial name" "dial phase";justify-content:center;text-align:left;gap:4px 12px;min-width:0;align-items:center}
+.csma-counters button:hover{border-color:#e99167}
+.csma-counters button[aria-pressed=true]{border-color:#eb6f37;box-shadow:0 0 0 1px #eb6f37}
+.csma-counters [data-phase=clash]{--status:#b53f15;--tint:#fbe1ce}
+.csma-counters :is([data-phase=held],[data-phase=drawn]){--status:#515e9d;--tint:#e4e9f8}
+.csma-counters [data-phase=ready]{--status:#a05a10;--tint:#feecc8}
+.csma-counters :is([data-phase=frozen-count],[data-phase=done]){--status:#565d5b;--tint:#e7eae6}
+.csma-dial{grid-area:dial;position:relative;width:56px;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:conic-gradient(var(--status) var(--arc),var(--tint) 0)}
+.csma-dial:before{content:'';position:absolute;inset:5px;background:white;border-radius:50%}
+.csma-dial strong{position:relative;font:700 21px var(--mono);color:var(--status)}
+.csma-counters [data-phase=clash] .csma-dial:before{background:var(--status)}
+.csma-counters [data-phase=clash] strong{color:white}
+.csma-counters [data-phase=frozen-count] .csma-dial:before{background:repeating-linear-gradient(135deg,#fff 0 5px,#edf0ed 5px 8px)}
+.csma-identity{grid-area:name;display:flex;align-items:center;gap:4px;font:700 18px var(--mono);align-self:end}
+.csma-identity small{font:12px var(--mono);color:var(--muted);margin-left:3px}
+.csma-phase{grid-area:phase;font-size:13px;font-weight:600;color:var(--status);align-self:start}
+.csma-watch{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 10px;font-size:13px;margin:8px 0;color:#464f4b;font-variant-numeric:tabular-nums}
+.csma-watch button{font-size:13px;min-height:30px;font-weight:600;gap:3px;color:var(--teal)}
+.csma-watch button:hover{text-decoration:underline;text-underline-offset:3px}
+[data-lesson=csma] .csma-timeline{padding:6px 9px 9px;border:1px solid #d9ddd5;border-radius:10px;background:#fff}
+[data-lesson=csma] .csma-timeline span,[data-lesson=csma] .csma-lanes div{height:37px}
+.csma-timeline .csma-lanes div[data-watched]{border-left:3px solid var(--orange);color:var(--rust);background:#fff3e9}
+.csma-timeline span[data-watched]{box-shadow:inset 0 -3px 0 #f38545}
+.csma-timeline button[aria-current=step]{background:#263632}
+.csma-timeline button[aria-current=step] span[data-watched]{box-shadow:inset 0 -3px 0 #ff995f}
+[data-lesson=csma] .csma-legend{margin:9px 0 12px}
+[data-lesson=csma] .csma-jumps{gap:4px 10px;margin-top:9px}
+[data-lesson=csma] .csma-jumps button{padding:4px 5px;border-radius:4px}
+[data-lesson=csma] .csma-jumps button[aria-current=step]{background:#ffe1d0}
+@container (max-width:930px){
+  .csma-counters{gap:7px}
+  .csma-counters button{gap:4px 8px;padding:10px 5px}
+  .csma-counters .csma-dial{width:46px}
+  .csma-counters .csma-dial strong{font-size:18px}
+  .csma-identity svg{display:none}
+  .csma-identity small{margin:0;font-size:11px}
+}
+@container (max-width:750px){
+  .csma-counters button{grid-template-areas:"name" "dial" "phase";justify-items:center;padding:7px 2px}
+  .csma-identity{font-size:15px}
+  .csma-phase{font-size:12px;text-align:center}
+  [data-lesson=csma] .csma-timeline{padding:4px}
+}
+@container (max-width:480px){
+  [data-lesson=csma] .csma-board{padding:14px 10px}
+  .csma-identity small{display:none}
+  .csma-counters{gap:5px}
+  .csma-counters .csma-dial{width:clamp(36px,12cqi,46px)}
+  .csma-counters .csma-dial:before{inset:3px}
+  .csma-counters .csma-dial strong{font-size:14px}
+  .csma-phase{font-size:11px;line-height:1.3}
+  .csma-watch,.csma-watch button{font-size:12px}
+  .csma-watch button{margin-left:auto}
+  [data-lesson=csma] .csma-timeline b{font-size:11px}
+  [data-lesson=csma] .csma-timeline button{padding-inline:1px}
+  [data-lesson=csma] .csma-lanes{flex-basis:44px}
+  [data-lesson=csma] .csma-lanes small{font-size:10px}
+  [data-lesson=csma] .csma-legend{gap:5px 10px}
+}

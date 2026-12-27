@@ -133,9 +133,11 @@
 .neighbor-map section.missing span:after{display:none}
 .neighbor-map section:not(.missing) strong{color:var(--hot)}
 .neighbor-map small,.paths small,.bss-cards small{color:var(--muted);font-size:13px}
-.time-strip{position:relative;height:89px;border-bottom:1px solid var(--ink);margin:0 16px 33px}
-.time-strip i{position:absolute;bottom:0;width:7px;background:var(--ink);height:75px;border-radius:2px 2px 0 0;transform:translateX(-50%)}
-.time-strip i.pulse{background:var(--orange);height:29px}
+.time-strip{position:relative;height:89px;border-bottom:1px solid var(--ink);margin:0 0 33px}
+.time-strip i{position:absolute;bottom:0;width:26px;height:75px}
+.time-strip i:before{content:"";position:absolute;top:0;left:10px;bottom:0;width:6px;background:var(--ink);border-radius:2px 2px 0 0}
+.time-strip i.pulse{height:29px}
+.time-strip i.pulse:before{background:var(--orange)}
 .time-strip i.p2{height:51px}
 .time-strip small{position:absolute;bottom:-23px;left:50%;transform:translateX(-50%);font:13px var(--mono)}
 .steps,.blocks,.bss-cards,.rsn>div{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}

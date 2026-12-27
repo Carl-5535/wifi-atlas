@@ -158,9 +158,9 @@ function giLesson() {
     <div class="scope-line"><span>完整数据符号</span><span>物理层速率</span></div>
     ${guardTimes.map(t=>{
       const config={...labState,gi:t};
-      return `<div class="guard-row ${t===gi?'chosen':''}">
-        <b>${t} μs</b><div><i style="width:${100*t/16}%"></i><span>12.8 μs</span></div>
-        <span>${phyRate(config).symbol.toFixed(1)} μs</span><strong>${rateText(config)}</strong></div>`;
+      return `<button class="guard-row ${t===gi?'chosen':''}" data-rate-gi="${t}" aria-pressed="${t===gi}">
+        <b>${t} μs</b><span class="guard-bar"><i style="width:${100*t/16}%"></i><span>12.8 μs</span></span>
+        <span>${phyRate(config).symbol.toFixed(1)} μs</span><strong>${rateText(config)}</strong></button>`;
     }).join('')}
   </div>`;
   const {symbol}=phyRate(labState);
@@ -222,8 +222,8 @@ function phyDisplay() {
     </div>
     <div class="phy-widths">
       <div class="scope-line"><span>只改变带宽 · MHz</span><span>Mbps</span></div>
-      ${widths.map(w=>`<div class="${w===bw?'chosen':''}"><b>${w}</b><span><i style="width:${100*fullBandTones[w]/fullBandTones[widths.at(-1)]}%"></i></span>
-        <b>${rateNumber(phyRate({...labState,bw:w}).mbps)}</b></div>`).join('')}
+      ${widths.map(w=>`<button data-rate-bw="${w}" aria-pressed="${w===bw}" class="${w===bw?'chosen':''}"><b>${w}</b><span><i style="width:${100*fullBandTones[w]/fullBandTones[widths.at(-1)]}%"></i></span>
+        <b>${rateNumber(phyRate({...labState,bw:w}).mbps)}</b></button>`).join('')}
     </div>
     <p>${gen===6?'Wi-Fi 6 / 6E 支持到 160 MHz、MCS 11。切换到 Wi-Fi 7 可用 320 MHz 和 MCS 12、13。':'这里用 6 GHz 举例。切回 Wi-Fi 6 时，超过范围的参数会降到 160 MHz 或 MCS 11。'}
       <a class="phy-to-throughput rate-inline" href="#features/throughput">用当前参数查看吞吐量 ${icon('right',14)}</a></p>`;

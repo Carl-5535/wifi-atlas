@@ -36,6 +36,7 @@ function throughputModel(state) {
   add('symbol','服务位与填充',totalField('dataTime')-time);
   add('preamble','物理层前导码',batches*preamble);
   add('access',race?'等待与退避':'信道接入',race?.access??batches*access);
+  if (race?.rts) add('handshake','RTS/CTS 预约',race.handshake);
   if (race) add('collision','碰撞与超时',race.wasted);
   add('response',answer==='ba'?'间隔与块确认':'间隔与确认',batches*exchangeCost[answer],0,race?macTime-errorTime:clean.time);
   add('retry',race?'报文出错增量':'丢包与补发',errorTime,0,macTime);
@@ -63,8 +64,12 @@ function stepDescription(row,model) {
     case 'access':
       if (race) return `所有终端共用一条时间轴。${race.rounds} 次 DIFS × ${dcfTiming.difs} μs ＋ ${race.idle} 个空闲时隙 × ${dcfTiming.slot} μs，包括每次重传前的竞争，已替代固定接入时间。`;
       return `每次接入先等待信道空闲并退避。这里用固定的 ${c.access} μs 代表一次接入，${batches} 次首发共 ${row.moreTime} μs。实际等待时间随竞争状况变化。`;
+    case 'handshake': {
+      const {rts,cts,sifs}=protectionTiming;
+      return `完成 ${race.rounds-race.collisions} 次预约。每次计 RTS ${rts} μs、CTS ${cts} μs 和两段 ${sifs} μs 的 SIFS。失败的 RTS 和超时单列在碰撞损耗中，NAV 期间的传输不会重复计时。`;
+    }
     case 'collision':
-      return race.collisions?`${race.collisions} 次碰撞占用 ${(race.wasted-race.collisions*c.timeout).toFixed(1)} μs，另加每次 ${c.timeout} μs 的超时。重叠帧按最长一帧计时。重传成功的那一份已经算在正常交换中。`:'本次没有同时发送，碰撞损耗为零。';
+      return race.collisions?`${race.collisions} 次${race.rts?'预约':'数据发送'}冲突占用 ${(race.wasted-race.collisions*c.timeout).toFixed(1)} μs，另加每次 ${c.timeout} μs 的超时。从第一帧起发计到最后一帧结束，重叠部分只算一次。`:'本轮没有碰撞，碰撞损耗为零。';
     case 'response':
       return `先假设所有首发都成功。短帧间隔与 ${answer==='ba'?'Block ACK':'ACK'} 合计按每次 ${c[answer]} μs 估算，${batches} 次共 ${row.moreTime} μs。若失败时需要等到超时，多等的部分计入下一步。`;
     case 'retry':
@@ -90,10 +95,15 @@ function throughputControls(model) {
     const bad=damaged(loss,i), shared=!bad && actual.retries.includes(i);
     return `<button data-packet="${i}" aria-pressed="${bad}" class="${shared?'collateral':''}" aria-label="报文 ${letter(i)}，${bad?'首发出错':shared?'随整帧补发':'首发成功'}，点击切换出错状态">${letter(i)}</button>`;
   }).join('');
-  return `<div class="lab-head"><h2>${icon('tune',20)}同一批报文，逐项看损耗</h2><button data-reset>${icon('reset',16)}重置</button></div>
+  return `<div class="tp-params">
     <div class="lab-controls tp-modes">
       ${rateOptions('mode','发送方式',[0,1,2],v=>batchLabels[v])}
       ${rateOptions('tcp','传输层协议',[0,1],v=>v?'TCP':'UDP')}
+    </div>
+    <div class="tp-packets">
+      <div><b>${model.race?'每台额外出错的报文':'点选首发出错的报文'}</b><button data-choice="loss" data-value="0">清空错误</button></div>
+      <div class="tp-tiles" role="group" aria-label="首发出错位置">${packets}</div>
+      <span>${failed.length?'出错 '+failed.length+' 份，补发 '+actual.retries.length+' 份 · '+actual.resent+' B':model.race?'无额外报文错误，仍可能因碰撞重传':'全部首发成功，无需补发'}${actual.retries.length>failed.length?'，斜纹表示随整帧补发':''}</span>
     </div>
     ${aggregationControls('throughput')}
     <div class="tp-link">
@@ -103,27 +113,42 @@ function throughputControls(model) {
     <div class="csma-access">
       ${choices('accessModel','信道接入',['固定 100 μs','CSMA/CA'],model.race?1:0)}
       <div><a class="rate-inline" href="${csmaHash(labState)}">${model.race?'回放竞争过程':'查看多台终端竞争'} ${icon('right',14)}</a>
-        <p>${model.race?`${model.race.stations} 台 · ${csmaScenario(model.race.seed)} · 每台各发 8 份${failed.length?'，相同位置出错':''}`:'单台终端，每次发送按固定接入时间估算。'}</p>
+        <a class="rate-inline rts-link" href="${rtsHash(labState)}">${labState.contest?.hidden!==undefined?'对比 RTS/CTS 开关':'模拟隐藏节点与 RTS/CTS'} ${icon('right',14)}</a>
+        <p>${model.race?`${model.race.stations} 台 · ${csmaScenario(model.race.seed)} · ${rtsStatus(labState)}每台各发 8 份${failed.length?'，相同位置出错':''}`:'单台终端，每次发送按固定接入时间估算。'}</p>
       </div>
     </div>
-    <div class="tp-packets">
-      <div><b>${model.race?'每台额外出错的报文':'点选首发出错的报文'}</b><button data-choice="loss" data-value="0">清空错误</button></div>
-      <div class="tp-tiles" role="group" aria-label="首发出错位置">${packets}</div>
-      <span>${failed.length?'出错 '+failed.length+' 份，补发 '+actual.retries.length+' 份 · '+actual.resent+' B':model.race?'无额外报文错误，仍可能因碰撞重传':'全部首发成功，无需补发'}${actual.retries.length>failed.length?'，斜纹表示随整帧补发':''}</span>
-    </div>`;
+  </div>`;
 }
-function throughputTotals(model) {
+function throughputTotals(model,baseline) {
   const {phy,actual,app,cleanApp,race}=model;
   const metric=(label,value,extra)=>`<div><span>${label}</span><strong>${value.toFixed(1)} <small>Mbps</small></strong><span>${extra}</span></div>`;
-  return `<div class="drawing">
+  const share=n=>100*n/phy.mbps;
+  const major=model.rows.reduce((a,b)=>a.loss>b.loss?a:b);
+  const delta=baseline?app-baseline.app:0;
+  const deltaText=Math.abs(delta)<.005?'无变化':(delta>0?'+':'−')+Math.abs(delta).toFixed(2)+' Mbps';
+  return `<div class="tp-dashboard">
     <div class="tp-totals" role="status">
-      ${metric('PHY Rate',phy.mbps,'物理层起点')}
+      ${metric('PHY Rate',phy.mbps,'物理层速率')}
       ${icon('right',21)}
-      ${metric(race?'MAC 合计吞吐量':'MAC 有效吞吐量',model.mac,race?`${race.rounds} 次竞争 · ${race.collisions} 次碰撞`:`无丢包 ${model.clean.goodput.toFixed(1)} Mbps`)}
+      ${metric(race?'MAC 合计吞吐量':'MAC 吞吐量',model.mac,race?`${race.rounds} 次竞争 · ${race.collisions} 次碰撞`:`无丢包 ${model.clean.goodput.toFixed(1)} Mbps`)}
       ${icon('right',21)}
-      ${metric(race?'应用合计吞吐量':'应用吞吐量估算',app,race?`平均每台 ${(app/race.stations).toFixed(2)} Mbps`:`占 PHY ${(100*app/phy.mbps).toFixed(1)}%`)}
+      ${metric(race?'应用合计吞吐量':'应用吞吐量',app,baseline?'较对照 '+deltaText:race?`平均每台 ${(app/race.stations).toFixed(2)} Mbps`:`占 PHY ${share(app).toFixed(1)}%`)}
+      ${baseline?`<span class="tp-mobile-delta">较对照 ${deltaText}</span>`:''}
     </div>
-    <p>${race?`共 ${model.count} 份报文，正向竞争等待 ${race.access} μs，碰撞与超时占 ${race.wasted.toFixed(1)} μs。${model.back?'反向 TCP ACK 另按固定接入时间估算。':''}`:actual.resent?`不丢包时应用可达 ${cleanApp.toFixed(1)} Mbps，本批因丢包下降 ${(cleanApp-app).toFixed(1)} Mbps。`:'本批没有重传，吞吐量仍会受协议开销和信道等待影响。'}</p>
+    <div class="drawing tp-analysis">
+      <div class="tp-ratio" aria-hidden="true"><i style="width:${share(app)}%"></i><b style="width:${share(model.mac-app)}%"></b></div>
+      <div class="tp-key"><span>应用载荷 ${share(app).toFixed(1)}%</span><span>上层开销 ${share(model.mac-app).toFixed(1)}%</span><span>无线开销 ${share(phy.mbps-model.mac).toFixed(1)}%</span></div>
+      <div class="tp-baseline" aria-live="polite">
+        ${baseline?`<div><span>对照 ${baseline.app.toFixed(2)} Mbps</span><strong class="${delta<-.005?'down':''}">${deltaText}</strong></div>
+          <span>${baseline.label}</span>
+          <div><button data-compare="restore">恢复对照参数</button><button data-compare="clear">清除对照</button></div>`:
+          `<button data-compare="save">${icon('plus',15)}保存当前对照</button><span>调整参数后，可查看吞吐量差值。</span>`}
+      </div>
+      <div class="tp-insight">
+        <button data-compare="inspect" data-row="${major.id}">最大损耗 · ${major.label}　−${major.loss.toFixed(2)} Mbps ${icon('right',14)}</button>
+        <p>${race?`${model.count} 份报文的接入等待共 ${race.access} μs，碰撞与超时共 ${race.wasted.toFixed(1)} μs。${model.back?'反向 TCP ACK 另按固定接入时间估算。':''}`:actual.resent?`若无丢包，应用可达 ${cleanApp.toFixed(1)} Mbps。本批因丢包下降 ${(cleanApp-app).toFixed(1)} Mbps。`:'本批无需重传。协议封装、信道等待和收发确认仍会消耗带宽。'}</p>
+      </div>
+    </div>
   </div>`;
 }
 
@@ -195,34 +220,67 @@ function compareMeasured(input) {
 document.addEventListener('input',event=>{
   if (event.target.id==='tp-measured') compareMeasured(event.target);
 });
-function throughputLab() {
+function throughputLab(baseline) {
   const model=throughputModel(labState);
-  return throughputControls(model)+throughputTotals(model)+throughputChart(model)+
+  return `<div class="lab-head"><h2>${icon('tune',20)}从 PHY 速率到应用吞吐量</h2><button data-reset>${icon('reset',16)}重置</button></div>
+    <div class="tp-workspace">${throughputControls(model)}${throughputTotals(model,baseline)}${throughputChart(model)}</div>`+
     (model.race?csmaSummary(model):aggregationMath(model.actual))+throughputMeasurement(model);
 }
+// Keep the reference local to this visit. Never serialize it in shared links.
+function compareThroughput(lab,button,keyboard) {
+  const {compare,row}=button.dataset;
+  if (compare==='inspect') {
+    const step=lab.querySelector(`[data-step="${row}"]`);
+    step.open=true;
+    step.querySelector('summary').focus({preventScroll:true});
+    step.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    return;
+  }
+  if (compare==='save') {
+    const model=throughputModel(labState);
+    const {mode,group,bytes,loss,tcp}=labState;
+    const errors=packetIds.filter(i=>damaged(loss,i)).map(letter).join('');
+    const label=[batchLabels[mode]+(mode?' × '+group:''),bytes+' B',model.phy.mbps.toFixed(1)+' Mbps',
+      tcp?'TCP':'UDP',model.race?model.race.stations+' 台竞争'+(model.race.rts?' + RTS/CTS':''):'固定接入',errors?errors+' 出错':'无指定错误'].join(' · ');
+    lab.tpBaseline={state:structuredClone(labState),app:model.app,label};
+  } else if (compare==='restore') {
+    const percent=labState.percent;
+    labState=structuredClone(lab.tpBaseline.state);
+    if (percent!==undefined) labState.percent=percent;
+    else delete labState.percent;
+  } else if (compare==='clear') delete lab.tpBaseline;
+  updateThroughput(lab,button,keyboard);
+  syncAggregationLinks('throughput');
+}
 function updateThroughput(lab,button,keyboard) {
-  const {choice,value,packet}=button.dataset;
+  const {choice,value,packet,compare}=button.dataset;
   const reset=button.hasAttribute('data-reset');
   const open=Array.from(lab.querySelectorAll('details[open]'),el=>el.dataset.step||el.className);
   const measured=lab.querySelector('#tp-measured').value;
-  const widths=Array.from(lab.querySelectorAll('.tp-bar i'),el=>el.style.width);
-  lab.innerHTML=throughputLab();
+  // Extra rows appear with contention or TCP. Match by stage, not position.
+  const stage=el=>el.closest('[data-step]')?.dataset.step||'application';
+  const widths=new Map(Array.from(lab.querySelectorAll('.tp-step .tp-bar i,.tp-end .tp-bar i'),el=>[stage(el),el.style.width]));
+  if (reset) delete lab.tpBaseline;
+  lab.innerHTML=throughputLab(lab.tpBaseline);
   if (!reset) {
     for (const item of lab.querySelectorAll('details')) item.open=open.includes(item.dataset.step||item.className);
     // A measurement of one transport should not be attributed to another.
-    if (choice!=='tcp' && choice!=='accessModel') {
+    if (choice!=='tcp' && choice!=='accessModel' && compare!=='restore') {
       const input=lab.querySelector('#tp-measured');
       input.value=measured;
       compareMeasured(input);
     }
   }
   if (keyboard) {
-    const selector=packet!==undefined?`[data-packet="${packet}"]`:choice?`[data-choice="${choice}"][data-value="${value}"]`:'[data-reset]';
+    const selector=compare?(lab.tpBaseline?'[data-compare="restore"]':'[data-compare="save"]'):
+      packet!==undefined?`[data-packet="${packet}"]`:
+      choice?`[data-choice="${choice}"][data-value="${value}"]`:'[data-reset]';
     lab.querySelector(selector)?.focus({preventScroll:true});
   }
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    lab.querySelectorAll('.tp-bar i').forEach((bar,i)=>{
-      if (widths[i]) bar.animate([{width:widths[i]},{width:bar.style.width}],{duration:200,easing:'ease-out'});
+    lab.querySelectorAll('.tp-step .tp-bar i,.tp-end .tp-bar i').forEach(bar=>{
+      const from=widths.get(stage(bar));
+      if (from && from!==bar.style.width) bar.animate([{width:from},{width:bar.style.width}],{duration:200,easing:'ease-out'});
     });
   }
 }

@@ -1,0 +1,85 @@
+/* Wider canvas for lessons with directly manipulable diagrams. */
+@media (min-width:961px){
+  .learn-wrap:has(.interactive-lesson){max-width:1370px;width:92%;gap:clamp(26px,3vw,48px);padding-top:28px}
+}
+.interactive-lesson .lesson-heading{margin:10px 0 18px}
+.interactive-lesson .lesson-heading h1{font-size:clamp(32px,3vw,46px)}
+.interactive-lesson .lesson-heading p{margin-top:6px;max-width:60em}
+.interactive-lesson .radio-nav{margin-bottom:16px}
+.interactive-lesson .lab{container-type:inline-size;--edge:clamp(14px,2.2vw,24px);--teal:#146e60;--rust:#b43c0c;box-shadow:0 4px 20px #34391e05}
+.interactive-lesson .lab-head{padding:16px var(--edge)}
+.interactive-lesson .lab-head h2{min-width:0}
+.interactive-lesson .lab-head svg{flex:none}
+.interactive-lesson .lab button:focus-visible,.interactive-lesson .lab summary:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.interactive-lesson .lab input[type=range]{accent-color:var(--orange);cursor:pointer;min-width:0}
+.interactive-lesson .lab input[type=range]:focus-visible{outline-color:var(--orange)}
+.interactive-lesson .lab .choice-row button{transition:background-color .15s,color .15s}
+@media (prefers-reduced-motion:reduce){
+  .interactive-lesson .lab .choice-row button{transition:none}
+}
+
+/* OFDM */
+.of-settings,.of-offset,.of-offset label,.of-title,.of-legend,.of-axis,.of-method summary{display:flex;align-items:center;justify-content:space-between}
+.of-settings{gap:10px 5%;padding:0 var(--edge) 17px;flex-wrap:wrap;align-items:flex-end}
+.of-settings .choice-row{flex:auto;align-items:stretch}
+.of-settings .choice-row button{flex:auto}
+.of-offset{flex:2 1 370px;display:grid;grid-template-columns:minmax(60px,1fr) auto auto;gap:6px 8px}
+.of-offset label{grid-column:1/-1;color:var(--muted);font-size:13px;gap:4px}
+.of-offset output,.of-sample{font:600 13px var(--mono);color:var(--teal)}
+.of-offset output{color:var(--rust)}
+.of-offset input{width:100%;margin:0;height:40px}
+.of-offset button,.of-title button{font-size:13px;border:1px solid var(--line);border-radius:7px;padding:6px 11px;background:white;min-height:32px}
+.of-offset button[aria-pressed=true],.of-offset button:hover,.of-title button:hover{background:#fff1e7;border-color:#f8ad87;color:var(--rust)}
+.drawing.of-board{align-items:stretch;text-align:left;gap:12px;padding:15px var(--edge) 20px;background:#f5f5f0}
+.of-title{font-size:14px;gap:7px}
+.of-title h3{font-size:15px}
+.of-title>span,.of-legend{font-size:12px;color:var(--muted)}
+.of-tones,.of-graphs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.of-tones button{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:7px 10px 5px;border:1px solid color-mix(in srgb,var(--tone) 40%,white);border-radius:9px;color:var(--tone);background:color-mix(in srgb,var(--tone) 5%,white);font:600 14px var(--mono)}
+.of-tones button:hover{border-color:var(--tone);box-shadow:0 0 0 1px var(--tone)}
+.of-tones span{display:flex;gap:6px;align-items:center;justify-content:center}
+.of-tones span:before{content:'';border-radius:50%;width:7px;height:7px;background:currentColor}
+.of-tones button[aria-pressed=false]{color:#747671;background:#f8f9f5;border-color:#d9dbd4}
+.of-tones button[aria-pressed=false] span:before{background:transparent;box-shadow:0 0 0 1px}
+.of-tones button[aria-pressed=false] svg{opacity:.28}
+.of-tones svg{width:100%;height:31px;stroke:currentColor;stroke-width:1.7;fill:none}
+.of-tones path,.of-scope path{vector-effect:non-scaling-stroke}
+.of-graphs{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:4px}
+.of-chart{min-width:0;background:white;border-radius:10px;padding:13px 16px;border:1px solid var(--line)}
+.of-scope{position:relative;margin-top:12px;--grid:#ecefea;background:linear-gradient(to right,var(--grid) 1px,transparent 1px) 0 0 / 8.3333% 100%,linear-gradient(var(--grid) 1px,transparent 1px) 0 center / 100% 25%;box-shadow:0 0 0 1px #e7ebe6}
+.of-scope svg{display:block;width:100%;height:clamp(134px,18cqi,210px);overflow:visible}
+.of-scope:focus-within:has(:focus-visible){outline:2px solid var(--orange)}
+.interactive-lesson .of-scope input[data-probe]{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:ew-resize;touch-action:pan-y}
+.of-axis{font:12px var(--mono);color:var(--muted);padding-block:8px 10px}
+.of-bins{display:grid;grid-template-columns:repeat(5,1fr);padding-inline:8.33333%;text-align:center}
+.of-legend{gap:5px;flex-wrap:wrap;border-top:1px solid #eeeee9;padding-top:10px}
+.of-legend b,.of-result .readings>div:last-child dd{color:var(--rust)}
+.of-result{padding:16px var(--edge)}
+.of-result .readings{text-align:center;font-variant-numeric:tabular-nums}
+.of-caption{font-size:14px;margin-top:12px;text-align:center;text-wrap:pretty}
+.of-method{padding:13px var(--edge);border-top:1px solid var(--line);font-size:14px}
+.of-method summary{cursor:pointer;list-style:none;color:var(--teal);font-weight:600}
+.of-method summary::-webkit-details-marker{display:none}
+.of-method[open] summary svg{transform:rotate(180deg)}
+.of-method p{margin-top:10px;color:var(--muted)}
+@container (max-width:675px){
+  .of-graphs{grid-template-columns:minmax(0,1fr)}
+  .of-scope svg{height:clamp(118px,34cqi,184px)}
+  .of-offset{flex-basis:100%}
+  .of-settings .choice-row{flex-direction:row;align-items:center;gap:10px}
+  .of-settings .choice-row>div{flex:auto}
+}
+@container (max-width:460px){
+  .of-tones{gap:4px}
+  .of-tones button{padding:6px 4px;font-size:12px}
+  .of-tones svg{height:22px}
+  .of-tones span:before{display:none}
+  .of-offset output,.of-sample{font-size:12px}
+  .of-offset button,.of-title button{padding:5px 8px;font-size:12px}
+  .of-title{font-size:13px}
+  .of-chart{padding:11px}
+  .of-caption{text-align:left;font-size:13px}
+  .of-bins{font-size:11px}
+  .of-result{padding-inline:10px}
+  .of-result .readings dd{font-size:clamp(12px,4cqi,16px)}
+}

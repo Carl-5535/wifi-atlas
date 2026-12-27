@@ -86,7 +86,7 @@ function beaconView(id) {
   if(id==='fd'||id==='upr') return table('带内帧与带外提示',['仅信标','FILS','UPR'],pick('mode',id==='fd'?1:2),[
     ['6 GHz Beacon 间隔','100 TU','100 TU','100 TU'],
     ['额外发送的帧','无','FILS Discovery','广播探测响应'],
-    ['低频段 RNR · 位 5','0','0','1']
+    ['另取低频段 RNR · BSS Parameters B5 示例','0','0','1']
   ],'位 5 指邻居 BSS Parameters 中的 Unsolicited Probe Responses Active。仅在低频段 RNR 包含该邻居和字段时才能读到。FILS Discovery 要看独立动作帧，不能通过此位判断。');
   if(['psc','band6','bw320'].includes(id)){
     const width=pick('width',id==='bw320'?3:1);
