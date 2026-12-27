@@ -3,7 +3,7 @@ const packetExamples={
   ...operationExamples,
   ofdma:['Basic Trigger 的两份用户分配',['分开 RU','同一 RU 分流','调换 RU'],0,'userA'],
   mu:['上行调度中的起始空间流',['分开 RU','同一 RU 分流','调换 RU'],1,'userB'],
-  rnr:['邻居报告中的 BSS Parameters',['无 RNR','7 B · 无参数','8 B · 同名','8 B · 同名和 UPR'],3,'params'],
+  rnr:['邻居报告中的 TBTT 记录',['无 RNR','7 B · 无参数','8 B · 同名','8 B · 同名和 UPR','13 B · 共址','16 B · 含 MLD'],5,'params'],
   ftm:['从能力通告到测距回报',['未携带','都关闭','应答','发起与应答','FTM 请求','首次 FTM','终端 ACK','跟随 FTM'],2,'roles'],
   roam:['从邻居报告追到新 AP',['k · 请求','k · 邻居报告','v · 建议','v · 接受','v · 拒绝','r · FT 请求','r · FT 响应','重关联请求','重关联响应'],1,'channel'],
   twt:['个体 TWT 的起点、间隔与时长',['终端建议','AP 接受','AP 拒绝'],1,'mantissa'],
@@ -25,7 +25,7 @@ const packetRefs={
   mu:['Linux 6.12 · Trigger 头',wlanSource+'#L364-L371'],
   roam:['Linux 6.12 · 管理帧与重关联',wlanSource+'#L1342-L1384'],
   twt:['Linux 6.12 · TWT 控制与参数',wlanSource+'#L1258-L1298'],
-  rnr:['Linux 6.12 · 9.4.2.170 实现与 7～9 B 结构',wlanSource+'#L4868-L4926'],
+  rnr:['Linux 6.12 · 9.4.2.170 实现与 7～16 B 结构',wlanSource+'#L4868-L4926'],
   ftm:['hostapd · B70 与 B71','https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#596'],
   csa:reading.csa,rts:['Linux 6.12 · RTS 和 CTS 头',wlanSource+'#L1598-L1609'],
   blockack:reading.baMap,amsdu:reading.macFrame,ampdu:reading.aggregation,bss:['Linux 6.12 · 管理帧体',wlanSource+'#L1342-L1407'],
@@ -81,14 +81,22 @@ function managementSample(id,v) {
     add('扩展能力','roles','B64–71',[[0,0,64,192][v]],`第 9 字节 B6、B7 对应整体 B70、B71。应答 = ${Number(v>=2)}，发起 = ${Number(v===3)}。下次仍需捕获真正的 FTM 与 ACK。`,oneByte);
   }
   if (id==='rnr'&&v) {
-    const n=v===1?7:8;
+    const n=[0,7,8,8,13,16][v];
     add('RNR','ie','Element ID / Length',[201,n+4],`ID 201，内容长度为 4 B 邻居头加 ${n} B TBTT 信息。`,byOrder);
-    add('RNR','header','TBTT Information Header',[0,n],'首字节 B0–1 类型 0，B2–3 标志为 0，B4–7 为数量减 1。故只有一个邻居。第二字节给每项的字节数。',byOrder);
+    add('RNR','header','TBTT Information Header',[0,n],'首字节 B0–1 类型 0，B2–3 标志为 0，B4–7 为数量减 1。故只有一个邻居。第二字节给出一条 TBTT 信息的字节数，先据此确定可读字段。',byOrder);
     add('RNR','opclass','Operating Class',[131],'全球工作类别 131，对应 6 GHz 20 MHz 示例。',oneByte);
     add('RNR','channel','Channel Number',[37],'CH 37 提示终端前往 6135 MHz。',oneByte);
     add('RNR','time','Neighbor AP TBTT Offset',[255],'255 表示未知，不能还原精确发送时刻。通常偏移单位为 TU。',oneByte);
-    add('RNR','neighbor','Neighbor BSSID',[2,0,0,0,0,3],'邻居地址与发送本信标的 BSSID 不同。终端据此匹配目标。',byOrder);
-    if(n===8) add('RNR','params','BSS Parameters',[v===3?34:2],`B1 同名 = 1，B5 主动广播探测响应提示 = ${Number(v===3)}。这里未设置其他位，B5 不指示 FILS Discovery。`,oneByte);
+    add('RNR','neighbor','Neighbor BSSID',targetAp,'邻居地址与发送本信标的 BSSID 不同。终端据此匹配目标。',byOrder);
+    if(n>=8) add('RNR','params','BSS Parameters',[v===3?34:2],`B1 同名 = 1，B5 主动广播探测响应提示 = ${Number(v===3)}。这里未设置其他位，B5 不指示 FILS Discovery。`,oneByte);
+    if(n>=13) {
+      add('RNR','short','Short SSID',wireLE(wifiCrc([83,116,117,100,105,111]),4),'对名称 Studio 求 CRC-32，按小端存放。匹配后仍需核对完整名称。');
+      add('RNR','psd','20 MHz PSD',[127],'127 是特殊编码，表示无本地功率限制，不据此推算当地规则。',oneByte);
+    }
+    if(n>=16) {
+      add('RNR','mldId','MLD ID',[0],'0 表示邻居与发送本信标的 AP 属于同一多链路设备。该字节标识设备关系，不能当作链路号。',oneByte);
+      add('RNR','linkInfo','MLD Parameters',[65,0],'小端 0x0041。B0–3 链路号 1，B4–11 变化计数 4，B12、B13 为 0。收到提示不代表已经建链。');
+    }
   }
   if (id==='legacy'||id==='compat') {
     const rates=v?[130,132,139,150,12,18,24,36]:[140,18,152,36,176,72,96,108];
@@ -203,7 +211,7 @@ function packetDetails(id,state) {
   const refs=operationExamples[id]?operationSources(id):{[title]:href,...exchangeSources[id]};
   const focus=id==='mbssid'&&!v?'bssid':id==='mlo'&&v>=2?v===2?'ctrl':'eml':id==='bw320'&&v===2?'bitmap':defaultKey;
   const step=frame?.guide?[frame.guide[0],focus,frame.guide[1]]:exchangeNotes[id]?.[v];
-  const field=step?step[1]:id==='bss'?['ssid','ssid','transaction','status','listen','aid','status'][v]:id==='rnr'&&v===1?'header':defaultKey;
+  const field=step?step[1]:id==='bss'?['ssid','ssid','transaction','status','listen','aid','status'][v]:id==='rnr'&&(v===1||v>=4)?'header':defaultKey;
   const missing={csa:'该帧不含 CSA。示例在'+(v===4?'新信道 CH 44':'旧信道 CH 36')+' 采集，信道信息来自采集上下文，不能从相同的精简字节区分。',ftm:'本信标不含扩展能力，当前没有位值可读。',rnr:'本例信标没有携带邻居信息。'};
   const info=packetScope[id]||'只保留所选字段，省略其他 IE。';
   return `<p class="wire-note">独立合成样例 · ${info} ${frame?`${frame.bytes.length} B，按所示内容计算 FCS。`:''}</p>

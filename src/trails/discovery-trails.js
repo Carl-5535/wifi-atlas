@@ -10,13 +10,13 @@ function amendTrail(packet,changes) {
 }
 function neighborTrailFrame(long,upr,channel) {
   const p=trailCopy(managementSample('rnr',0)),g='低频段 RNR',size=long?16:13;
-  p.add(g,'rnr','Reduced Neighbor Report',[201,4+size],'元素内容为 4 B 邻居头加一条 TBTT 记录。以下地址属于另一个 BSS。',byOrder);
-  p.add(g,'header','TBTT Information Header',[0,size],`类型 0。B4～7 编码条数减一，0 代表一条。第二字节给出 ${size} B，先据此确定可读字段。`,byOrder);
+  p.add(g,'rnr','Reduced Neighbor Report',[201,4+size],'元素内容为 4 B 邻居信息头加一条 TBTT 记录：头两字节给类型、标志、条数与记录长度，后两字节是工作类别和信道号。',byOrder);
+  p.add(g,'header','TBTT Information Header',[0,size],`B0–1 类型 0 表示普通邻居 TBTT，B2、B3 过滤与共址标志均为 0，B4–7 条数减一，0 代表一条。第二字节给出一条 TBTT 信息的 ${size} B，先据此确定可读字段。`,byOrder);
   p.add(g,'operating','Operating Class / Channel',[133,channel],`工作类别 133 的示例采用 6 GHz、80 MHz，主信道 CH ${channel}。`,byOrder);
   p.add(g,'offset','TBTT Offset',[255],'255 表示不知道目标信标的精确时间。不能把 255 当成实际等待的 TU 数。',oneByte);
   p.add(g,'neighbor','BSSID',targetAp,'AP B 的地址末尾 03，通告方 AP A 末尾 01：同一台路由器的两个频段各有一个 BSSID。',byOrder);
   p.add(g,'short','Short SSID',wireLE(wifiCrc([83,116,117,100,105,111]),4),'对 Studio 的 6 B 求 CRC-32，按小端存放。匹配时仍需核对完整名称和地址。');
-  p.add(g,'params','BSS Parameters',[upr?34:2],`B1 为 1 表示同名，B5 为 ${+upr}。这里只读 UPR 提示，不能推断是否存在 FILS Discovery。`,oneByte);
+  p.add(g,'params','BSS Parameters',[upr?34:2],`B1 为 1 表示同名，B5 为 ${+upr}${upr?'，提示该邻居会主动广播探测响应':'，没有 UPR 提示'}。这里只读提示位，不能推断是否存在 FILS Discovery。`,oneByte);
   p.add(g,'psd','20 MHz PSD',[127],'此处用 127 这一特殊编码，不据此推算本地可用发射功率。',oneByte);
   if(long) {
     p.add(g,'mldId','MLD ID',[0],'示例属于报告方所在的 MLD。该字节标识设备关系，不能当作链路号。',oneByte);
@@ -49,21 +49,21 @@ const discoveryRefs={
   'Linux 6.12 · TBTT 记录布局':wlanSource+'#L4872-L4938','Cisco · 6 GHz 发现':wireSources['Cisco · 6 GHz 发现'],'Linux 6.12 · HE Operation 的 6 GHz 信息':wlanSource+'#L2748-L2788'
 };
 function scanTrail(mode,condition=0) {
-  const s=trailStep,fd=mode===3,list=mode===0,extended=mode===1&&!condition;
-  const ch=list&&condition===1?9:5,onlyOne=mode===2&&condition===1,miss=condition===2,found=list&&ch===5;
-  // The scan-list path (PSC page) carries no UPR hint; modes 1–3 keep it.
-  const upr=!fd&&!list,rnr=neighborTrailFrame(extended,upr,ch),high=targetFrames(condition);
+  const s=trailStep,fd=mode===2,list=mode===0;
+  const ch=list&&condition===1?9:5,onlyOne=mode===1&&condition===1,miss=condition===2,found=list&&ch===5;
+  // The scan-list path (PSC page) carries no UPR hint; the RNR record keeps B5 as a field detail.
+  const upr=mode===1,rnr=neighborTrailFrame(false,upr,ch),high=targetFrames(condition);
   const beacon=list?heBeacon(high('beacon',100),ch):high('beacon',100);
   // PSC page: the scan list is the subject. RNR only rescues a primary that is not a PSC.
   const listen=found?'调到扫描表里的第一个 PSC 被动监听，不发探测请求。Beacon Interval 0x0064 = 100 TU = 102.4 ms，等满一个信标周期才能断定有没有网络。'
     :`等满 102.4 ms 一无所获：AP B 的主信道在 CH ${ch}，Beacon 只在主信道上发送，CH 5 上听不到。`;
-  const read=found?'收到 AP B 的 Beacon。HE Operation 的 Primary Channel 为 CH 5，与扫描表一致：只扫 PSC 就能发现这个网络。帧中没有 PSC 开关，是否属于 PSC 由编号判断。'
+  const primary=found?'收到 AP B 的 Beacon。HE Operation 的 Primary Channel 为 CH 5，与扫描表一致：只扫 PSC 就能发现这个网络。帧中没有 PSC 开关，是否属于 PSC 由编号判断。'
     :'Primary Channel 为 CH 9，不在 PSC 扫描表内。只扫 PSC 会漏掉这个网络，上一步的低频段线索补上了缺口。';
   const steps=list?[
     s('列出 PSC','终端扫描表','15 个信道',`6 GHz 共 59 个 20 MHz 信道。终端把 15 个 PSC 排进快速扫描表：5、21、37 … 229，从 CH 5 开始逐个听。本例 AP B 在 CH 1–13 这个 80 MHz 频块工作，主信道 CH ${ch}。`,null),
     s('监听 CH 5','终端 · 6 GHz',found&&!miss?'CH 5 · 5975 MHz':'无帧',listen,found&&!miss?beacon:null,found&&!miss?'interval':'',!found&&!miss)
-  ]:[s('邻居线索','5 GHz · AP A',extended?'16 B · 含链路':'13 B · 不含链路',
-      '先按信息长度找到下一条记录。13 B 到 PSD 为止，16 B 的本例再加 3 B MLD 信息。没有这 3 B 时不能把链路号读作零。',rnr,extended?'linkInfo':mode===1?'header':'params'),
+  ]:[s('邻居线索','5 GHz · AP A','13 B · 不含链路',
+      '先按信息长度找到下一条记录。13 B 到 PSD 为止，16 B 的记录再加 3 B MLD 信息。没有这 3 B 时不能把链路号读作零。',rnr,'params'),
     s('选信道','终端扫描表','CH 5 · 5975 MHz','5 + 16 × 0 = 5，属于 PSC。示例扫描表优先被动监听这个主信道。',rnr,'operating')];
   if(miss)steps.push(s('未捕获','6 GHz · 接收记录','窗口内无帧',list?
     '终端只在第 21～31 TU 监听，约 10 ms，短于一个信标周期。没有记录不能说明 CH 5 上没有网络，再听满 102.4 ms。'
@@ -71,9 +71,9 @@ function scanTrail(mode,condition=0) {
   else if(list) {
     if(!found)steps.push(s('低频段线索','5 GHz · AP A','13 B · 不含链路','AP A 是同一台路由器的 5 GHz BSS，有自己的 BSSID。它在 Beacon 里用 RNR 通告自己的 6 GHz BSS（AP B）：工作类别 133，主信道 CH 9。',rnr,'operating'),
       s('定向监听','终端 · 6 GHz','CH 9 · 5995 MHz','按 RNR 给出的信道直接调到 CH 9 被动监听，不必扫完其余信道。信标间隔同为 100 TU。',beacon,'interval'));
-    steps.push(s('读主信道','6 GHz · AP B','Primary CH '+ch,read,beacon,'primary'));
+    steps.push(s('读主信道','6 GHz · AP B','Primary CH '+ch,primary,beacon,'primary'));
   }
-  else if(fd||!upr) {
+  else if(fd) {
     const short=condition!==1;
     steps.push(s('发现摘要','6 GHz · AP B',short?'Short SSID':'完整 SSID',short?'对照邻居中的 4 B 摘要。FD 控制位 B6 为 1，长度码 3 代表四字节。B11 提示另有安全摘要。':'B6 清零，长度码 5 表示 6 B。B11 仍为 1，安全摘要向后移两字节。只有 B11 清零时，才跳过该摘要。',high('fd',40),'control'),
       s('核对名称','终端筛选','Studio',short?'两份短标识相符，再等完整通告确认名称。':'此处直接跟随名称，没有常规 SSID 元素头。',high('fd',40),'identifier'));
@@ -81,9 +81,12 @@ function scanTrail(mode,condition=0) {
     for(const t of onlyOne?[40]:[20,40,60])steps.push(s(t+' TU','6 GHz · AP B','广播响应',onlyOne?'只保留这一帧。未留存此前的探测请求，不能排除丢失了请求记录。':'目的地址为广播。同一监测窗口内未见对应请求，结合相邻时间戳检查周期性。',high('upr',t),t===40?'da':'tsf'));
   }
   if(!miss)steps.push(s('完整通告','6 GHz · Beacon','AKM 8 · SAE',list?'检查相同 BSSID、完整名称、RSN 套件和保护位。发现网络不等于可以接入，还要通过后续的认证与关联。':'检查相同 BSSID、完整名称、RSN 套件和保护位。100 TU 是信标间隔，额外发现帧可有独立间隔。',beacon,'akm'));
-  const verdict=miss?'需再监听':list?(found?'首轮可发现':'需低频段线索'):onlyOne?'证据不足':upr?'符合 UPR 特征':'发现 FD';
-  return {modes:['扫描列表','RNR 长度','UPR 判据','FILS 摘要'],conditions:[['PSC · CH 5','非 PSC · CH 9'],['16 B · 含 MLD','13 B · 无 MLD'],['连续三帧','仅一帧'],['短标识与安全摘要','完整名称与安全摘要']][mode].concat('错过窗口'),condition,steps,
-    start:list?(miss||found?2:4):miss?2:[1,0,2,2][mode],
+  const verdict=miss?'需再监听':list?(found?'首轮可发现':'需低频段线索'):upr?(onlyOne?'证据不足':'符合 UPR 特征'):'发现 FD';
+  return {modes:['扫描列表','UPR 判据','FILS 摘要'],conditions:[['PSC · CH 5','非 PSC · CH 9'],['连续三帧','仅一帧'],['短标识与安全摘要','完整名称与安全摘要']][mode].concat('错过窗口'),condition,steps,seq:true,
+    story:list?'主线：手机只扫 15 个 PSC。主信道在 PSC 上的网络首轮就能听到；不在 PSC 上的网络，要从 5 GHz 的 RNR 卡片里拿信道线索。'
+      :fd?'主线：两信标之间的短动作帧先给出名称摘要；短标识对上之后，再等完整通告确认。'
+      :'主线：RNR 卡片的 B5 提示邻居会主动广播探测响应。终端被动听几帧，用时间间隔判断是否周期发送。',
+    start:list?(miss||found?2:4):2,
     scope:list?'手机想找 6 GHz 网络，只扫 15 个 PSC。附近的 AP B 在 CH 1–13 这个 80 MHz 频块工作，主信道是 CH 5（PSC）或 CH 9（非 PSC）。同一台路由器的 5 GHz BSS（AP A）可在 Beacon 里用 RNR 通告它。'
       :'在允许使用的 6 GHz 信道被动接收。低频段报告与目标帧分别计时。',
     figure:trailReadings([['主信道','CH '+ch],list?['PSC 扫描表','15 个信道']:['RNR 的 B5',+upr],['现场判断',verdict]]),
@@ -105,7 +108,9 @@ function bandTrail(mode,condition=0) {
     s('核对主信道','6 GHz · Beacon','Primary CH '+ch,`HE Operation 的 Primary Channel 为 CH ${ch}，与 RNR 一致。帧中没有 PSC 开关，是否属于 PSC 由编号判断。`,beacon,'primary'));
   if(!miss)steps.push(s('完整通告','6 GHz · Beacon','AKM 8 · SAE','检查相同 BSSID、完整名称、RSN 套件和保护位。发现网络不等于可以接入，还要通过后续的认证与关联。',beacon,'akm'));
   const verdict=miss?'需再监听':ch===5?'PSC 主信道':'非 PSC 主信道';
-  return {modes:['从低频段找到 6 GHz'],conditions:['PSC · CH 5','非 PSC · CH 9','错过窗口'],condition,steps,start:miss?2:1,
+  return {modes:['从低频段找到 6 GHz'],conditions:['PSC · CH 5','非 PSC · CH 9','错过窗口'],condition,steps,seq:true,
+    story:'主线：同一台路由器的 5 GHz BSS 在 Beacon 里放一张 6 GHz 邻居卡片，终端照着里面的信道号直接去 6 GHz，不必扫完 59 个信道。',
+    start:miss?2:1,
     scope:'在允许使用的 6 GHz 信道被动接收。低频段报告与目标帧分别计时。',
     figure:trailReadings([['主信道','CH '+ch],['线索来源','5 GHz RNR'],['现场判断',verdict]]),
     result:miss?'未收到不等于禁用。扩大监听时间，并核对接收信道与目标 BSSID。'

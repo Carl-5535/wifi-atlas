@@ -43,11 +43,15 @@ async function check() {
           history.replaceState(null,'','#features/'+id);
           route();
           if(!document.querySelector('.lesson[data-lesson="'+id+'"] .lab'))failed.push([id,'lesson missing']);
-          if(!document.querySelector('[data-jump-trail]')||!document.querySelector('.protocol-trail .trail-detail'))failed.push([id,'walkthrough missing']);
+          // The RNR lesson hosts its walkthrough inside the main lab instead of a protocol trail.
+          if(document.querySelector('[data-jump-trail]')&&!document.querySelector('.protocol-trail .trail-detail'))failed.push([id,'walkthrough missing']);
           const drawing=selector=>document.querySelector(selector+' svg[aria-hidden=true]')?.innerHTML;
-          if(!drawing('.lesson-title')||drawing('.lesson-title')!==drawing('.protocol-trail h3'))failed.push([id,'topic icon']);
+          if(!drawing('.lesson-title'))failed.push([id,'lesson icon']);
+          const trailIcon=drawing('.protocol-trail h3');
+          if(trailIcon&&drawing('.lesson-title')!==trailIcon)failed.push([id,'topic icon']);
           lessonDrawings.set(id,drawing('.lesson-title'));
-          for(const node of document.querySelectorAll('[data-trail-step],.case-takeaway,.case-sources a,.trail-focus')){
+          // Step buttons carry icons; the sequence-diagram chips are plain labels and stay exempt.
+          for(const node of document.querySelectorAll('.trail-route [data-trail-step],.case-takeaway,.case-sources a,.trail-focus')){
             if(!node.querySelector('svg[aria-hidden=true]'))failed.push([id,'missing icon',node.textContent]);
           }
           for(const a of document.querySelectorAll('a[href*="github.com/"],a[href*="android.googlesource.com/"]')){
@@ -294,12 +298,17 @@ async function check() {
       assert.equal(await page.locator('.trail-reader').count(),0);
       await click('[data-trail-mode="4"]');
       assert.equal(await selected(),'info');
-      await enterTrail('rnr');
-      await click('[data-trail-inspect]');
-      assert.equal(await selected(),'linkInfo');
-      await click('[data-trail-condition="1"]');
-      assert.equal(await selected(),'header');
-      assert.equal(await page.locator('.trail-reader option[value=linkInfo]').count(),0);
+      // RNR: the discovery sequence lives in the main lab and follows the element toggle.
+      await open('/rnr','.trail-seq');
+      assert.equal(await page.locator('.trail-seq .seq-row').count(),3);
+      assert.match(await page.locator('.trail-seq [data-choice=cue][aria-pressed=true]').innerText(),/RNR 提示/);
+      assert.match(await page.locator('.trail-seq .seq-row.note').innerText(),/不同名/);
+      await click('.lab [data-choice=ssid][data-value="1"]');
+      assert.match(await page.locator('.trail-seq .seq-row.note').innerText(),/同名/);
+      await click('.trail-seq [data-choice=cue][data-value="2"]');
+      assert.match(await find('.studio-focus').innerText(),/接入条件/);
+      await click('.lab [data-choice=broadcast][data-value="0"]');
+      assert.match(await page.locator('.trail-seq').innerText(),/自主扫描/);
       await enterTrail('csa');
       assert.equal(await page.locator('[data-trail-mode]').count(),0);
       await enterTrail('band5');

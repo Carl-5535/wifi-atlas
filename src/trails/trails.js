@@ -3,7 +3,7 @@
 // as a fourth entry when a shared model has modes without a page of their own.
 const trailIndex={
   psc:['只扫 PSC 找到网络',scanTrail,0],band6:['从低频段找到 6 GHz',bandTrail,0],
-  rnr:['按长度读邻居和链路',scanTrail,1],upr:['识别周期广播',scanTrail,2],fd:['从摘要核对完整通告',scanTrail,3],
+  upr:['识别周期广播',scanTrail,1],fd:['从摘要核对完整通告',scanTrail,2],
   ftm:['从四个时刻算距离',rangeTrail,0],
   csa:['切换公告与新信道',switchTrail,0],dfs:['雷达事件与信道回退',switchTrail,1],band5:['换频后的工作带宽',switchTrail,2],
   dual:['同名网络的接入选择',identityTrail,0],mbssid:['跨两个周期还原配置',identityTrail,1],
@@ -30,7 +30,7 @@ const trailIndex={
   bss:['双方能力如何取交集',associationTrail,0],roam:['从邻居建议到 FT',handoffTrail,0]
 };
 const trailKeywords={
-  rnr:'TBTT MLD Parameters Short SSID',psc:'Preferred Scanning Channel 扫描表',ftm:'Follow Up Dialog Token 时钟偏差 RTT',
+  psc:'Preferred Scanning Channel 扫描表',ftm:'Follow Up Dialog Token 时钟偏差 RTT',
   csa:'ECSA 扩展信道切换 Channel Switch Wrapper',dfs:'CAC NOP 雷达',mbssid:'EMA Profile Periodicity Non-Inheritance 配置继承',
   acs:'Spatial Reuse Parameter Set Non-SRG 干扰权重',bw320:'Disabled Subchannel Bitmap 频块',mru:'EHT-SIG 分配索引 47',
   compat:'ERP Use Protection NonERP Present',legacy:'Membership Selector 成员资格',csma:'虚拟碰撞 内部碰撞 EDCAF',
@@ -100,6 +100,7 @@ const stepIcons={
   '第一周期':'clock','第二周期':'clock','服务机会':'clock','扣除等待':'clock',
   'SAE':'swap','建立保护':'shield','保护要求':'shield','认证请求':'shield','认证回应':'shield',
   '主动探测':'search','信道探测':'pulse','找边界':'search','找位':'search','选信道':'search','列出 PSC':'grid','监听 CH 5':'search','读主信道':'field','核对信道':'field','低频段线索':'waves','定向监听':'search',
+  '监听信标':'waves','核对主信道':'field',
   '查位图':'grid','数频块':'grid','匹配用户':'users','查用户':'users','读参数':'tune','读元数据':'field',
   '发起调度':'timeline','安排发送':'timeline','装入交换':'timeline','交换意向':'swap','内部仲裁':'compare',
   '补发':'reset','封装':'layers','查分配':'layers','数据':'layers','叠加':'layers','分离':'compare',
@@ -133,8 +134,10 @@ function trailView(id,state) {
   const field=frame?.fields.find(f=>f.key===a.key);
   return `<header><h3>${icon(trailTopic(id,mode),26)}${t.title}</h3><button class="trail-reset" data-trail-reset aria-label="重置过程">${icon('reset',15)}<span>重置<span>过程</span></span></button></header>
     <p class="wire-note">独立合成示例 · ${t.scope}</p>
+    ${t.story?`<p class="wire-story"><b>主线</b>${t.story}</p>`:''}
     <div class="trail-options">${trailChoices('mode',t.modes,mode,id)}${trailChoices('condition',t.conditions,t.condition)}</div>
     <div class="trail-canvas">
+      ${t.seq?trailSequence(t):''}
       ${t.figure}
       <div class="trail-route" role="group" aria-label="按先后选择步骤">${steps.map((s,i)=>trailButton(s,i,t)).join('')}</div>
       <div class="trail-detail" role="status">
@@ -210,6 +213,31 @@ function trailCosts({costs,modes,mode}) {
     ${costs.map((x,i)=>`<div class="trail-cost-row ${i===mode?'picked':''}"><b>${modes[i]}</b>${x?
       `<div aria-hidden="true"><i style="width:${100*x[0]/max}%"></i><i style="width:${100*x[1]/max}%"></i></div><span>${x[0]} + ${x[1]} B</span>`:
       '<span>无分隔符，不适用</span>'}</div>`).join('')}</div>`;
+}
+// Discovery walkthroughs add a message-order view: one arrow per distinct frame,
+// with the steps that read that frame as chips on the arrow.
+function trailSequence(t) {
+  const {steps}=t,lane=frame=>frame.bytes[15]===3?'AP B · 6 GHz':'AP A · 5 GHz';
+  const tickOf=frame=>{const tsf=frame.fields.find(f=>f.key==='tsf');return tsf?tsf.octets.reduceRight((v,b)=>v*256+b,0)/1024:null;};
+  const rows=[];
+  for(let i=0;i<steps.length;i++){
+    const frame=steps[i].frame;
+    if(frame){let j=i;while(j+1<steps.length&&steps[j+1].frame===frame)j++;
+      rows.push({msg:true,from:lane(frame),name:frame.bytes[0]===128?'Beacon':frame.bytes[0]===80?'Probe Response':'动作帧',tick:tickOf(frame),start:i,end:j});i=j;}
+    else rows.push({from:steps[i].role,label:steps[i].label,value:steps[i].value,start:i,end:i,warn:steps[i].warn});
+  }
+  const chip=(label,i)=>`<button type="button" data-trail-step="${i}" aria-pressed="${t.index===i}">${label}</button>`;
+  return `<div class="trail-seq" role="group" aria-label="发现过程时序图：消息按步骤顺序排列，点击步骤标签跳到对应步骤">
+    <div class="seq-head"><span>时刻</span><span>发送方</span><span>消息 → 终端</span></div>
+    ${rows.map(r=>{
+      const on=r.start<=t.index&&t.index<=r.end;
+      const flow=r.msg?`<b>${r.name}</b><span class="seq-chips">${Array.from({length:r.end-r.start+1},(_,k)=>chip(steps[r.start+k].label,r.start+k)).join('')}</span>`
+        :`${r.warn?icon('alert',15):''}<b>${r.label}</b><span>${r.value}</span>`;
+      const from=r.msg?icon('router',15)+r.from:r.from;
+      const time=r.msg&&r.tick!=null?`${r.tick} TU`:'—';
+      return `<div class="seq-row ${r.msg?'msg':'note'} ${r.warn?'interrupted':''} ${on?'on':''}">
+        <span class="seq-time">${time}</span><span class="seq-actor">${from}</span><div class="seq-flow">${flow}</div></div>`;
+    }).join('')}</div>`;
 }
 function trailStrips(rows) {
   return `<div class="trail-strips">${rows.map(([label,parts])=>`<div><b>${label}</b><div>${parts.map(([text,weight=1,tone=''])=>`<span style="flex-grow:${weight}" class="${tone}">${text}</span>`).join('')}</div></div>`).join('')}</div>`;

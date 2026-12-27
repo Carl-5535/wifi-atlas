@@ -19,21 +19,17 @@ test('every path has informative steps, complete labels, reference URLs, and an 
     }
   }
 });
-test('scan evidence ties RNR to a different BSSID, and timeouts stay empty',()=>{
-  const long=model('rnr',1,0),short=model('rnr',1,1),ap=long.active.frame;
-  assert.equal(raw(ap,'header')[1],16);
-  assert.equal(raw(short.active.frame,'header')[1],13);
-  assert.equal(raw(ap,'short').readUInt32LE(),0x4d870280);
-  assert.equal(raw(ap,'linkInfo').readUInt16LE(),65);
-  assert.notDeepEqual(raw(ap,'sa'),raw(ap,'neighbor'));
-  assert.deepEqual(raw(ap,'neighbor'),raw(long.steps.at(-1).frame,'bssid'));
-  const c=model('upr',2,0).steps.slice(2,5);
+test('scan evidence ties the neighbour record to another BSSID, and timeouts stay empty',()=>{
+  const c=model('upr',1,0).steps.slice(2,5);
   assert.deepEqual(list(c.map(a=>Number(raw(a.frame,'tsf').readBigUInt64LE()))),[20480,40960,61440]);
-  assert.match(model('upr',2,1).result,/不足/);
-  assert.equal(model('fd',3,2).active.frame,null);
-  assert.equal(raw(model('fd',3,0).active.frame,'control').readUInt16LE()&0x840,0x840);
-  assert.equal(raw(model('fd',3,1).active.frame,'control').readUInt16LE()&0x840,0x800);
-  assert.equal(model('fd',3,1).active.frame.bytes.length-model('fd',3,0).active.frame.bytes.length,2);
+  assert.match(model('upr',1,1).result,/不足/);
+  const band=model('band6',0,0).steps[0].frame;
+  assert.notDeepEqual(raw(band,'sa'),raw(band,'neighbor'));
+  assert.equal(raw(band,'short').readUInt32LE(),0x4d870280);
+  assert.equal(model('fd',2,2).active.frame,null);
+  assert.equal(raw(model('fd',2,0).active.frame,'control').readUInt16LE()&0x840,0x840);
+  assert.equal(raw(model('fd',2,1).active.frame,'control').readUInt16LE()&0x840,0x800);
+  assert.equal(model('fd',2,1).active.frame.bytes.length-model('fd',2,0).active.frame.bytes.length,2);
   assert.match(model('ftm',0,0).steps.at(-1).value,/6.00 m/);
   assert.match(model('ftm',0,1).steps.at(-1).value,/5.40 m/);
   assert.equal(model('ftm',0,2).active.frame,null);

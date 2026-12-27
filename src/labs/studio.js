@@ -195,10 +195,17 @@ function enrichBoard(id,board) {
     slider('arrival','终端开始监听的时刻',0,99,arrival,arrival+' TU');
     append(studioResult(`等待 ${((next-arrival)*1.024).toFixed(3)} ms`,`假设赶上帧起点即可接收。下一帧在 ${next} TU，阴影为等待时间。若错过，再等 ${step} TU，总计 ${next+step-arrival} TU。这里只计等待起点的时间。`));
   } else if (id==='rnr') {
-    const enabled=pick('broadcast',1);
+    const enabled=pick('broadcast',1),same=pick('ssid',0);
     const cues=['5 GHz 信标',enabled?'RNR 提示':'自主扫描','发现目标'];
     const step=pick('cue',1);
-    append(choices('cue','查看发现过程',cues,1)+studioResult(cues[step],['终端先在低频段接收 Studio 的通告。',enabled?'从邻居信息定位到 6 GHz 的 CH 37，缩小搜索范围。':'没有邻居信息，需要尝试其他发现途径。','收到目标网络的帧后，仍需检查接入条件。'][step]));
+    const chip=v=>`<button type="button" data-choice="cue" data-value="${v}" aria-pressed="${step===v}">${cues[v]}</button>`;
+    const seq=`<div class="trail-seq" role="group" aria-label="发现过程时序图：消息按顺序排列，点击标签查看对应说明">
+      <div class="seq-head"><span>时刻</span><span>发送方</span><span>消息 → 终端</span></div>
+      <div class="seq-row msg ${step===0?'on':''}"><span class="seq-time">0 TU</span><span class="seq-actor">${icon('router',15)}AP A · 5 GHz</span><div class="seq-flow"><b>Beacon</b><span class="seq-chips">${chip(0)}</span></div></div>
+      <div class="seq-row note ${step===1?'on':''}"><span class="seq-time">—</span><span class="seq-actor">${icon('phone',15)}终端</span><div class="seq-flow"><span class="seq-chips">${chip(1)}</span><span>${enabled?`读出邻居卡片：6 GHz 主信道 CH 37 · ${same?'同名':'不同名'}`:'没有信道线索：逐个扫描 PSC 或全部信道'}</span></div></div>
+      <div class="seq-row msg ${step===2?'on':''}"><span class="seq-time">100 TU</span><span class="seq-actor">${icon('router',15)}AP B · 6 GHz</span><div class="seq-flow"><b>Beacon</b><span class="seq-chips">${chip(2)}</span></div></div>
+    </div>`;
+    append(seq+choices('cue','查看发现过程',cues,1)+studioResult(cues[step],['终端先在低频段接收 Studio 的通告。',enabled?'从邻居信息定位到 6 GHz 的 CH 37，缩小搜索范围。':'没有邻居信息，需要尝试其他发现途径。','收到目标网络的帧后，仍需检查接入条件。'][step]));
   } else if (id==='ftm') {
     const meters=labState.meters??[3,6,12][pick('distance',1)];
     prepend(studioSlider('meters','移动手机，观察往返时间',1,30,meters,meters+' m'));

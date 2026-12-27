@@ -5,7 +5,7 @@ const field=(frame,key)=>frame.fields.find(f=>f.key===key);
 const raw=(frame,key)=>Buffer.from(field(frame,key).octets);
 const le=(frame,key)=>raw(frame,key).readUInt16LE();
 test('walkthrough branches render all field offsets including partial frames and missing replies',()=>{
-  assert.equal(Object.keys(trailIndex).length,49);
+  assert.equal(Object.keys(trailIndex).length,48);
   for(const [id,[,build]] of Object.entries(trailIndex)){
     const initial=trailModel(id);
     assert.ok(initial.active.frame||initial.calculation,id);
@@ -70,17 +70,33 @@ test('scan list reads the primary channel back from HE Operation and leaves UPR 
   const upr=trailModel('upr');
   assert.equal(raw(upr.steps[0].frame,'params')[0]&32,32);
   assert.ok(upr.steps.some(s=>s.label==='40 TU'));
+  // The RNR lesson hosts its walkthrough in the main lab; the byte reader carries the 13/16 B record.
+  // Discovery walkthroughs add a one-line storyline and a message-order diagram.
+  const seq=trailView('psc',{});
+  assert.match(seq,/wire-story/);
+  assert.match(seq,/trail-seq/);
+  assert.equal((seq.match(/seq-time">100 TU</g)||[]).length,1);
+  assert.equal((seq.match(/data-trail-step="/g)||[]).length,7);
+  const pscSeq=trailView('psc',{condition:1});
+  assert.equal((pscSeq.match(/seq-time">0 TU</g)||[]).length,1);
+  assert.equal((pscSeq.match(/seq-time">100 TU</g)||[]).length,1);
+  const uprView=trailView('upr',{});
+  assert.match(uprView,/Probe Response/);
+  assert.match(uprView,/wire-story/);
+  for(const id of ['psc','band6','upr','fd']) assert.match(trailView(id,{}),/wire-story/,id);
   // The 6 GHz band lesson keeps the low-band RNR as its starting point and has no mode row.
   const band=trailModel('band6');
   assert.equal(band.modes.join(','),'从低频段找到 6 GHz');
   assert.equal(band.steps.map(s=>s.label).join(','),'邻居线索,核对信道,监听信标,核对主信道,完整通告');
   assert.doesNotMatch(trailView('band6',{}),/data-trail-mode/);
   assert.equal(raw(trailModel('band6',{condition:1}).steps.at(-1).frame,'primary')[0],9);
+  assert.notDeepEqual(raw(band.steps[0].frame,'sa'),raw(band.steps[0].frame,'neighbor'));
+  assert.equal(raw(band.steps[0].frame,'short')[0],128);
 });
 test('mode rows offer only the current lesson\'s own modes',()=>{
   const row=id=>[...trailView(id,{}).matchAll(/data-trail-mode="(\d)"[^>]*>([^<]+)</g)].map(m=>m[2]).join(',');
   // Shared models: other lessons' processes stay on their pages.
-  for (const id of ['psc','rnr','upr','fd','qam4096','csa','wpa2','uhr','rts','dsss']) assert.equal(row(id),'',id);
+  for (const id of ['psc','upr','fd','qam4096','csa','wpa2','uhr','rts','dsss']) assert.equal(row(id),'',id);
   // Modes a lesson owns explicitly, and every mode of a model it uses alone.
   assert.equal(row('rsn'),'企业 802.1X,公共 OWE');
   assert.equal(row('mapc'),'协调分时,协调复用');

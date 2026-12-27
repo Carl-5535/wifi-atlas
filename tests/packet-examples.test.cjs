@@ -42,6 +42,12 @@ test('missing, zero, and set fields are different observations',()=>{
   assert.equal(get(packetModel('rnr',1),'params'),undefined);
   assert.equal(get(packetModel('rnr',2),'params').octets[0],2);
   assert.equal(get(packetModel('rnr',3),'params').octets[0],34);
+  assert.equal(get(packetModel('rnr',4),'header').octets[1],13);
+  assert.equal(get(packetModel('rnr',5),'header').octets[1],16);
+  assert.equal(get(packetModel('rnr',4),'linkInfo'),undefined);
+  assert.equal(hexBytes(get(packetModel('rnr',5),'linkInfo').octets),'41 00');
+  assert.equal(hexBytes(get(packetModel('rnr',5),'short').octets),'80 02 87 4d');
+  assert.equal(get(packetModel('rnr',5),'neighbor').octets[5],3);
   assert.deepEqual([0,1,2,3].map(v=>get(packetModel('ftm',v),'roles')?.octets[0]),[undefined,0,64,192]);
   for(const id of ['rsn','pmf','wpa2','wpa3']) for (let i=0;i<3;i++){
     const frame=packetModel(id,i);
