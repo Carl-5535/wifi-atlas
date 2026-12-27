@@ -19,21 +19,21 @@ const timeline = [
   {
     id: 'g', name: '802.11g', year: '2003', standard: '802.11g', art: 2, device: '单天线家用路由器',
     title: '2.4 GHz 支持 54 Mbps 和旧设备共存',
-    intro: '802.11g 把 54 Mbps 的高速传输带回 2.4 GHz 频段。家里换了新路由器，原先使用 802.11b 的电脑依然可以联网。',
+    intro: '802.11g 在 2.4 GHz 上支持最高 54 Mbps 的物理层速率。接入点保留传统速率且安全配置兼容时，802.11b 终端也能接入。',
     rate: '54 Mbps', width: '20 MHz', bands: '2.4', modulation: '64-QAM', antennas: 'SISO',
     features: ['ofdm', 'compat', 'qam64']
   },
   {
     id: 'n', name: 'Wi-Fi 4', year: '2009', standard: '802.11n', art: 3, device: '双天线路由器',
     title: '多根天线并行传输',
-    intro: '同一条信道上，多根天线可以同时传送不同的数据流。再把两个相邻信道合在一起，无线网络就能更快地传输高清视频。',
+    intro: '收发双方都支持多条空间流、信道也能分离这些流时，同一频段可并行传送数据。相邻的两个 20 MHz 信道还可以合成 40 MHz 信道。',
     rate: '600 Mbps', width: '40 MHz', bands: '2.4 / 5', modulation: '64-QAM', antennas: 'SU-MIMO',
     features: ['mimo', 'bond', 'dual']
   },
   {
     id: 'ac', name: 'Wi-Fi 5', year: '2013', standard: '802.11ac', art: 4, device: '三天线千兆路由器',
     title: '宽信道和 256-QAM 提高单链路速率',
-    intro: '5 GHz 频段的宽信道和更高阶调制让无线传输突破千兆。后续设备还可以同时给多台终端发送数据，减少排队等待。',
+    intro: '在 5 GHz 频段，宽信道、256-QAM 和多条空间流可以让物理层速率超过 1 Gbps。支持下行 MU-MIMO 的接入点还可同时给多台终端发数据。',
     rate: '6.9 Gbps', width: '160 MHz', bands: '5', modulation: '256-QAM', antennas: '下行 MU-MIMO',
     features: ['mu', 'wide', 'qam256'],
     note: '802.11ac 工作在 5 GHz。双频路由器的 2.4 GHz 网络通常由其他标准提供。'
@@ -49,7 +49,7 @@ const timeline = [
   {
     id: 'axe', name: 'Wi-Fi 6E', year: '2021', standard: '802.11ax', art: 6, device: '一对网状网络接入点',
     title: '把 Wi-Fi 6 扩展到 6 GHz',
-    intro: 'Wi-Fi 6E 沿用 Wi-Fi 6 的传输技术，在开放 6 GHz 的地区增加了频谱选择。附近网络再多，也更容易找到连续的宽信道。',
+    intro: 'Wi-Fi 6E 沿用 Wi-Fi 6 的传输技术。接入点和终端都支持 6 GHz 时，可以在当地开放的频谱中选择信道。可用的连续带宽仍取决于部署环境。',
     rate: '9.6 Gbps', width: '160 MHz', bands: '2.4 / 5 / 6', modulation: '1024-QAM', antennas: '上下行 MU-MIMO',
     features: ['band6', 'wide', 'ofdma'],
     note: 'Wi-Fi 6E 的名称于 2020 年公布，认证于 2021 年启动。它和 Wi-Fi 6 同属 802.11ax。'

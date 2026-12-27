@@ -28,6 +28,21 @@ def check_mac(data, damaged=False):
 def check_elements(data):
     while data:
         assert len(data) >= 2 and data[1] + 2 <= len(data), key
+        tag, value = data[0], data[2:2 + data[1]]
+        if tag == 201:
+            assert (1 + (value[0] >> 4)) * value[1] == len(value)-4, key
+            if value[1] in (13, 16):
+                assert int.from_bytes(value[11:15], 'little') == crc32(b'Studio'), key
+        if tag == 71:
+            rest = value[1:]
+            while rest:
+                assert rest[0] == 0 and 2 + rest[1] <= len(rest), key
+                check_elements(rest[2:2 + rest[1]])
+                rest = rest[2 + rest[1]:]
+        if tag == 196:
+            check_elements(value)
+        if tag == 216 and value[0] & 12 == 8:
+            assert len(value) == 10 and value[1] & 32, key
         data = data[2 + data[1]:]
 
 
@@ -61,6 +76,11 @@ for key, sample in samples.items():
     seen.add(body)
     topic, m, c, step = key.split('/')
     label = sample['label']
+    if label == '读元数据':
+        assert len(body) == 12 and body[0:4] == bytes.fromhex('60420600'), key
+        assert body[5] & 15 == 4 and body[10] == 1, key
+        assert (body[8] >> 4 & 3, body[8] >> 6) in {(0, 2), (1, 2), (2, 3)}, key
+        continue
     if topic == 'amsdu' and step == '0':
         check_stream(body, int(m), int(c))
         continue
@@ -70,6 +90,10 @@ for key, sample in samples.items():
         assert int.from_bytes(body[26:31], 'little') >> 30 & 63 == 12, key
         continue
     frame = check_mac(body, label == 'HE TB · B' and c == '2')
+    if frame.type == 1 and frame.subtype == 10:
+        assert int.from_bytes(body[2:4], 'little') == 0xc003, key
+    if frame.type == 2 and frame.subtype == 12:
+        assert len(body) == 30 and body[24] & 15 == 6, key
     if frame.type == 2 and frame.subtype == 0:
         assert frame.haslayer(EAPOL) and frame[EAPOL].len == len(body)-40, key
         if frame[EAPOL].type == 3:
@@ -82,6 +106,12 @@ for key, sample in samples.items():
         offset = {0:28, 1:30, 2:34, 3:30, 4:24, 5:36, 8:36, 11:30}.get(frame.subtype)
         if frame.subtype == 13 and body[24] == 6:
             offset = 38 if body[25] == 1 else 40
+        if frame.subtype == 13 and body[24:26] == bytes([0, 4]):
+            offset = 26
+        if frame.subtype == 13 and body[24:26] == bytes([4, 34]):
+            control = int.from_bytes(body[26:28], 'little')
+            length_pos = 39 + (control & 31)
+            assert control & 0x1000 and body[length_pos] == len(body)-length_pos-5, key
         if offset:
             check_elements(body[offset:-4])
 

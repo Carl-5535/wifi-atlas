@@ -25,7 +25,7 @@ const generationRefs={
   axe:['Wi-Fi Alliance · 6E 认证公告',sources[4][2]],
   be:['IEEE 802.11be-2024','https://standards.ieee.org/ieee/802.11be/7516/']
 };
-const scenarioIds=['packets','airtime','users','discovery','roam','sleep','dense','slow'];
+const scenarioIds=['packets','airtime','users','discovery','roam','sleep','dense','slow','signal','security','links','latency'];
 const catalogTitle=key=>generationGuide[key]?.name||'技术图谱';
 const draftNotice='<a href="https://www.ieee802.org/11/email/stds-802-11-tgbn/msg06422.html" target="_blank" rel="noopener noreferrer">IEEE TGbn · D2.2 发布通知 ↗</a> · 2026-12-26 核对。版本信息仅用于说明制定进度。';
 function generationGroups(key) {

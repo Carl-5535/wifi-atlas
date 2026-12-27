@@ -1,5 +1,24 @@
-// The five protocol walkthroughs share navigation, but never overwrite a lab's URL or controls.
+// Process and calculation views share navigation without changing main lab state.
 const trailIndex={
+  psc:['选择扫描信道',scanTrail,0],band6:['从低频段找到 6 GHz',scanTrail,0],
+  rnr:['按长度读邻居和链路',scanTrail,1],upr:['识别周期广播',scanTrail,2],fd:['从摘要核对完整通告',scanTrail,3],
+  ftm:['从四个时刻算距离',rangeTrail,0],
+  csa:['切换公告与新信道',switchTrail,0],dfs:['雷达事件与信道回退',switchTrail,1],band5:['换频后的工作带宽',switchTrail,2],
+  dual:['同名网络的接入选择',identityTrail,0],mbssid:['跨两个周期还原配置',identityTrail,1],
+  bond:['辅助信道忙时怎样发送',widthTrail,0],wide:['宽度变化与实际发送',widthTrail,1],
+  bw320:['从位图数可用频块',widthTrail,2],mru:['分配索引与用户归属',widthTrail,3],
+  acs:['选信道与异色复用',reuseTrail,0],
+  legacy:['速率和成员资格',erpTrail,0],compat:['ERP 保护如何生效',erpTrail,1],
+  csma:['同一终端的队列竞争',queueTrail,0],rts:['预约时长与超时',queueTrail,2],
+  twt:['从缓存到取回数据',wakeTrail,0],
+  dsss:['解扩和差分判决',spreadTrail,0],cck:['从相位生成码字',spreadTrail,2],
+  ofdm:['频偏与相邻载波泄漏',leakageTrail,0],
+  qam64:['64-QAM 的判决余量',evmTrail,0],qam256:['256-QAM 的判决余量',evmTrail,1],
+  qam1024:['1024-QAM 的判决余量',evmTrail,2],qam4096:['4096-QAM 的判决余量',evmTrail,3],
+  siso:['单路接收与分集',matrixTrail,0],mimo:['从两路观测恢复数据',matrixTrail,1],nss:['从能力表到实际流数',matrixTrail,2],
+  gi:['从接收记录读 GI 和 LTF',rateTrail,0],phy:['从符号数算发送时长',rateTrail,1],
+  mcs:['试发与速率回退',rateTrail,2],throughput:['链路瓶颈与排队',rateTrail,3],
+  mapc:['协调开销与并发收益',coordinationTrail,0],uhr:['慢包与丢包的代价',coordinationTrail,2],
   wpa2:['从 PSK 到数据帧',accessTrail,0],wpa3:['SAE 与安全能力',accessTrail,1],
   rsn:['企业认证与四次握手',accessTrail,2],pmf:['管理帧如何受保护',accessTrail,4],
   amsdu:['子帧与重传范围',aggregateTrail,0],ampdu:['分隔符与错误恢复',aggregateTrail,1],
@@ -9,6 +28,15 @@ const trailIndex={
   bss:['双方能力如何取交集',associationTrail,0],roam:['从邻居建议到 FT',handoffTrail,0]
 };
 const trailKeywords={
+  rnr:'TBTT MLD Parameters Short SSID',psc:'Preferred Scanning Channel 扫描表',ftm:'Follow Up Dialog Token 时钟偏差 RTT',
+  csa:'ECSA 扩展信道切换 Channel Switch Wrapper',dfs:'CAC NOP 雷达',mbssid:'EMA Profile Periodicity Non-Inheritance 配置继承',
+  acs:'Spatial Reuse Parameter Set Non-SRG 干扰权重',bw320:'Disabled Subchannel Bitmap 频块',mru:'EHT-SIG 分配索引 47',
+  compat:'ERP Use Protection NonERP Present',legacy:'Membership Selector 成员资格',csma:'虚拟碰撞 内部碰撞 EDCAF',
+  rts:'NAV CTS Timeout',twt:'广播 TWT Broadcast TWT EOSP More Data 服务期 QoS Null',
+  dsss:'Barker 巴克码 DBPSK 差分解调',cck:'DQPSK 码字 相位',ofdm:'ICI CFO 频率泄漏 加窗',
+  qam64:'EVM 误差矢量幅度',qam256:'EVM 相位误差',qam1024:'EVM 均方根',qam4096:'EVM 星座归一化',
+  mimo:'信道矩阵 空间解码 秩',gi:'HE-LTF Radiotap',mcs:'Minstrel 探测速率',throughput:'有线瓶颈 排队时延',
+  mapc:'Co-TDMA Co-SR 协调开销',uhr:'截止时间 超期率 尾时延',
   wpa2:'PSK M1 M2 M3 M4',wpa3:'RSNXE Hash-to-Element H2E SAE Commit Confirm',
   rsn:'EAPOL-Key Replay Counter Key Information OWE',pmf:'MMIE BIP 管理帧保护 解除认证',
   amsdu:'子帧填充 两层聚合',ampdu:'MPDU Delimiter CRC-8 分隔符 重传范围',
@@ -23,11 +51,12 @@ function trailModel(id,state={}) {
   const [heading,build,initial]=trailIndex[id];
   const mode=state.mode??initial;
   const result=build(mode,state.condition);
-  const title=mode===initial?heading:result.modes[mode]+' · 收发过程';
+  const title=mode===initial?heading:result.modes[mode]+(result.calculation?' · 计算过程':' · 收发过程');
   const index=state.index??result.start??0;
   return {...result,mode,title,index,active:result.steps[index]};
 }
 function trailChoices(name,items,picked) {
+  if(items.length<2)return '';
   return `<div class="wire-flags" role="group" aria-label="${name==='mode'?'过程选择':'对照条件'}">${items.map((label,i)=>`<button data-trail-${name}="${i}" aria-pressed="${i===picked}">${label}</button>`).join('')}</div>`;
 }
 function trailView(id,state) {
@@ -48,7 +77,7 @@ function trailView(id,state) {
       <div class="trail-nav"><button aria-label="上一步" data-trail-move="-1" ${index===0?'disabled':''}>${icon('left',16)}</button>
         <span>${index+1} / ${steps.length}</span>
         <button aria-label="下一步" data-trail-move="1" ${index===steps.length-1?'disabled':''}>${icon('right',16)}</button>
-        ${frame?`<button data-trail-inspect aria-expanded="${!!show}">${show?'收起字节':'查看字节'} · ${frame.bytes.length} B ${icon('down',14)}</button>`:'<small>此步无报文字节</small>'}
+        ${frame?`<button data-trail-inspect aria-expanded="${!!show}">${show?'收起字节':'查看字节'} · ${frame.bytes.length} B ${icon('down',14)}</button>`:t.calculation?'': `<small>此步无报文字节</small>`}
       </div>
     </div>
     ${show?`<div class="trail-reader">${wireInspector(frame,state.field||a.key,state.selectedOctet??a.byte)}</div>`:''}

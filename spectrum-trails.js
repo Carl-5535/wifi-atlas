@@ -1,0 +1,132 @@
+function channelNotice(action,wide,count) {
+  const p=action?exchangeHeader(208,exampleAp,true,38):trailCopy(managementSample('csa',0));
+  if(action){
+    p.add('动作','category','Category',[0],'类别 0 为频谱管理。',oneByte);
+    p.add('动作','action','Action',[4],'动作 4 表示 Channel Switch Announcement。',oneByte);
+  }
+  p.add('切换通知','csa','CSA · ID / Length',[37,3],'ID 37，帧体中的公告元素。',byOrder);
+  p.add('切换通知','mode','Channel Switch Mode',[1],'收到模式 1 时先停止原信道的主动发送，等待切换。',oneByte);
+  p.add('切换通知','next','New Channel Number',[44],'主信道改成 44，即 5220 MHz。仅凭本字节不能确定新带宽。',oneByte);
+  p.add('切换通知','count','Count',[count],count===1?'下一次 TBTT 前切换。':'以目标信标发送时刻为基准，不是还要收到的公告份数。',oneByte);
+  if(!action&&!wide)p.add('工作类别','ecsa','Extended CSA',[60,4,1,115,44,count],'ID 60 长 4 B。依次为模式 1、新工作类别 115、CH 44 及同一个倒计时。本例切换至 20 MHz。',byOrder);
+  if(!action&&wide) {
+    p.add('工作带宽','wrapper','Channel Switch Wrapper',[196,5],'ID 196，内部的带宽切换元素连同头部共 5 B。',byOrder);
+    p.add('工作带宽','width','Wide Bandwidth Channel Switch',[194,3,1,42,0],'ID 194，宽度码 1、中心段 0 为 CH 42、段 1 为 0。目标为 80 MHz，CH 44 是主 20 MHz。',byOrder);
+  }
+  return p.finish(true);
+}
+function switchedBeacon(wide) {
+  const frame=managementSample(wide?'wide':'band5',0);
+  return amendTrail(frame,{primary:[[44],'切换后的主信道 CH 44，5220 MHz。'],sequence:[[144,2],'新的信标序号为 41。'],
+    tsf:[wireLE(204800,8),'本例新信标在 200 TU，采用相同的 AP 时基。'],
+    offset:[wide?[5]:[0],wide?'B0～1 为 1，辅助信道 CH 48 在上方，B2 为 1。':'当前只通告 20 MHz。']});
+}
+function switchTrail(mode,condition=0) {
+  const dfs=mode===1,wide=mode===2,lost=condition===1,blocked=condition===2,s=trailStep;
+  const steps=[];
+  if(dfs)steps.push(s('启用前','AP · 频谱记录','CH 52 · CAC 通过','本例先对需要 DFS 的 CH 52 完成可用性检查。若此时已检测到雷达，停止启用，不会先发普通工作信标。'),
+    s('工作中','AP · 检测事件','报告雷达','本例将原信道标记为暂不可用，按当地规则迁移。CSA 也可能来自维护换频，单看公告无法证明是雷达引发。'));
+  else steps.push(s('原信道','AP → 全部','CH 36 · 20 MHz','先记住原 BSSID 和工作参数。换信道不要求更换网络名称。',managementSample('band5',0),'primary'));
+  steps.push(s('宣布切换','旧信道 · Beacon',wide?'80 MHz · 中心 42':'类别 115 · CH 44',
+    wide?'CSA 给主信道，Wrapper 内的带宽元素补充中心与宽度。':'ECSA 在模式之后多一个工作类别。核对它和 CSA 的目标及倒计时是否一致。',channelNotice(false,wide,2),wide?'width':'ecsa'));
+  if(lost)steps.push(s('漏收动作','终端记录','已收到较早信标','未观察到下一份单播公告。仍可依据先前的 COUNT 和自己的 TBTT 计时切换。',null,'',true));
+  else steps.push(s('单播公告','AP → 终端','Count 1','同一次信道变更也能由单播 Action 传递。按原公告保留带宽信息。本例收到最后一次倒计时。',channelNotice(true,wide,1),'count'));
+  if(blocked)steps.push(s('不能跟随','终端扫描表','目标不在可用表','本例终端无法使用目标信道，停止原链路的发送，回到允许的候选列表重新发现。没有目标端确认。',null,'',true));
+  else steps.push(s('验证结果','新信道 · Beacon',wide?'CH 44 · 80 MHz':'CH 44 · 20 MHz','核对接收信道、BSSID 与新工作参数，旧公告消失。恢复数据仍需查看后续交付记录。',switchedBeacon(wide),wide?'seg0':'primary'));
+  return {modes:['CSA 与 ECSA','DFS 迁移','同时换带宽'],conditions:['完整收到','漏收单播','终端不支持目标'],condition,steps,start:condition?steps.length-1:dfs?2:1,
+    scope:'5 GHz · 100 TU 信标周期。按一条连接的接收记录复盘。',
+    figure:trailStrips([['主信道',[[dfs?'52':'36'],['公告 44'],[blocked?'重新扫描':'44',1,blocked?'no':'yes']]],['终端状态',[['接入'],['暂停发送'],[blocked?'未接入':'收到信标',1,blocked?'no':'yes']]]]),
+    result:blocked?'目标不可用，公告成功送达也无法维持这次连接。':`主信道到达 CH 44。${wide?'整块中心为 5000 + 5 × 42 = 5210 MHz，和主信道相差 10 MHz。':'20 MHz 中心为 5000 + 5 × 44 = 5220 MHz。'}`,
+    limit:'省略监管域的具体时间限制、保护封装及其他可选元素。CAC 与禁用期取决于地区和频段，公告倒计时不能代替监管记录。',
+    refs:{'Linux 6.12 · CSA / ECSA':wlanSource+'#L3325-L3348','带宽与类别':wlanSource+'#L3475-L3571','带宽子元素解析':'https://android.googlesource.com/kernel/common.git/+/4e8fc4f7208b032674ef8a4977b96484c328515c/net/mac80211/parse.c','DFS 状态':'https://wireless.docs.kernel.org/en/latest/en/developers/dfs.html'}};
+}
+function profileBeacon(index,exclude) {
+  const base=managementSample('mbssid',0);
+  const p=trailCopy(amendTrail(base,{tsf:[wireLE((index-1)*102400,8),'本例两次通告相隔 100 TU。'],sequence:[[index*16,0],'先按序号和时间戳对齐两个通告。']}));
+  const g='轮播配置',name=index===1?'Guest':'IoT',len=11+name.length+(exclude?6:0);
+  p.add('外层','load','BSS Load',[11,5,5,0,51,0,0],'外层的示例负载元素，信道利用率 51 / 255 = 20%。对照子配置是否明确排除此元素。',byOrder);
+  p.add(g,'multi','Multiple BSSID',[71,3+len,2],'ID 71，Max BSSID Indicator 为 2，保留低两位用于生成地址。',byOrder);
+  p.add(g,'profile','Nontransmitted Profile',[0,len],'配置子元素的长度只计内部元素。',byOrder);
+  p.add(g,'capability','Nontransmitted BSSID Capability',[83,2,1,0],'配置单独声明 ESS 能力。',byOrder);
+  p.add(g,'ssid','SSID',[0,name.length,...Array.from(name,c=>c.charCodeAt(0))],name+' 覆盖外层的 Studio。',byOrder);
+  p.add(g,'index','Multiple BSSID-Index',[85,3,index,2,2-index],`索引 ${index}。按低两位 (1 + ${index}) mod 4，末字节为 0${index+1}。后两字节是 DTIM 周期和倒计时。`,byOrder);
+  if(exclude)p.add(g,'exclude','Non-Inheritance',[255,4,56,1,11,0],'扩展 ID 56。普通列表长 1，仅排除 ID 11。扩展列表长 0。缺少该负载字段不等于利用率为零。',byOrder);
+  p.add('轮播周期','period','Multiple BSSID Configuration',[255,3,55,3,2],'扩展 ID 55。共 3 个 BSSID，配置轮播周期为 2 个信标间隔。',byOrder);
+  return p.finish(true);
+}
+function identityTrail(mode,condition=0) {
+  const s=trailStep,miss=condition===2,alt=condition===1;
+  const a=managementSample('dual',0),b=managementSample('dual',1);
+  const steps=mode?[
+    s('第一周期','发送地址 01','Studio + Guest','先读外层名称，再看索引 1。只看这一帧还少一份配置。',profileBeacon(1,false),'period'),
+    miss?s('第二周期','终端记录','漏收','下一次通告缺失。保留已知两项，继续监听，不推测第三项的名称。',null,'',true):
+      s('第二周期','发送地址 01','Studio + IoT','换成索引 2，外层地址仍为 01。比较覆盖的名称与未覆盖的负载字段。',profileBeacon(2,alt),alt?'exclude':'index'),
+    s('合并结果','终端缓存',miss?'已知 2 个':'已知 3 个',miss?'总数说明还缺配置，不能由此还原未知的 SSID。':alt?'IoT 明确排除负载字段。Guest 仍可在本例继承外层的 BSS Load。':'两个配置分别覆盖名称，示例中都继承外层的负载元素。')
+  ]:[
+    s('候选 A','2.4 GHz · CH 6','−57 dBm','记录 BSSID 末尾 01。接收功率取自终端日志，不在 SSID 中。',a,'bssid'),
+    s('候选 B','5 GHz · CH 36','−64 dBm','名称相同，地址末尾 03。两条记录按 BSSID 分开。',b,'bssid'),
+    s('本地选择','终端策略',alt?'选 A':'选 B',alt?'本例只按接收功率排序，−57 强于 −64。':'本例优先 5 GHz，条件是接收功率不低于 −67 dBm。两种选择都依赖本地策略。'),
+    miss?s('关联结果','终端等待','无响应','只留下扫描记录，无法确认哪一个网络真正接纳了终端。',null,'',true):
+      s('关联结果','AP → 终端',alt?'BSSID 01':'BSSID 03','用响应的发送地址、BSSID 和状态核对选择。不能由名称推断接入频段。',alt?joinSample(5):amendTrail(joinSample(5),{sa:[targetAp],bssid:[targetAp]}),'bssid')
+  ];
+  return {modes:['双频同名','EMA 轮播'],conditions:mode?['继承负载','排除负载','漏收一次']:['优先 5 GHz','优先信号强','关联超时'],condition,steps,start:miss?steps.length-1:1,
+    scope:'对照扫描缓存和配置来源。地址只列末字节。',
+    figure:trailReadings(mode?[['发送地址','01'],['轮播周期','2 × 100 TU'],['已还原',miss?'2 / 3':'3 / 3']]:[['同名候选','2 个'],['目标地址',alt?'01':'03'],['关联结果',miss?'未知':'已接纳']]),
+    result:mode?'地址 01 来自帧头。02、03 由配置索引计算，缺帧时保留未知项。':'SSID 用于筛选候选，关联响应和接收频道用于核实连接。',
+    limit:'双频选择阈值为教学假设。EMA 只取两个周期和一个可继承字段，省略完整的信标、分片和安全能力。',
+    refs:{'配置合并与排除列表':linuxTree+'net/wireless/scan.c#L162-L220','配置扩展编号':wlanSource+'#L3525-L3526','EMA 周期':'https://android.googlesource.com/platform/external/wpa_supplicant_8/+/master/hostapd/hostapd.conf',...operationSources('mbssid')}};
+}
+function widthTrail(mode,condition=0) {
+  const s=trailStep,eht=mode===2,mru=mode===3;
+  if(mru) {
+    const tones=[52,52,106,26],owners=['A','B','C','C'],selected=condition===0?'C':'A';
+    const n=condition===0?126:48,failed=condition===2,bits=1200,count=Math.ceil(bits/n);
+    return {modes:widthModes,conditions:['用户 C · 两块','用户 A · 一块','用户 A 解码失败'],condition,calculation:true,start:1,
+      scope:'20 MHz EHT MU · 看同一次调度中的三个用户。分配索引来自 PHY 解码日志。',
+      figure:trailStrips([['音调数',tones.map((t,i)=>[t,t,owners[i]===selected?'yes':''])],['用户',owners.map((u,i)=>[u,tones[i],u===selected?'yes':''])]]),
+      steps:[s('查分配','EHT-SIG · 解码值','索引 47','按 802.11be-2024 表 36-34 对应示例，包含两个 52-tone RU 和一个 106 + 26-tone MRU。图按资源归属分组，省略物理间隙。'),
+        s('查用户','用户 '+selected,n+' 个数据音调',condition?'52-tone 中取 48 个数据音调，其余为导频。':'两块给同一用户，106 和 26 分别贡献 102 与 24 个数据音调。用户数不是 RU 块数。'),
+        s('算符号','每音调 1 bit',count+' 个符号',`单流 QPSK 1/2，2 × 1/2 = 1。每人发 1200 bit，⌈1200 / ${n}⌉ = ${count}。同一 PPDU 还需对齐最长用户。`),
+        s('收端记录','接收结果',failed?'未确认':'已交付',failed?'获得资源不代表正确解码，后续需要重新调度。':'按用户地址和确认记录核对本次交付。',null,'',failed)],
+      result:'用户 A 需 25 个符号，C 需 10 个。若其余用户也发同样的数据，C 需要等待较长的用户结束。',
+      limit:'只算载荷符号下界，略去编码尾部、填充与 EHT-SIG 比特编码。组合按分配表选择，不任意合并。',
+      refs:{'802.11be-2024 表 36-34 · 索引 47':'https://www.mathworks.com/help/wlan/ug/802-11be-transmitter-measurements.html','MRU 结构':wifi7Source}};
+  }
+  const full=[40,160,320][mode],mask=[0,0xc000,0xf000][condition];
+  const occupied=eht?Array.from({length:16},(_,i)=>!!(mask>>i&1)):[];
+  const usable=eht?occupied.filter(v=>!v).length*20:condition===1?full/2:condition===2?0:full;
+  let frame=managementSample(['bond','wide','bw320'][mode],eht?condition?2:1:1);
+  if(eht&&condition===2)frame=amendTrail(frame,{bitmap:[[0,240],'0xf000，B12～15 禁用最高四块。主信道 CH 5 保留。']});
+  const key=eht?(condition?'bitmap':'eht1'):mode?'seg1':'offset';
+  return {modes:widthModes,conditions:eht?['不打孔','禁用高 40','禁用高 80']:['全部空闲','辅助部分忙','主信道忙'],condition,start:0,
+    scope:eht?'6 GHz · 16 块，每块 20 MHz。按频率从低到高读。':'5 GHz · 主信道 36。对比相同通告下连续两次发送机会。',
+    figure:eht?trailStrips([['低 → 高',occupied.map((off,i)=>[off?'×':i===1?'主':'·',1,off?'no':'yes'])]]):trailReadings([['通告',full+' MHz'],['前一包',full+' MHz'],['本轮',usable?usable+' MHz':'等待']]),
+    steps:[s('读通告','AP → 全部',full+' MHz',eht?'主 160 MHz 的中心为 CH 15，整块中心为 CH 31。主信道 CH 5 位于 B1。':mode?'宽度码 1，中心段 42 和 50 相差 8，连续 160 MHz。':'主 36、辅助 40，偏移值 1，允许 40 MHz。',frame,key),
+      s(eht?'查位图':'检查信道','本轮条件',eht?'0x'+mask.toString(16).padStart(4,'0'):['空闲','辅助部分忙','主信道忙'][condition],eht?(mask?'从低位开始，一位对应 20 MHz，1 为禁用。':'本例未附位图。为计算可用块数，按无禁用处理。'):['两侧空闲，本例沿用完整宽度。','退到包含原主信道的连续低半段。没有改变 BSS 工作参数。','暂停发送，不能把辅助信道当独立的主信道使用。'][condition]),
+      s(eht?'数频块':'查接收记录',eht?'频谱预算':'PHY 日志',usable?usable+' MHz':'无数据',eht?`还剩 ${usable/20} × 20 = ${usable} MHz。位图既不改变名义宽度，也不能直接换算为用户速率。`:`上一包 ${full} MHz。${usable?'当前包 '+usable+' MHz，依据接收元数据确认。':'本轮等待，不能记录一份零速率的数据帧。'}`)],
+    result:eht?'有效频块由位图和主信道共同决定。单独看到中心段还无法确定哪些子信道空闲。':'工作宽度是上限。实际使用的宽度按本轮侦听与收发能力单独判断。',
+    limit:'示意符合示例组合的回退或打孔，未枚举地区许可和所有带宽信令。',refs:operationSources(['bond','wide','bw320'][mode])};
+}
+const widthModes=['40 MHz 绑定','160 MHz 回退','320 MHz 打孔','Multi-RU 分配'];
+function reuseTrail(mode,condition=0) {
+  const s=trailStep,level=condition===1?-68:-78,off=condition===2;
+  const p=trailCopy(managementSample('acs',1));
+  p.add('空间复用','spr','Spatial Reuse Parameter Set',[255,off?2:3,39],'扩展 ID 39，长度随 Non-SRG 门限偏移是否出现而变。',byOrder);
+  p.add('空间复用','srControl','SR Control',[off?2:4],off?'B1 = 1，禁止 Non-SRG OBSS_PD 复用。B2 = 0，未给偏移。':'B1 清零，B2 置位，后接 Non-SRG 最大偏移。其余位在本例为零。',oneByte);
+  if(!off)p.add('空间复用','maxOffset','Non-SRG OBSS PD Max Offset',[10],'10 dB。本例在 20 MHz 下从 −82 dBm 加 10 dB 得到 −72 dBm 上界。',oneByte);
+  const weight=[0.8,0.4,0.6][condition],scores=[.25*weight+.20*(1-weight),.40*weight+.02*(1-weight)];
+  const win=scores[0]<scores[1]?36:44,allowed=!off&&level< -72;
+  const steps=mode?[
+    s('本地策略','本 BSS · 颜色 11',off?'禁用':'上界 −72 dBm','先读 SR Control 的存在位与禁止位，再检查是否附有偏移。',p.finish(true),off?'srControl':'maxOffset'),
+    s('识别邻居','接收前导 · 颜色 7',level+' dBm','此处假设已判定为异 BSS 且不在同一 SRG。颜色有区分作用，同色时还要排除颜色冲突。'),
+    s('判断机会','终端侦听',allowed?'可继续检查':'本轮等待',off?'未获准使用这一复用机制。':allowed?'−78 < −72。还需满足其他侦听、发射功率和预约限制。':'−68 ≥ −72，收到的邻居信号较强。',null,'',!allowed)
+  ]:[
+    s('忙时采样','扫描日志','每条 100 ms','CH 36 忙 25 ms，CH 44 忙 40 ms。两次观测按相同时间归一。'),
+    s('核对重试','历史日志','各 100 份','要补发的比例分别为 20% 和 2%。忙时低也可能频繁出错。'),
+    s('比较分数','示例策略','选 CH '+win,`分数 = 忙时占比 × ${weight} + 重试比例 × ${(1-weight).toFixed(1)}。分数较低者优先。在允许的候选中选择后才开始通告。`)];
+  return {modes:['ACS 评分','OBSS_PD 复用'],conditions:mode?['弱邻居','强邻居','禁止复用']:['忙时权重 80%','忙时权重 40%','忙时权重 60%'],condition,steps,start:mode?0:2,calculation:!mode,
+    scope:mode?'20 MHz · 本地网络与同信道邻居。':'固定两个候选的历史样本，只改权重。',
+    figure:trailReadings(mode?[['本地 / 邻居','11 / 7'],['接收功率',level+' dBm'],['判断',allowed?'有机会':'等待']]:[['CH 36',scores[0].toFixed(3)],['CH 44',scores[1].toFixed(3)],['优先','CH '+win]]),
+    result:mode?'异色本身不授予发射机会。复用效果还要看两侧交付和重试。':'当前选择只反映这组权重。选信道和在已经选定的信道上复用是两个判断。',
+    limit:'示例扫描数据和权重均为教学设定。未推导完整功率限制和现场误包率。',refs:{'Linux Wireless · ACS':'https://wireless.docs.kernel.org/en/latest/en/users/documentation/acs.html','Linux 6.12 · SR Control':wlanSource+'#L2755-L2788','ns-3 · 空间复用':'https://www2.nsnam.org/docs/models/html/wifi-design.html'}};
+}

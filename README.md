@@ -21,16 +21,31 @@
 
 按代际打开 [Wi-Fi 4](index.html#features/gen/n)、[Wi-Fi 5](index.html#features/gen/ac)、[Wi-Fi 6](index.html#features/gen/ax)、[Wi-Fi 6E](index.html#features/gen/axe)、[Wi-Fi 7](index.html#features/gen/be)、[Wi-Fi 8 草案](index.html#features/gen/bn)。目录先列变化，再列沿用和通用机制。筛选 [Wi-Fi 6 的 Beacon 对照](index.html#features/gen/ax/beacon/compact) 后，可进入详情再用面包屑或浏览器后退返回。[查看代际目录](preview/generation.png)
 
-八条场景路径包含聚合与重传、信道竞争、多用户传输、发现与接入、[漫游断音](index.html#features/path/roam)、[待机耗电](index.html#features/path/sleep)、[密集部署](index.html#features/path/dense) 和 [下载慢](index.html#features/path/slow)。最后一条使用同一组无线参数和报文。修改 PHY 后，点计算器的吞吐量链接可继续带入新的速率。
+从[技术图谱](index.html#features)选择 12 条场景路径中的任意一条。返回图谱时保留选择。[查看手机布局](preview/topics-mobile.png)
+
+| 从遇到的问题开始 | 直接打开 |
+| --- | --- |
+| 找网络、认证、换接入点 | [发现与接入](index.html#features/path/discovery) · [安全接入](index.html#features/path/security) · [漫游断音](index.html#features/path/roam) |
+| 多台设备和邻居共用信道 | [信道竞争](index.html#features/path/airtime) · [密集部署](index.html#features/path/dense) · [多用户传输](index.html#features/path/users) |
+| 连接速率与应用体验 | [信号变弱](index.html#features/path/signal) · [聚合与重传](index.html#features/path/packets) · [下载慢](index.html#features/path/slow) |
+| 唤醒、并发和延迟 | [待机耗电](index.html#features/path/sleep) · [双频并发](index.html#features/path/links) · [通话卡顿](index.html#features/path/latency) |
+
+「下载慢」使用同一组无线参数和报文。修改 PHY 后，点计算器的吞吐量链接可继续带入新的速率。
 
 进入带有「保存对照」的页面时，可以记下主实验参数，调整图表后并排查看结果，再用「恢复参数」回到之前的状态。对照只保留在当前页面，重置、刷新或离开页面就会清除。配套实验单独设置参数，也可单独重置。带 Beacon 的页面可以直接跳到字段表，表中存在相同项时可以选择「只看差异」。
 
-### 跟着一次收发看结果
+### 逐步核对一次收发或计算
 
-在下列 12 个技术页的标题下选择过程入口。点一个步骤看方向、关键字段和接收方的判断，再点「查看字节」定位原始值。切换条件能比较正常、拒绝或未收到回应时的差别。过程示例有独立的重置按钮，原实验参数保持不变。
+49 个技术页均在标题下提供过程入口。点选步骤查看方向、判断或中间值。附有报文时，点「查看字节」定位原始值。可以切换条件，也可单独重置，主实验参数保持不变。
 
 | 专题 | 可以对照的现象 |
 | --- | --- |
+| [6 GHz 发现](index.html#features/rnr) · [测距](index.html#features/ftm) | 从 [13 / 16 B 邻居记录](preview/trail-rnr.png)找到目标 BSS，比较连续广播、单帧和监听遗漏。检查 [FTM 四个时刻](preview/trail-ftm-mobile.png)与间隔读数误差。 |
+| [换频](index.html#features/csa) · [同频复用](index.html#features/acs) · [Multi-RU](index.html#features/mru) | 核对 [CSA、扩展公告和新带宽](preview/trail-csa.png)。改变打孔位图或[按用户统计数据音调](preview/trail-mru-mobile.png)，区分带宽、资源与载荷。 |
+| [队列竞争](index.html#features/csma) · [省电](index.html#features/twt) | 比较[内部碰撞与发送机会](preview/trail-csma.png)。对照 PS-Poll、DTIM 和 [U-APSD 的 EOSP 与 More Data](preview/trail-twt-mobile.png)，再读个体与广播 TWT。 |
+| [CCK](index.html#features/cck) · [OFDM](index.html#features/ofdm) · [QAM](index.html#features/qam4096) | 从 [输入位推出八码片](preview/trail-cck.png)，查看[频偏与泄漏](preview/trail-ofdm-mobile.png)。固定相位误差，切换阶数看[星座点是否越界](preview/trail-qam4096-mobile.png)。 |
+| [MIMO](index.html#features/mimo) · [GI](index.html#features/gi) · [吞吐量](index.html#features/throughput) | [从两个方程分离两条流](preview/trail-mimo.png)。读 [HE 接收元数据](preview/trail-gi-mobile.png)，复算短包的整符号开销和[上联瓶颈造成的排队](preview/trail-throughput.png)。 |
+| [多接入点协同](index.html#features/mapc) · [UHR](index.html#features/uhr) | 对照[协商成本与并发收益](preview/trail-mapc.png)，检查[慢包丢失后 P99 下降的原因](preview/trail-uhr.png)。两者均为草案背景下的教学模型。 |
 | [WPA2](index.html#features/wpa2) · [WPA3](index.html#features/wpa3) · [RSN](index.html#features/rsn) · [PMF](index.html#features/pmf) | 从 RSN、RSNXE 看接入选择。切换 PSK、SAE、企业 802.1X 与 OWE，跟踪 [M1～M4 的方向和计数](preview/trail-access.png)。比较单播保护、组地址 MMIE 和策略不匹配。 |
 | [A-MSDU](index.html#features/amsdu) · [A-MPDU](index.html#features/ampdu) · [Block ACK](index.html#features/blockack) | 固定错误位置，看[三种封装的补发成本](preview/trail-aggregation.png)。将载荷错误换成分隔符错误，跟踪接收方如何重新找到边界。再对照 64 位、256 位和多 TID 确认。 |
 | [OFDMA](index.html#features/ofdma) · [MU-MIMO](index.html#features/mu) | 同样只收到 A 的确认，B 可能没发，也可能在接收时校验失败。从 Trigger 追到 HE TB 和多站确认。下行对照 [探测、压缩反馈与空间分流](preview/trail-scheduling.png)。 |
@@ -166,9 +181,9 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 
 运行 `node --test tests/*.test.cjs` 完成模型、分类和原始字节测试。可选的 `python tests/check_frames.py` 需要 Python、Scapy 2.6.1 和 Node.js，调用 [合成样本生成器](tests/frame-samples.cjs) 做独立解码和校验。此项不采集流量，不需要无线网卡。字段布局、报文交互和信标参数分别见 [帧阅读器](frames.js)、[多帧交换](exchanges.js)、[信道和网络通告](operation-examples.js) 与 [示例入口](packet-examples.js)。
 
-[收发过程组件](trails.js) 统一处理步骤、模式切换和字段定位。模型分为[安全接入](access-trails.js)、[聚合与调度](delivery-trails.js)、[关联、漫游与多链路](link-trails.js)。运行 `python tests/check_trails.py` 可用上述依赖复核合成字节、分隔符、EAPOL 和预设的校验错误。
+[过程组件](trails.js) 统一处理步骤、模式切换和字段定位。模型按主题拆为[网络发现与测距](discovery-trails.js)、[信道和频谱](spectrum-trails.js)、[竞争与省电](queue-trails.js)、[调制](signal-trails.js)、[性能](performance-trails.js)、[安全接入](access-trails.js)、[聚合与调度](delivery-trails.js)、[关联、漫游与多链路](link-trails.js)。运行 `python tests/check_trails.py` 可用上述依赖复核合成字节、嵌套元素、分隔符、EAPOL、HE 元数据和预设的校验错误。
 
-已有 Playwright 和 Chromium 时，可运行 `node tests/browser-check.cjs`，验证离线打开、六种宽度、目录返回、按场景查找、五个专题的交互、帧字段联动及旧链接。可用环境变量 `PW_CHANNEL=chrome` 选择本机安装的 Chrome。
+已有 Playwright 和 Chromium 时，可运行 `node tests/browser-check.cjs`，验证离线打开、六种宽度、目录返回、全部场景、步骤切换、帧字段联动及旧链接。可用环境变量 `PW_CHANNEL=chrome` 选择本机安装的 Chrome。
 
 修改界面或新增交互前，先阅读[页面与交互设计规范](docs/design.md)。新增技术页沿用相同的布局、控件和报文阅读方式。
 

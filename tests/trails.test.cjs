@@ -5,10 +5,10 @@ const field=(frame,key)=>frame.fields.find(f=>f.key===key);
 const raw=(frame,key)=>Buffer.from(field(frame,key).octets);
 const le=(frame,key)=>raw(frame,key).readUInt16LE();
 test('walkthrough branches render all field offsets including partial frames and missing replies',()=>{
-  assert.equal(Object.keys(trailIndex).length,12);
+  assert.equal(Object.keys(trailIndex).length,49);
   for(const [id,[,build]] of Object.entries(trailIndex)){
     const initial=trailModel(id);
-    assert.ok(initial.active.frame,id);
+    assert.ok(initial.active.frame||initial.calculation,id);
     for(let mode=0;mode<initial.modes.length;mode++) for(let condition=0;condition<build(mode).conditions.length;condition++){
       const t=trailModel(id,{mode,condition});
       assert.ok(t.active);

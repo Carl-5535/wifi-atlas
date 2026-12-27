@@ -20,6 +20,6 @@
  .catalog .gen-select{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 }
 @media(max-width:370px){
- .catalog .lead-course .path-select{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .catalog .lead-course .path-select{grid-template-columns:repeat(3,minmax(0,1fr))}
  .gen-select a{padding:5px 1px;font-size:12px}
 }

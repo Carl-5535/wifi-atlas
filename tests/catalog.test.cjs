@@ -71,3 +71,16 @@ test('slow download path opens the exact same radio and batch settings',()=>{
   assert.equal(tp[2],agg[2]);
   assert.equal(phy[2],linkKey(trafficLink(aggregationState(tp[2],'throughput'))));
 });
+test('each use case links to its canonical worked examples, including security and link choices',()=>{
+  const {trailIndex}=require('./trail-samples.cjs');
+  assert.deepEqual(new Set(Object.keys(trailIndex)),new Set(courseOrder));
+  const expected={discovery:'bss',airtime:'csma',dense:'acs',signal:'mcs',users:'ofdma',sleep:'twt',
+    roam:'roam',security:'rsn',links:'mlo',latency:'uhr',slow:'throughput',packets:'ampdu'};
+  assert.deepEqual(new Set(scenarioIds),new Set(Object.keys(expected)));
+  for(const [name,lesson] of Object.entries(expected)){
+    const index=scenarioIds.indexOf(name);
+    assert.equal(readCatalog('#features/path/'+name).path,index);
+    assert.ok(pathContent(index).includes('href="#features/'+lesson));
+    assert.ok(studyPaths[index][3].includes(lesson));
+  }
+});

@@ -41,6 +41,7 @@ async function check() {
           history.replaceState(null,'','#features/'+id);
           route();
           if(!document.querySelector('.lesson[data-lesson="'+id+'"] .lab'))failed.push([id,'lesson missing']);
+          if(!document.querySelector('[data-jump-trail]')||!document.querySelector('.protocol-trail .trail-detail'))failed.push([id,'walkthrough missing']);
           document.querySelector('.sample-evidence').open=true;
           document.querySelectorAll('.extra-wire,.sample-wire,.wire-table').forEach(node=>node.open=true);
           check(id);
@@ -53,6 +54,13 @@ async function check() {
           history.replaceState(null,'','#features/gen/'+g);
           route();
           check(g);
+        }
+        for(const id of scenarioIds){
+          history.replaceState(null,'','#features/path/'+id);
+          route();
+          check(id);
+          const links=document.querySelectorAll('.path-links a');
+          if(links.length!==studyPaths[scenarioIds.indexOf(id)][3].length)failed.push([id,'scenario links missing']);
         }
         return failed;
       });
@@ -230,9 +238,71 @@ async function check() {
       assert.match(await detail(),/经 DS/);
       await click('[data-trail-condition="2"]');
       assert.match(await takeaway(),/79 ms/);
+      for(const [key,id] of [['signal','mcs'],['links','mlo'],['security','rsn'],['latency','uhr']]){
+        await open('/path/'+key,'.path-links');
+        await click('.path-links a');
+        await ready('[data-lesson='+id+']');
+        await click('.crumbs a');
+        await ready('.path-links');
+        assert.equal(page.url(),url+'#features/path/'+key);
+      }
+      await enterTrail('twt');
+      await click('[data-trail-mode="2"]');
+      await click('[data-trail-inspect]');
+      assert.equal(await selected(),'qos');
+      assert.match(await detail(),/More Data 为 1/);
+      await click('[data-trail-condition="2"]');
+      assert.equal(await page.locator('.trail-reader').count(),0);
+      await click('[data-trail-mode="4"]');
+      assert.equal(await selected(),'info');
+      await enterTrail('rnr');
+      await click('[data-trail-inspect]');
+      assert.equal(await selected(),'linkInfo');
+      await click('[data-trail-condition="1"]');
+      assert.equal(await selected(),'header');
+      assert.equal(await page.locator('.trail-reader option[value=linkInfo]').count(),0);
+      await enterTrail('csa');
+      await click('[data-trail-mode="2"]');
+      await click('[data-trail-inspect]');
+      assert.equal(await selected(),'width');
+      await enterTrail('csma');
+      await click('[data-trail-step="2"]');
+      assert.match(await detail(),/虚拟碰撞/);
+      await enterTrail('qam4096');
+      await click('[data-trail-condition="2"]');
+      assert.match(await find('.trail-readings').innerText(),/越界/);
+      await click('[data-trail-mode="0"]');
+      assert.match(await find('.trail-readings').innerText(),/正确/);
+      await enterTrail('gi');
+      await click('[data-trail-condition="2"]');
+      await click('[data-trail-inspect]');
+      assert.equal(await selected(),'timing');
+      assert.match(await detail(),/3.2 μs/);
+      await enterTrail('throughput');
+      await click('[data-trail-condition="2"]');
+      assert.match(await detail(),/1625000 B/);
+      await enterTrail('mapc');
+      await click('[data-trail-mode="2"]');
+      await click('[data-trail-condition="2"]');
+      assert.match(await takeaway(),/P99 降到 8 ms/);
     }
+    const mobile=await browser.newPage({offline:true,isMobile:true,hasTouch:true,reducedMotion:'reduce',viewport:{width:390,height:844}});
+    mobile.on('pageerror',e=>errors.push(e.message));
+    mobile.setDefaultTimeout(6500);
+    await mobile.goto(url+'#features');
+    await mobile.getByRole('button',{name:'待机耗电',exact:true}).tap();
+    await mobile.locator('.path-links a').first().tap();
+    await mobile.locator('[data-lesson=twt] [data-jump-trail]').tap();
+    await mobile.locator('[data-trail-mode="2"]').tap();
+    await mobile.locator('[data-trail-inspect]').tap();
+    await mobile.locator('.trail-reader [data-byte="1"]').tap();
+    assert.equal(await mobile.locator('.trail-reader select').inputValue(),'fc');
+    await mobile.locator('.crumbs a').first().tap();
+    await mobile.locator('.path-links').waitFor();
+    assert.equal(mobile.url(),url+'#features/path/sleep');
+    await mobile.close();
     assert.deepEqual(errors,[]);
-    console.log('Offline browser checks passed for '+keys.length+' lessons, six viewport widths, navigation and all five walkthroughs.');
+    console.log('Offline browser checks passed for '+keys.length+' lessons, six viewport widths, all scenarios and interactive examples.');
   } finally {
     await browser.close();
   }
