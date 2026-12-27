@@ -420,7 +420,7 @@ function advanceCsma() {
 }
 function mountCsma() {
   const hash=csmaPlayer.rtsPage?rtsHash(labState):csmaHash(labState);
-  if (location.hash!==hash) history.replaceState(null,'',hash);
+  if (location.hash!==hash) history.replaceState(history.state,'',hash);
   const related=csmaPlayer.rtsPage?'csma':'rts';
   for (const link of app.querySelectorAll('.chapter-items a,.lesson-nav a')) {
     if (link.hash.split('/')[1]===related) link.href=related==='rts'?rtsHash(labState):csmaHash(labState);

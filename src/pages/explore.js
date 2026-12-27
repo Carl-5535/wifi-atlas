@@ -1,22 +1,38 @@
 // Overview pages use the same topic IDs and generation data as the lessons.
 const studyPaths=[
-  ['聚合与重传','一个报文出错，为什么有时要重发八份？','用同一批报文比较整帧重传和选择性补发，再看应用层速率。',['amsdu','ampdu','blockack','throughput']],
-  ['信道竞争','语音和下载争用信道，谁能先发？','对照 WMM 的两套队列，再看两个终端互相听不到时怎样碰撞和重试。',['csma','rts','throughput']],
-  ['多用户传输','多台设备怎样同时收到数据？','从子载波叠加开始，比较频率分配和空间复用，再跟踪上行触发和多站确认。',['ofdm','ofdma','mu','mru']],
-  ['发现与接入','手机怎样找到网络并连上？','从 6 GHz 的扫描信道和邻居提示追到发现帧，再用 BSS 示例核对认证和关联。',['psc','rnr','fd','upr','bss']],
-  ['漫游断音','从会议室走到走廊，通话为什么中断？','分别改变候选信道、切换建议和快速过渡，定位扫描与重新接入的耗时。',['roam','bss','rsn']],
-  ['待机耗电','手机睡眠时，接入点怎样通知它取数据？','对照唤醒周期与数据到达时刻，检查等待时间和唤醒次数。',['twt','bss']],
-  ['密集部署','相邻接入点共用信道时，谁需要等待？','先比较各信道的忙碌程度，再检查退避、隐藏节点和协同调度。',['acs','csma','rts','mapc']],
-  ['下载慢','连接速率有 1201 Mbps，为什么下载慢？','固定 Wi-Fi 6、80 MHz、MCS 11、两条流和 0.8 μs GI，比较物理层速率与应用吞吐量。',['phy','throughput','ampdu']],
-  ['信号变弱','隔了一面墙，连接速率为什么降低？','比较相同带宽下两档 MCS 的试发结果，检查信噪比、空间流与探测反馈。',['mcs','nss','mu','phy']],
-  ['安全接入','家庭、企业和公共热点怎样完成接入？','从 RSN 的套件选择跟到 EAPOL 握手，比较 SAE、企业认证、OWE 与管理帧保护。',['rsn','wpa2','wpa3','pmf']],
-  ['双频并发','两条链路都关联了，能同时收发吗？','核对每条链路的关联状态、业务映射和 EMLSR 模式，再用收发时间判断是否重叠。',['mlo','dual','throughput']],
-  ['通话卡顿','平均时延很低，视频通话为什么还会卡顿？','把四份慢包中的三份改成丢失，再看 P99、按时送达率和多接入点协调成本。',['uhr','mapc','csma']]
+  ['聚合与重传','一个报文出错，为什么有时要重发八份？','八份数据一起发，能单独检查就只补漏掉的部分。共用一次校验时，可能整组都要重发。',['amsdu','ampdu','blockack','throughput']],
+  ['信道竞争','语音和下载争用信道，谁能先发？','语音通常等得更短，但下载也有机会先发。两台设备互相听不到时，还可能一起发、一起失败。',['csma','rts','throughput']],
+  ['多用户传输','多台设备怎样同时收到数据？','路由器既能把频率分给不同手机，也能利用信号路径的差异，让手机共用同一段频率。',['ofdm','ofdma','mu','mru']],
+  ['发现与接入','手机怎样找到网络并连上？','手机先找附近有哪些网络，再核对能否加入。以 6 GHz 为例，看看去哪里找、听到什么、怎样连上。',['psc','rnr','fd','upr','bss']],
+  ['漫游断音','从会议室走到走廊，通话为什么中断？','手机要找到新接入点，再重新接入。找得慢或重新验证花得久，都可能让通话短暂断音。',['roam','bss','rsn']],
+  ['待机耗电','手机睡眠时，接入点怎样通知它取数据？','路由器可以先替手机存着消息。约好时间再取，手机能多睡一会儿，消息也可能多等一会儿。',['twt','bss']],
+  ['密集部署','相邻接入点共用信道时，谁需要等待？','能听见邻居时，设备会先等一等。听不见彼此时，反而可能同时发送，互相干扰。',['acs','csma','rts','mapc']],
+  ['下载慢','连接速率有 1201 Mbps，为什么下载慢？','1201 Mbps 只算传数据时的速率。等信道、等确认和补发也花时间，应用拿到的新数据就少了。',['phy','throughput','ampdu']],
+  ['信号变弱','隔了一面墙，连接速率为什么降低？','信号变弱，高速发送更容易失败。换个更稳的档位、减少同时传送的数据流，有时能少重试。',['mcs','nss','mu','phy']],
+  ['安全接入','家庭、企业和公共热点怎样完成接入？','家庭网络常用口令，企业可以逐人验证，公共热点也可以免口令加密。先看双方都支持哪种方式。',['rsn','wpa2','wpa3','pmf']],
+  ['双频并发','两条链路都关联了，能同时收发吗？','连上两条链路，只说明两条路可用。能否一边发、一边收，还取决于双方的能力和时机。',['mlo','dual','throughput']],
+  ['通话卡顿','平均时延很低，视频通话为什么还会卡顿？','少数消息如果来得太晚，就会错过播放时间。还要看路由器如何协调、设备等了多久。',['uhr','mapc','csma']]
 ];
+const pathSteps=[
+  ['整组检查', '逐帧检查', '一次确认', '比较速度'],
+  ['谁先发', '避免碰撞', '等待的代价'],
+  ['拆分数据', '分给多台', '共用频率', '多分一块'],
+  ['先去哪里', '谁来指路', '听短提示', '听完整介绍', '认证和关联'],
+  ['切换耗时', '辨认同名网络', '核对接入条件'],
+  ['约好唤醒', '辨认信标'],
+  ['避开忙信道', '排队等待', '隐藏节点', '协调发送'],
+  ['看连接速率', '看下载速度', '少补发数据'],
+  ['调整档位', '减少并行流', '区分信号', '换算速率'],
+  ['选接入方式', '确认密钥', '提前验证', '保护通知'],
+  ['看链路', '分清双频', '看实际速度'],
+  ['找迟到消息', '错开发送', '查看等待']
+];
+function pathLink(i,id) {
+  return scenarioIds[i]==='slow'&&studyPaths[i][3].includes(id)?({phy:'#features/phy/6-80-11-2-0.8/512-8-4-100-2',throughput:'#features/throughput/512-8-4-100-2',ampdu:'#features/ampdu/512-8-4-100-2'})[id]:'#features/'+id;
+}
 function pathContent(i) {
   const [,question,text,topics]=studyPaths[i];
-  const link=id=>scenarioIds[i]==='slow'?({phy:'#features/phy/6-80-11-2-0.8/512-8-4-100-2',throughput:'#features/throughput/512-8-4-100-2',ampdu:'#features/ampdu/512-8-4-100-2'})[id]:'#features/'+id;
-  return `<h2>${question}</h2><p>${text}</p><div class="path-links">${topics.map((id,j)=>`<a href="${link(id)}"><small>${pad(j+1)}</small>${icon(id,18)}${features[id][0]} ${icon('right',14)}</a>`).join('')}</div>`;
+  return `<h2>${question}</h2><p>${text}</p><div class="path-links">${topics.map((id,j)=>`<a href="${pathLink(i,id)}"><small>${pad(j+1)}</small><b>${icon(id,18)}${features[id][0]}</b><span>${pathSteps[i][j]}</span>${icon('right',14)}</a>`).join('')}</div>`;
 }
 function specValue(g,key) {
   const label=specLabel(g,key);
@@ -70,7 +86,7 @@ function branchStudy(b) {
 function branchContent(b,i) {
   const id=branchTopics[b.id][i][1];
   return `<a href="#features/${id}">${features[id][0]} · ${features[id][1]} ${icon('right',16)}</a>
-    <p>${features[id][3]}</p>${b.rows?'<small>借助通用 Wi-Fi 示例理解原理。下表列出该分支的标准和参数。</small>':''}`;
+    <p>${primers[id].intro}</p>${b.rows?'<small>借助通用 Wi-Fi 示例理解原理。下表列出该分支的标准和参数。</small>':''}`;
 }
 function pickExplore(button) {
   button.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===button));
@@ -81,7 +97,7 @@ document.addEventListener('click',e=>{
   const {explore,path,library,trend,node,pair,use}=b.dataset;
   if (path!==undefined) {
     pickExplore(b);
-    saveCatalog({path:Number(path)});
+    saveCatalog({path:Number(path),explicit:true});
     app.querySelector('.path-content').innerHTML=pathContent(Number(path));
   } else if (library) {
     pickExplore(b);

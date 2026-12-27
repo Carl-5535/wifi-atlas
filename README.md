@@ -21,9 +21,17 @@
 
 ## 交互式技术页
 
+49 个技术页都可以先看一个小例子。打开 [OFDMA](index.html#features/ofdma)，切换「轮流发」和「同时发」，看三台手机收到各自的消息需要几轮。点「概念对照」可比较 OFDM、OFDMA、MU-MIMO 和 Multi-RU。图下的追问解释少发几轮为什么不保证更快。
+
+[桌面首屏](preview/intro-ofdma.png) · [手机首屏](preview/intro-ofdma-mobile.png) · [信号变弱与降档](preview/intro-mcs-mobile.png) · [概念对照](preview/concepts-mobile.png) · [按问题搜索](preview/search-mobile.png)
+
+- 展开「参数实验」可修改主实验、保存对照或切换关联技术。简明演示使用独立的教学条件。直接打开带参数的旧链接会定位到实验。
+- 展开「收发过程与报文」或「过程与依据」可查看逐步过程、配套计算、字段、原理与出处。原有实验预览对应这些展开后的内容。
+- 在搜索框输入「隔墙网速慢」「走动掉线」「手机耗电」等日常说法，可以先找场景，再看相关技术。也可直接输入 OFDMA、802.11mc 或具体字段名。
+
 按代际打开 [Wi-Fi 4](index.html#features/gen/n)、[Wi-Fi 5](index.html#features/gen/ac)、[Wi-Fi 6](index.html#features/gen/ax)、[Wi-Fi 6E](index.html#features/gen/axe)、[Wi-Fi 7](index.html#features/gen/be)、[Wi-Fi 8 草案](index.html#features/gen/bn)。目录先列变化，再列沿用和通用机制。筛选 [Wi-Fi 6 的 Beacon 对照](index.html#features/gen/ax/beacon/compact) 后，可进入详情再用面包屑或浏览器后退返回。[查看代际目录](preview/generation.png)
 
-从[技术图谱](index.html#features)选择 12 条场景路径中的任意一条。路径链接、[技术卡片](preview/topic-cards.png)和技术页标题使用相同的[技术图标](preview/topic-icons.png)，切换到紧凑列表时也能看到。返回图谱时保留选择。[查看手机布局](preview/topics-mobile.png)
+从[技术图谱](index.html#features)选择 12 条场景路径中的任意一条。路径链接、[技术卡片](preview/topic-cards.png)和技术页标题使用相同的[技术图标](preview/topic-icons.png)，切换到紧凑列表时也能看到。从编号链接进入后，面包屑显示路径进度，页底按当前场景切换步骤。返回图谱时保留选择。[查看手机布局](preview/topics-mobile.png)
 
 | 从遇到的问题开始 | 直接打开 |
 | --- | --- |
@@ -38,7 +46,7 @@
 
 ### 逐步核对一次收发或计算
 
-48 个技术页在标题下提供过程入口；RNR 页的发现过程由主实验「从一个频段发现另一个频段」中的时序图承载，报文解析提供 13/16 B 邻居记录变体。例如在 [MLO 详情页](preview/lesson-mlo.png)点「从建链到链路切换」，可直接查看[每一步的收发方向和判断依据](preview/trail-mlo.png)。附有报文时，点「报文解析」展开本步的关键字段。可以切换条件，也可单独重置，主实验参数保持不变。
+48 个技术页在过程层开头提供逐步讲解。RNR 页的发现过程由主实验「从一个频段发现另一个频段」中的时序图承载，报文解析提供 13/16 B 邻居记录变体。例如在 [MLO 详情页](preview/lesson-mlo.png)点「从建链到链路切换」，可直接查看[每一步的收发方向和判断依据](preview/trail-mlo.png)。附有报文时，点「报文解析」展开本步的关键字段。可以切换条件，也可单独重置，主实验参数保持不变。
 
 步骤的橙色底线标出当前选择，三角符号和虚线边框标出异常。路由器和手机图标标出收发双方。字段旁的橙色短条表示它在当前示例字节中的位置，精确范围看「偏移」。展开字节后，阅读器内的位置条会随所选字段变化。
 
@@ -60,7 +68,7 @@
 
 ### 从协议树读懂报文
 
-在技术标题下或收发步骤旁点「报文解析」。左侧的 Packet Details 按帧头、帧体、信息元素和子字段展开，橙色行标出当前判断依据。右侧说明字段的含义和接收方的下一步。窄屏把中文解读放在选中行下方。切换同一示例的条件时，划线表示之前的取值。
+在过程层开头或收发步骤旁点「报文解析」。左侧的 Packet Details 按帧头、帧体、信息元素和子字段展开，橙色行标出当前判断依据。右侧说明字段的含义和接收方的下一步。窄屏把中文解读放在选中行下方。切换同一示例的条件时，划线表示之前的取值。
 
 - [管理帧保护](index.html#features/pmf) · 把「必需」改为「可选」。在 RSN Capabilities 下，Required 变为 Not required，Capable 仍为 Capable。[桌面预览](preview/packet-pmf.png)
 - [块确认](index.html#features/blockack) · 在「缺少 C」里查看未确认的序号 102。切换到「未收到 BA」后，发送端没有位图可读。[手机预览](preview/packet-ack-mobile.png)
@@ -72,7 +80,7 @@
 
 同一项编码和显示值可能不同。例如 Trigger 的起始空间流编码 0 和 1 在树里显示为 1 和 2。RNR 的 TBTT Information Count 为 0 时对应一条记录。点选对应行即可对照中文说明。
 
-打开 [UPR](index.html#features/upr) 或 [FILS Discovery](index.html#features/fd)，点选时间轴上的帧，再点字段名称、字节或下拉框。关闭 FD 安全摘要、切换长短标识，观察控制字、长度和后续偏移。下方的 5 GHz RNR 独立展示。对照 [UPR 预览](preview/upr.png)、[FD 预览](preview/fd.png) 和 [两份带注释的原始片段](docs/6ghz-discovery.md)。
+打开 [UPR](index.html#features/upr) 或 [FILS Discovery](index.html#features/fd)，展开「参数实验」，点选时间轴上的帧，再点字段名称、字节或下拉框。关闭 FD 安全摘要、切换长短标识，观察控制字、长度和后续偏移。下方的 5 GHz RNR 独立展示。对照 [UPR 预览](preview/upr.png)、[FD 预览](preview/fd.png) 和 [两份带注释的原始片段](docs/6ghz-discovery.md)。
 
 需要复核编码时，点「查看原始字节」展开 Packet Bytes。橙色标出字段，深框圈出所选字节。选择子字段后，位图另标相关位。点字节、偏移下拉框或完整字段表，可反向定位协议树。点「返回所选字段」继续阅读中文解读。UPR 还可比较只见一帧、连续监听和收到请求后三种记录。
 
@@ -200,6 +208,7 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 | 全站导航、搜索、配色和图标 | [src/site/](src/site/) | [app.js](src/site/app.js) · [style.css](src/site/style.css) · [icons.js](src/site/icons.js) |
 | 时间轴、技术分组、正文和观察依据 | [src/content/](src/content/) | [data.js](src/content/data.js) · [topics.js](src/content/topics.js) · [observations.js](src/content/observations.js) |
 | 代际和场景筛选、技术卡片、详情布局 | [src/pages/](src/pages/) | [catalog.js](src/pages/catalog.js) · [explore.js](src/pages/explore.js) · [learn.js](src/pages/learn.js) · [learn.css](src/pages/learn.css) |
+| 简明演示、概念对照与日常问法 | [src/content/](src/content/) · [src/pages/](src/pages/) | [示例数据](src/content/primers.js) · [交互](src/pages/primer.js) · [样式](src/pages/primer.css) · [搜索](src/pages/search.js) · [测试](tests/primers.test.cjs) |
 | 主实验、参数对照、信标差异 | [src/labs/](src/labs/) | [labs.js](src/labs/labs.js) · [studio.js](src/labs/studio.js) · [beacon.js](src/labs/beacon.js) |
 | 场景配套实验 | [src/cases/](src/cases/) | [case-models.js](src/cases/case-models.js) 计算，[case-view.js](src/cases/case-view.js) 绘制，[cases.css](src/cases/cases.css) 控制布局 |
 | 报文解析和合成报文 | [src/frames/](src/frames/) | [TShark 解析数据](src/frames/packet-pdml.js) · [术语](src/frames/packet-terms.js) · [解析值与位段](src/frames/packet-decode.js) · [协议树](src/frames/packet-tree.js) · [帧字段与偏移](src/frames/frames.js) · [多帧交换](src/frames/exchanges.js) · [网络通告](src/frames/operation-examples.js) · [示例入口](src/frames/packet-examples.js) |
@@ -238,7 +247,7 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 ### 增加技术条目
 
 1. 在 [topics.js](src/content/topics.js) 的 `protocolTopics` 填写简称、中文标题、原理、读图提示、关联节点和检索别名。在 `syllabus` 对应分组列入条目键。已有时间轴内容可复用 [data.js](src/content/data.js) 的 `features` 条目。
-2. 在 [icons.js](src/site/icons.js) 的 `topicIcons` 登记图标，在 [catalog.js](src/pages/catalog.js) 和 [explore.js](src/pages/explore.js) 核对代际与场景归属。卡片、路径和详情共用同一个条目键。
+2. 在 [icons.js](src/site/icons.js) 的 `topicIcons` 登记图标，在 [catalog.js](src/pages/catalog.js) 和 [explore.js](src/pages/explore.js) 核对代际与场景归属。卡片、路径和详情共用同一个条目键。在 [primers.js](src/content/primers.js) 为它写一条简明说明、一个可切换示例和一个追问，再登记到适用的概念对照组。
 3. 在 [labs.js](src/labs/labs.js) 的 `labFor()` 绑定主实验。需要信标对照时，在 [beacon.js](src/labs/beacon.js) 中登记条目和字段，让演示和对照表共用选择状态。
 4. 在 [observations.js](src/content/observations.js) 中记录算例、判断依据与出处。在 [trails.js](src/trails/trails.js) 的 `trailIndex` 关联过程模型。涉及报文时，用 [frames.js](src/frames/frames.js) 的有序字段生成原始字节、结构与偏移。
 5. 若需在时间轴展示，将条目键加入对应节点的 `features` 列表。前 3 项决定设备图上的标注。单纯的相关技术可只关联时间节点。例如 [OFDM 相关节点](preview/ofdm-links-mobile.png)合并了 802.11a/b、802.11g 和 Wi-Fi 4、5、6、6E、7。

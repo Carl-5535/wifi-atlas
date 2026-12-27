@@ -68,7 +68,7 @@ function syncRateLinks(id) {
     if (Object.hasOwn(rateLessons,target)) link.setAttribute('href',rateHash(target,labState));
   }
   const hash=id==='phy'?syncPhyTrafficLinks(labState):rateHash(id,labState);
-  if (location.hash!==hash) history.replaceState(null,'',hash);
+  if (location.hash!==hash) history.replaceState(history.state,'',hash);
 }
 function changeRate(root,button,keyboard) {
   const id=root.dataset.lesson,{choice,value}=button.dataset;

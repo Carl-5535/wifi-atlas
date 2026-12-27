@@ -29,7 +29,8 @@ const scenarioIds=['packets','airtime','users','discovery','roam','sleep','dense
 const scenarioIcons={packets:'ampdu',airtime:'clock',users:'users',discovery:'search',roam:'roam',sleep:'twt',
   dense:'mapc',slow:'downlink',signal:'pulse',security:'shield',links:'mlo',latency:'uhr'};
 const catalogTitle=key=>generationGuide[key]?.name||'技术图谱';
-const draftNotice=`<a href="https://www.ieee802.org/11/email/stds-802-11-tgbn/msg06422.html" target="_blank" rel="noopener noreferrer">IEEE TGbn · D2.2 发布通知 ${icon('external',13)}</a> · 2026-12-26 核对。版本信息仅用于说明制定进度。`;
+const draftSource=`<a href="https://www.ieee802.org/11/email/stds-802-11-tgbn/msg06422.html" target="_blank" rel="noopener noreferrer">IEEE TGbn · D2.2 发布通知 ${icon('external',13)}</a>`;
+const draftNotice=`${draftSource} · 2026-12-26 核对。版本信息仅用于说明制定进度。`;
 function generationGroups(key) {
   const g=generationGuide[key],earlier=[];
   for (const id of generationKeys) {
@@ -47,10 +48,10 @@ function readCatalog(hash) {
   const section=route==='group'?syllabus.find(t=>t[0]===key):null;
   const path=route==='path'?Math.max(0,scenarioIds.indexOf(key)):0;
   const filters=route==='all'?[key,...flags]:flags;
-  return {gen,section,path,beacon:filters.includes('beacon'),compact:filters.includes('compact')};
+  return {gen,section,path,explicit:route==='path'&&scenarioIds.includes(key),beacon:filters.includes('beacon'),compact:filters.includes('compact')};
 }
-function catalogHash({gen,section,path,beacon,compact}) {
-  const base=gen?'gen/'+gen:section?'group/'+section[0]:path?'path/'+scenarioIds[path]:beacon||compact?'all':'';
+function catalogHash({gen,section,path,explicit,beacon,compact}) {
+  const base=gen?'gen/'+gen:section?'group/'+section[0]:path||explicit?'path/'+scenarioIds[path]:beacon||compact?'all':'';
   return ['#features',base,beacon?'beacon':'',compact?'compact':''].filter(Boolean).join('/');
 }
 function catalogIds(state) {
@@ -61,7 +62,7 @@ function catalogHeader(state) {
   const ids=catalogIds(state),count=ids.filter(id=>beaconTopics.has(id)).length;
   const links=[['','按主题'],...generationKeys.map(k=>[k,generationGuide[k].name])];
   const nav=section?'':`<nav class="gen-select" aria-label="按代际查找">${links.map(([id,title])=>
-    `<a href="${catalogHash({...state,gen:id,path:0})}" ${id===gen?'aria-current="page"':''}>${title}</a>`).join('')}</nav>`;
+    `<a href="${catalogHash({...state,gen:id,path:0,explicit:false})}" ${id===gen?'aria-current="page"':''}>${title}</a>`).join('')}</nav>`;
   const intro=g?`<section class="gen-intro"><h2>${g.name} · ${g.standard}${g.draft?' · 草案':''}</h2>
     <p>${g.summary}</p><small>${g.draft?draftNotice:`按相邻代际比较。设备是否支持各项功能需单独核对。 <a target="_blank" rel="noopener noreferrer" href="${generationRefs[gen][1]}">${generationRefs[gen][0]} ${icon('external',13)}</a>`}</small></section>`:section?'':`<section class="lead-course">
     <div class="path-select" role="group" aria-label="选择使用场景">${studyPaths.map(([title],i)=>`<button data-path="${i}" aria-pressed="${i===path}">${icon(scenarioIcons[scenarioIds[i]],17)}${title}</button>`).join('')}</div>
@@ -88,7 +89,7 @@ function generationCaption(id,gen) {
 function filterCatalog(state) {
   const el=app.querySelector('.catalog');
   if (!el) return;
-  el.dataset.origin=state.gen||state.path||state.beacon||state.compact?catalogHash(state):'';
+  el.dataset.origin=state.gen||state.section||state.path||state.explicit||state.beacon||state.compact?catalogHash(state):'';
   for (const group of el.querySelectorAll('.topic-group')) {
     for(const card of group.querySelectorAll('.topic-card')) {
       card.hidden=state.beacon&&!beaconTopics.has(card.hash.split('/')[1]);
@@ -102,15 +103,38 @@ function saveCatalog(change) {
   const state={...readCatalog(location.hash),...change};
   history.replaceState(null,'',catalogHash(state));
   filterCatalog(state);
-  app.querySelectorAll('.gen-select a').forEach((a,i)=>a.href=catalogHash({...state,gen:generationKeys[i-1]||'',path:0}));
+  app.querySelectorAll('.gen-select a').forEach((a,i)=>a.href=catalogHash({...state,gen:generationKeys[i-1]||'',path:0,explicit:false}));
 }
 // A canonical lesson link stays shareable. Its breadcrumb remembers the list
 // used to enter it without appending a filter to the lesson's numeric arguments.
-let catalogOrigin='';
+let catalogOrigin='',currentPath=-1,nextLesson=null;
+// Keep the entry context on the history entry, never in a numeric lab argument.
+// A regular topic card below a selected path is still a catalog link.
+document.addEventListener('click',event=>{
+  const a=event.target.closest('a[href^="#features/"]');
+  if (!a||event.defaultPrevented||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||a.hash===location.hash) return;
+  const id=a.hash.split('/')[1];
+  if (!Object.hasOwn(chapters,id)) return;
+  const catalog=a.closest('.catalog');
+  const fromPath=!!a.closest('.path-links');
+  const path=fromPath?readCatalog(location.hash).path:a.closest('.lesson,.brief-compare')?currentPath:-1;
+  const origin=catalog?catalog.dataset.origin:a.closest('.lesson,.brief-compare')?catalogOrigin:'';
+  nextLesson={hash:a.hash,origin:fromPath&&!origin?'#features/path/'+scenarioIds[path]:origin,
+    path:studyPaths[path]?.[3].includes(id)?path:-1};
+});
+function enterLesson(id) {
+  const pending=nextLesson;
+  nextLesson=null;
+  const clicked=pending?.hash===location.hash;
+  const context=clicked?pending:history.state?.guide;
+  catalogOrigin=context?.origin||'';
+  currentPath=studyPaths[context?.path]?.[3].includes(id)?context.path:-1;
+  if (clicked) history.replaceState({...history.state,guide:context},'');
+}
 function catalogReturn() {
   if (!catalogOrigin) return '<a href="#features">技术图谱</a>';
   const {gen,section,path,beacon}=readCatalog(catalogOrigin);
-  const title=gen?catalogTitle(gen):section?.[1]||studyPaths[path]?.[0];
+  const title=gen?catalogTitle(gen):section?.[1]||(currentPath>=0?studyPaths[path][0]:'技术图谱');
   return `<a href="${catalogOrigin}">${icon('left',13)} ${title}${beacon?' · Beacon':''}</a>`;
 }
 function searchRoutes() {

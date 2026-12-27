@@ -11,14 +11,15 @@ function directory(selected, active) {
 function lessonCard(id,gen) {
   const heading=`<strong>${icon(id,24)}${features[id][0]}</strong>`;
   const title=generationCaption(id,gen);
+  const prompt=gen?'':`<em>${primers[id].question}</em>`;
   if (id==='ftm') return `<a class="topic-card ftm-card" href="#features/ftm">
-    <div>${heading}<span>${title}</span></div>
+    <div>${heading}<span>${title}${prompt}</span></div>
     <small>${icon('waves',15)} Beacon 对照</small>
     <div class="ftm-sketch" aria-hidden="true">${icon('waves',28)}<span>40 ns 往返</span>${icon('phone',28)}</div>
     ${icon('right',18)}
   </a>`;
   return `<a href="#features/${id}" class="topic-card">
-    <div>${heading}${icon('right',18)}</div><span>${title}${caseIndex[id]&&!gen?`<em>${caseIndex[id][1]}</em>`:''}</span>
+    <div>${heading}${icon('right',18)}</div><span>${title}${prompt}</span>
     <small>${beaconTopics.has(id)?icon('waves',15)+' Beacon 对照':icon('tune',15)+' 交互演示'}</small>
   </a>`;
 }
@@ -37,41 +38,63 @@ function catalog(section) {
       <div class="topic-grid" data-group="${key}">${ids.map(id=>lessonCard(id)).join('')}</div></section>`).join('')}
   </div>`;
 }
-function lesson(id) {
+function lessonNavigation(id) {
+  const path=studyPaths[currentPath];
+  const sequence=path?path[3]:courseOrder;
+  const index=sequence.indexOf(id);
+  const link=dir=>{
+    const next=index+dir,target=sequence[next];
+    if (!target) return path?`<a class="path-end" href="${catalogOrigin}">${icon('grid',16)}返回${path[0]}</a>`:
+      `<a href="#features">${dir<0?'全部技术':'返回技术图谱'}</a>`;
+    const hint=path?(dir<0?'上一步':'下一步')+' · '+pathSteps[currentPath][next]:dir<0?'上一项':'下一项';
+    return `<a href="${pathLink(currentPath,target)}">${dir<0?icon('left',17):''}<span><small>${hint}</small>${features[target][0]}</span>${dir>0?icon('right',17):''}</a>`;
+  };
+  return `<footer class="lesson-nav">${link(-1)}${link(1)}</footer>`;
+}
+function lesson(id,linked) {
   const [name,title,,body,example]=features[id];
   const [key,group,,,ids]=chapters[id];
-  const number=courseOrder.indexOf(id);
+  const path=studyPaths[currentPath];
+  const sequence=path?path[3]:ids;
   const related=stageTopics(id);
-  const arrowLink=(t,dir)=>`<a href="#features/${t}">${dir<0?icon('left',17):''}<span><small>${dir<0?'上一项':'下一项'}</small>${features[t][0]}</span>${dir>0?icon('right',17):''}</a>`;
+  const proof=trailIndex[id]?.[0]||'邻居记录与信道提示';
   return `<article class="lesson interactive-lesson" data-lesson="${id}">
     <div class="crumbs">${catalogReturn()} / <a href="#features/group/${key}">${group}</a>
-      <span>${pad(ids.indexOf(id)+1)} / ${pad(ids.length)}</span></div>
-    <header class="lesson-heading"><div class="lesson-title">${icon(id,38)}<h1>${name}<span>${title}</span></h1></div><p>${body}</p></header>
-    ${['uhr','mapc'].includes(id)?`<div class="draft-notice">Wi-Fi 8 · P802.11bn 草案。以下为原理示例。${draftNotice}</div>`:''}
-    ${caseJump(id)}
-    ${lessonTools(id)}
-    ${radioLinks(id)}
-    ${rateLinks(id)}
-    ${aggregationLinks(id)}
-    <section class="lab" aria-label="交互演示">${labFor(id)}</section>
-    ${trailIndex[id]?`<section class="case-panel protocol-trail" tabindex="-1" aria-label="${trailIndex[id][0]}">${trailView(id,{})}</section>`:''}
-    ${caseIndex[id]?'<section class="case-panel worked-example" tabindex="-1" aria-label="配套实验"></section>':''}
-    ${['fd','upr'].includes(id)?'<section class="case-panel discovery-reader" aria-label="发现帧逐字段解读"></section>':''}
-    ${radioModel(id)}
-    ${radioLessons[id]?`<section class="radio-panel">${radioLessons[id].detail()}</section>`:''}
-    <div class="beacon-view">${beaconView(id)}</div>
-    ${morePackets(id)}
-    ${observationFor(id)}
-    ${radioNotes(id)}
-    ${rateNotes(id)}
-    ${aggregationNotes(id)}
-    ${id==='csma'?csmaNotes():''}
-    ${id==='rts'?rtsNotes():''}
-    ${id==='ftm'?ftmObservations():''}
-    <div class="lesson-copy"><h2>${icon('book',19)}原理与应用</h2><p>${example}</p>
-    ${related.length?`<div class="milestones">相关节点 ${related.map(g=>`<a href="#timeline/${g.id}">${g.name} ${icon('external',13)}</a>`).join('')}</div>`:''}</div>
-    <footer class="lesson-nav">${number?arrowLink(courseOrder[number-1],-1):'<a href="#features">全部技术</a>'}
-    ${number===courseOrder.length-1?'<a href="#features">返回技术图谱</a>':arrowLink(courseOrder[number+1],1)}</footer>
+      <span>${path?'路径 ':''}${pad(sequence.indexOf(id)+1)} / ${pad(sequence.length)}</span></div>
+    <header class="lesson-heading"><div class="lesson-title">${icon(id,38)}<h1>${name}<span>${title}</span></h1></div><p>${primers[id].intro}</p></header>
+    ${['uhr','mapc'].includes(id)?`<div class="draft-notice">Wi-Fi 8 · P802.11bn 草案示意 · ${draftSource}</div>`:''}
+    ${primerView(id)}
+    <details class="lesson-level experiment-level" ${linked?'open':''}>
+      <summary>${icon('tune',19)}参数实验<small>独立设置与演示</small>${icon('down',18)}</summary>
+      <p class="level-intro">${body}</p>
+      <small class="lab-scope">本实验单独设置参数，与上方示例互不影响。</small>
+      ${lessonTools(id)}
+      ${radioLinks(id)}
+      ${rateLinks(id)}
+      ${aggregationLinks(id)}
+      <section class="lab" aria-label="交互演示">${labFor(id)}</section>
+      ${radioModel(id)}
+      ${radioLessons[id]?`<section class="radio-panel">${radioLessons[id].detail()}</section>`:''}
+    </details>
+    <details class="lesson-level evidence-level">
+      <summary>${icon('book',19)}${packetExamples[id]||['fd','upr','csma'].includes(id)?'收发过程与报文':'过程与依据'}<small>${proof}</small>${icon('down',18)}</summary>
+      ${caseJump(id)}
+      ${trailIndex[id]?`<section class="case-panel protocol-trail" tabindex="-1" aria-label="${trailIndex[id][0]}">${trailView(id,{})}</section>`:''}
+      ${caseIndex[id]?'<section class="case-panel worked-example" tabindex="-1" aria-label="配套实验"></section>':''}
+      ${['fd','upr'].includes(id)?'<section class="case-panel discovery-reader" aria-label="发现帧逐字段解读"></section>':''}
+      <div class="beacon-view">${beaconView(id)}</div>
+      ${morePackets(id)}
+      ${observationFor(id)}
+      ${radioNotes(id)}
+      ${rateNotes(id)}
+      ${aggregationNotes(id)}
+      ${id==='csma'?csmaNotes():''}
+      ${id==='rts'?rtsNotes():''}
+      ${id==='ftm'?ftmObservations():''}
+      <div class="lesson-copy"><h2>${icon('book',19)}原理与应用</h2><p>${example}</p>
+      ${related.length?`<div class="milestones">相关节点 ${related.map(g=>`<a href="#timeline/${g.id}">${g.name} ${icon('external',13)}</a>`).join('')}</div>`:''}</div>
+    </details>
+    ${lessonNavigation(id)}
   </article>`;
 }
 function featuresPage() {
@@ -80,13 +103,15 @@ function featuresPage() {
   const section=id?chapters[id]:route==='group'?syllabus.find(t=>t[0]===key):null;
   labState=id==='rts'?rtsState(key):id==='csma'?csmaState(key):Object.hasOwn(rateLessons,id)?rateState(id,key):isAggregation(id)?aggregationState(key,id):{};
   document.title=(id?features[id].slice(0,2).join(' '):section?.[1]||'技术图谱')+' · Wi-Fi 演进图鉴';
-  app.innerHTML=`<div class="wrap learn-wrap">${directory(section?.[0],id)}${id?lesson(id):catalog(section)}</div>`;
+  app.innerHTML=`<div class="wrap learn-wrap">${directory(section?.[0],id)}${id?lesson(id,Boolean(key)&&currentPath<0):catalog(section)}</div>`;
   if (!id) filterCatalog(readCatalog(location.hash));
   if (Object.hasOwn(rateLessons,id)) syncRateLinks(id);
   if (isAggregation(id)) syncAggregationLinks(id);
   if (id==='csma'||id==='rts') mountCsma();
   if (id==='ofdm') paintOfdm(app.querySelector('.lab'),false);
   if (id) {
+    const label=app.querySelector('.lab-head h2')?.textContent;
+    if (label) app.querySelector('.experiment-level summary small').textContent=label;
     mountStudio(app.querySelector('.lesson'));
     mountExample(app.querySelector('.lesson'));
   }
@@ -113,6 +138,10 @@ document.addEventListener('click',event=>{
   const button=event.target.closest('.lesson button');
   if (!button) return;
   const root=button.closest('.lesson'), id=root.dataset.lesson, d=button.dataset;
+  if ('briefCompare' in d) return showComparison(id);
+  if ('brief' in d) return changePrimer(root,button);
+  // Linked panels may be collapsed when a shortcut or a timeline frame is selected.
+  if (d.studio==='beacon'||'tick' in d) root.querySelector('.evidence-level').open=true;
   if ('wireProof' in d) return jumpWireProof(button);
   if ('jumpTrail' in d||button.closest('.protocol-trail')) {
     handleTrail(root,button,event.detail===0);

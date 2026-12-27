@@ -240,7 +240,8 @@ function demoView(type, value) {
 }
 function featureArticle(id) {
   const [, title, , body, example] = features[id];
-  return `<h3>${title}</h3><p>${body}</p>${demo(id)}<p>${example}</p>`;
+  return `<h3>${title}</h3><p>${primers[id].intro}</p>${demo(id)}
+    <details class="article-note"><summary>原理与应用</summary><p>${body}</p><p>${example}</p></details>`;
 }
 function detailPanel(g, selected = g.features[0]) {
   const f = features[selected];
@@ -251,24 +252,27 @@ function detailPanel(g, selected = g.features[0]) {
     <a class="inline-link" href="#features/${selected}" data-dismiss>查看 ${f[0]} 交互演示 ${icon('right',18)}</a><br><a class="inline-link" href="#features" data-dismiss>查看完整技术图谱 ${icon('right',18)}</a>`);
 }
 function searchPanel() {
-  openPanel('搜索图鉴', `<label class="search-field">${icon('search',21)}<input type="search" placeholder="搜索代际、标准或技术，如 MLO" aria-label="搜索图鉴" autocomplete="off"></label><div class="results" aria-live="polite"></div>`, 'search-panel');
+  openPanel('搜索图鉴', `<label class="search-field">${icon('search',21)}<input type="search" placeholder="搜问题、技术或标准，如隔墙网速慢" aria-label="搜索图鉴" autocomplete="off"></label>
+    <div class="search-hints">${['网速慢','穿墙信号差','走动掉线','待机耗电','通话卡顿'].map(label=>`<button>${label}</button>`).join('')}</div>
+    <div class="results" aria-live="polite"></div>`, 'search-panel');
   const input = panel.querySelector('input');
   const results = panel.querySelector('.results');
-  const index = [
-    ...timeline.map(g=>['演进历程',g.name,g.year+' · IEEE '+g.standard,`href="#timeline/${g.id}" data-dismiss`,g.title+' '+(g.id==='ab'?'802.11b':'')]),
-    ...courseOrder.map(id=>[features[id][2],features[id][0],features[id][1]+(caseIndex[id]?' · '+caseIndex[id][1]:''),`href="#features/${id}" data-dismiss`,[id,protocolTopics[id]?.[5],caseIndex[id]?.[2],trailKeywords[id],observationNotes[id][0],beaconTopics.has(id)?'Beacon 信标':''].join(' ')]),
-    ...searchRoutes(),
-    ...branches.map(b=>['应用分支', b.name, b.rows?.map(r=>r[0]).join(' · ') || b.headline, `href="#branches/${b.id}" data-dismiss`,b.rows?.flat().join(' ') || ''])
-  ];
-  const normalize = v => v.toLowerCase().replace(/[\s.‑-]/g,'');
+  const index=searchIndex();
+  const hints=panel.querySelector('.search-hints');
+  hints.addEventListener('click',event=>{
+    const button=event.target.closest('button');
+    if (!button) return;
+    input.value=button.textContent;
+    input.focus();
+    filterResults();
+  });
   function filterResults() {
-    const term = normalize(input.value);
-    const matches = index.filter(([group,name,caption,,keywords])=>normalize(group+name+caption+keywords).includes(term));
-    if (term) matches.sort((a,b)=>Number(normalize(b[1])===term)-Number(normalize(a[1])===term));
+    const matches=searchMatches(index,input.value);
+    hints.hidden=Boolean(input.value.trim())&&matches.length>0;
     results.innerHTML = matches.map(([group,name,caption,attr])=>{
       const tag = attr.startsWith('href')?'a':'button';
       return `<${tag} ${attr}><span><strong>${name}</strong><small>${caption}</small></span><span>${group} ${icon('right',16)}</span></${tag}>`;
-    }).join('') || '<p class="empty">未找到匹配内容，试试标准编号或技术缩写。</p>';
+    }).join('') || '<p class="empty">没找到相关内容。试试上面的常见问题，或输入技术名称和标准编号。</p>';
   }
   input.addEventListener('input',filterResults);
   input.addEventListener('keydown', e=>{
@@ -287,10 +291,7 @@ function route() {
   stopPlay();
   if (panel.open) panel.close();
   const [name,id] = location.hash.slice(1).split('/');
-  if (name!=='features') catalogOrigin='';
-  else if (app.querySelector('.catalog')&&Object.hasOwn(chapters,id)) {
-    catalogOrigin=app.querySelector('.catalog').dataset.origin||'';
-  }
+  enterLesson(name==='features'?id:null);
   page = Object.hasOwn(render,name) ? name : 'timeline';
   if (page==='timeline' && byId(id)) current = byId(id);
   if (page==='branches') branch = branches.find(b=>b.id===id) || branches[0];
@@ -304,7 +305,9 @@ function route() {
     else item.removeAttribute('aria-current');
   });
   render[page]();
-  window.scrollTo(0,0);
+  const experiment=app.querySelector('.experiment-level[open]');
+  if (experiment) experiment.scrollIntoView({block:'start'});
+  else window.scrollTo(0,0);
 }
 function updateCompare() {
   history.replaceState(null, '', '#compare/'+compareIds.join(','));

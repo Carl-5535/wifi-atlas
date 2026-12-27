@@ -160,7 +160,7 @@ function syncAggregationLinks(id) {
     if (target==='phy') a.setAttribute('href',batchPhyHash(context));
   }
   const hash=aggregationHash(id,labState);
-  if (location.hash!==hash) history.replaceState(null,'',hash);
+  if (location.hash!==hash) history.replaceState(history.state,'',hash);
 }
 function changeAggregation(root,button,keyboard) {
   const id=root.dataset.lesson,{choice,value,packet}=button.dataset;

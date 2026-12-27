@@ -17,8 +17,14 @@ async function check() {
     const find=selector=>page.locator(selector).first();
     const click=selector=>find(selector).click();
     const ready=selector=>find(selector).waitFor({state:'visible'});
+    const expand=async(selector)=>{if(!await find(selector).evaluate(e=>e.open))await click(selector+'>summary')};
     const open=async(hash,selector)=>{
       await page.goto(url+'#features'+hash);
+      await find(selector).waitFor({state:'attached'});
+      if(await page.locator('.lesson').count()){
+        await expand('.experiment-level');
+        await expand('.evidence-level');
+      }
       await ready(selector);
     };
     await open('','.catalog');
@@ -43,6 +49,24 @@ async function check() {
           history.replaceState(null,'','#features/'+id);
           route();
           if(!document.querySelector('.lesson[data-lesson="'+id+'"] .lab'))failed.push([id,'lesson missing']);
+          const quick=document.querySelector('.brief'),labBefore=JSON.stringify(labState),urlBefore=location.hash;
+          const options=quick.querySelectorAll('[data-brief]'),answers=new Set();
+          if(document.querySelector('.lesson-level[open]')||options.length<2)failed.push([id,'layers']);
+          for(const button of options) {
+            button.click();
+            answers.add(quick.querySelector('.brief-feedback').innerText);
+            if(button.getAttribute('aria-pressed')!=='true'||quick.querySelectorAll('[aria-pressed=true]').length!==1)failed.push([id,'selection']);
+            for(const el of quick.querySelectorAll('*:not(svg *)')){
+              if(el.clientWidth&&el.scrollWidth>el.clientWidth+2)failed.push([id,el.tagName,el.innerText]);
+            }
+            if(!quick.querySelector('.brief-board').innerText||/undefined|NaN/.test(quick.innerHTML))failed.push([id,'drawing']);
+          }
+          if(answers.size!==options.length||location.hash!==urlBefore||JSON.stringify(labState)!==labBefore)failed.push([id,'independent controls']);
+          quick.querySelector('[data-brief-compare]').click();
+          if(!panel.open||!panel.querySelector('.brief-compare')||panel.scrollWidth>panel.clientWidth+1)failed.push([id,'concept comparison']);
+          panel.close();
+          quick.querySelector('details').open=true;
+          document.querySelectorAll('.lesson-level').forEach(e=>e.open=true);
           // The RNR lesson hosts its walkthrough inside the main lab instead of a protocol trail.
           if(document.querySelector('[data-jump-trail]')&&!document.querySelector('.protocol-trail .trail-detail'))failed.push([id,'walkthrough missing']);
           const drawing=selector=>document.querySelector(selector+' svg[aria-hidden=true]')?.innerHTML;
@@ -92,6 +116,71 @@ async function check() {
     }
     for (const width of [390,1366]) {
       await page.setViewportSize({width,height:940});
+      // The numbered route must stay intact across chapter boundaries, even at
+      // Throughput (last topic in the global order but not necessarily in a path).
+      const routes=await page.evaluate(()=>studyPaths.map(([, , ,ids],i)=>[scenarioIds[i],ids]));
+      for(const [path,ids] of routes){
+        const origin='/path/'+path;
+        await open(origin,'.path-links');
+        await click('.path-links a');
+        for(const [i,id] of ids.entries()){
+          await ready('[data-lesson="'+id+'"]');
+          const nav=await page.locator('.lesson-nav a').evaluateAll(links=>links.map(a=>a.hash));
+          const route='#features'+origin;
+          assert.equal(await find('.crumbs a').getAttribute('href'),route);
+          assert.match(await find('.crumbs span').innerText(),new RegExp('路径 0'+(i+1)+' / 0'+ids.length));
+          if(i)assert.equal(nav[0].split('/')[1],ids[i-1]);
+          else assert.equal(nav[0],route);
+          if(i+1<ids.length)assert.equal(nav[1].split('/')[1],ids[i+1]);
+          else assert.equal(nav[1],route);
+          await page.locator('.lesson-nav a').last().click();
+        }
+        await ready('.catalog');
+        assert.equal(page.url(),url+'#features'+origin);
+      }
+      await open('/path/users','.path-links');
+      await page.locator('.path-links a').nth(1).press('Enter');
+      await ready('[data-lesson=ofdma]');
+      assert.equal(await page.locator('.lesson-level[open]').count(),0);
+      await find('[data-brief="0"]').press('Space');
+      assert.match(await find('.brief-feedback').innerText(),/3 轮/);
+      assert.equal(await page.locator('[data-brief="0"]:focus').count(),1);
+      await click('[data-brief-compare]');
+      await click('.brief-compare a[href="#features/mu"]');
+      await ready('[data-lesson=mu]');
+      await page.reload();
+      await ready('[data-lesson=mu]');
+      assert.match(await find('.crumbs span').innerText(),/路径 03/);
+      await page.goBack();
+      await ready('[data-lesson=ofdma]');
+      assert.match(await find('.crumbs span').innerText(),/路径 02/);
+      await click('.search-btn');
+      await find('.search-field input').fill('隔墙网速慢');
+      await page.keyboard.press('Enter');
+      await ready('.path-links a[href="#features/mcs"]');
+      assert.equal(page.url(),url+'#features/path/signal');
+      await click('.topic-card[href="#features/mcs"]');
+      await ready('[data-lesson=mcs]');
+      assert.doesNotMatch(await find('.crumbs span').innerText(),/路径/);
+      await click('.search-btn');
+      await click('.search-hints button');
+      await page.keyboard.press('Enter');
+      await ready('.path-links');
+      assert.equal(page.url(),url+'#features/path/slow');
+      await click('.path-links a');
+      await ready('[data-lesson=phy]');
+      await expand('.experiment-level');
+      await click('.lab [data-choice=bw][data-value="40"]');
+      await page.locator('.lesson-nav a').last().click();
+      await ready('[data-lesson=throughput]');
+      assert.equal(await page.evaluate(()=>trafficLink(labState).bw),40);
+      await page.reload();
+      assert.match(await find('.crumbs span').innerText(),/路径 02/);
+      await page.goto(url+'#features/blockack/512-4-68-4092-0');
+      await ready('.experiment-level[open] .tx-ruler');
+      assert.equal(await page.locator('.evidence-level[open]').count(),0);
+      await click('.brief [data-brief="0"]');
+      assert.equal(await page.evaluate(()=>labState.ssn),4092);
       await open('/ofdm','.milestones');
       for(const key of ['ab','g','n','ac','ax','axe','be']){
         const link=find('.milestones a[href="#timeline/'+key+'"]');
@@ -99,6 +188,8 @@ async function check() {
         else await link.press('Enter');
         await ready('[data-era="'+key+'"][aria-pressed=true]');
         await page.goBack();
+        await ready('[data-lesson=ofdm]');
+        await expand('.evidence-level');
         await ready('[data-lesson=ofdm] .milestones');
       }
       await open('','.catalog');
@@ -135,6 +226,8 @@ async function check() {
       assert.equal(page.url(),url+'#features/ofdma');
       await open('/path/slow','.path-links');
       await click('.path-links a');
+      await ready('[data-lesson=phy]');
+      await expand('.experiment-level');
       await ready('.phy-speed');
       await click('.phy-to-throughput');
       await ready('[data-lesson=throughput]');
@@ -142,6 +235,7 @@ async function check() {
       await open('/path/roam','.path-links');
       await click('.path-links a');
       await ready('[data-lesson=roam]');
+      await expand('.evidence-level');
       await click('[data-jump-case]');
       await click('[data-example="ft"][data-value="2"]');
       assert.match(await find('.example-stats').innerText(),/79 ms/);
@@ -356,6 +450,7 @@ async function check() {
       await find('.search-field input').fill('FTIE');
       await page.keyboard.press('Enter');
       await ready('[data-lesson=roam]');
+      await expand('.evidence-level');
       await click('[data-jump-trail]');
       await click('[data-trail-mode="1"]');
       assert.match(await detail(),/经 DS/);
@@ -422,10 +517,26 @@ async function check() {
     mobile.on('pageerror',e=>errors.push(e.message));
     mobile.setDefaultTimeout(6500);
     await mobile.goto(url+'#features');
+    await mobile.locator('.search-btn').tap();
+    await mobile.locator('.search-field input').fill('网速慢');
+    await mobile.locator('.results a').first().tap();
+    await mobile.locator('.path-links a').first().tap();
+    await mobile.locator('[data-lesson=phy] .lesson-nav a').last().tap();
+    await mobile.locator('[data-lesson=throughput] [data-brief-compare]').tap();
+    await mobile.locator('#panel [data-action=close]').tap();
+    await mobile.locator('.lesson-nav a').last().tap();
+    await mobile.locator('[data-lesson=ampdu] .lesson-nav a').last().tap();
+    await mobile.locator('.path-links').waitFor();
+    assert.equal(mobile.url(),url+'#features/path/slow');
+    await mobile.goto(url+'#features');
     await mobile.locator('.ftm-card strong svg').tap();
     await mobile.locator('[data-lesson=ftm] .crumbs a').first().tap();
     await mobile.getByRole('button',{name:'待机耗电',exact:true}).tap();
     await mobile.locator('.path-links a').first().tap();
+    await mobile.locator('[data-lesson=twt] [data-brief="0"]').tap();
+    assert.match(await mobile.locator('.brief-feedback').innerText(),/马上收取/);
+    await mobile.locator('.brief-more summary').tap();
+    await mobile.locator('.evidence-level>summary').tap();
     await mobile.locator('[data-lesson=twt] [data-jump-trail]').tap();
     await mobile.locator('[data-trail-mode="2"]').tap();
     await mobile.locator('[data-trail-step="1"] svg').tap();
