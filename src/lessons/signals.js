@@ -48,21 +48,38 @@ function dcmObservation(paired,pattern) {
   return {data,lost,ok,count:new Set(data).size};
 }
 
+function preambleTime(n){
+  const head=20,data=4*n;
+  return {head,data,total:head+data};
+}
 const signalLessons={
   preamble:{
+    ledger:'沿发送时间轴核对各段的起止位置',
+    check:'前两段训练一共 16 μs，加上 L-SIG 才到 20 μs。检测失败时仍能计算发送用时，但接收端未必能读出长度和速率。',
+    trial(i,n,m){
+      const counts=[1,n===1||n===30?5:n,30];
+      const rows=counts.map(count=>{
+        const {head,data,total}=preambleTime(count);
+        return [(count===n?'当前 ':'')+count+' 个',[[head,'cost'],[data,'gain']],total+' μs'];
+      });
+      return scene('数据符号数和发送总时长','每个数据符号 4 μs',
+        measuredRows(rows,140,counts.indexOf(n))+trialNote('橙色是每次都要发的训练和信令，固定 20 μs。绿色是数据区。'),
+        '开头占 '+m.stats[2][1],
+        (i?'手机没认出开头，发送方仍用了 ':'手机认出了开头，整包发送用时 ')+m.stats[1][1]+'。包越短，开头占比越高。');
+    },
     basis:'IEEE 802.11-2020 第 17 章规定非 HT OFDM 的物理层格式。这里的 20 μs 包含训练序列和 L-SIG，换传输格式需重新计算。',
     application:'短数据帧也需要一次完整的物理层起始序列。对照抓包里的 MAC 帧长度和空口时长时，先查传输格式与符号时长。起始训练通常已由接收机处理。',
     name:'前导码',title:'找包与同步',term:'Physical Layer Preamble',tags:'L-STF L-LTF L-SIG 非HT PPDU 波形 同步 包检测',
     intro:'接收机一直听到各种声音。每次发数据前，发送方先送一段大家都认识的信号，让接收机找到起点，调好节奏，再听正文。',
     question:'开头被盖住，还能找到这份数据吗？',options:['开头清楚','开头被盖住'],start:0,
     more:['前导码也算下载的内容吗？','前导和信令帮助接收机开始解调，每次发送都要花时间。把几份数据合起来发，能减少重复付出的这部分时间。'],
-    body:'以 20 MHz 非 HT OFDM 为例。短训练 L-STF 便于检测和粗同步，长训练 L-LTF 用于细同步和估计信道，L-SIG 告知速率、长度。示意波形用重复节拍表示短训练。',
+    body:'以 20 MHz 非 HT OFDM 为例。短训练 L-STF 便于检测和粗同步，长训练 L-LTF 用于细同步和估计信道，L-SIG 告知速率、长度。这三段的时长都不随数据多少变化。',
     variable:'接收情况',ask:'相同的开头，在短包里占多少时间？',adjust:'数据符号数',range:[1,30,'个'],setting:5,
-    heading:'从短训练走到数据起点',scope:'20 MHz 非 HT OFDM，数据区取 5 个 4 μs 符号。图中重复波形仅标位置，不按真实幅度绘制。',refs:['preamble','mac','recover'],
+    heading:'从短训练走到数据起点',scope:'20 MHz 非 HT OFDM，数据区取 5 个 4 μs 符号。时间从发送开始算。',refs:['preamble','mac','recover'],
     example:'L-STF 8 μs、L-LTF 8 μs、L-SIG 4 μs。5 个数据符号共 20 μs，前导和信令合计占 50%。',
     limit:'本例把短训练完全不可用指定为检测失败，实际接收机有不同门限。省略竞争与确认。PHY 训练不属于 MAC 字节，不能在信标元素中寻找。',
     run(i,n){
-      const total=20+4*n,percent=2000/total;
+      const {head,total}=preambleTime(n),percent=100*head/total;
       const wave=Array.from({length:401},(_,j)=>{
         const t=j/10;
         return [10+j*.8,43-(t<5||t>=5+total||i&&t<13?4*Math.sin(j*4.2):t<13?22*Math.sin(t*Math.PI*2.5):19*Math.sin(t*7)*Math.cos(t*2))];
@@ -75,7 +92,7 @@ const signalLessons={
           ['短训练','0～8 μs','L-STF','10 段 0.8 μs 的重复结构供接收端检测。'+(i?'本例此处失步，后续只列发送记录。':'本例找到重复节拍。'),null,'',!!i],
           ['长训练','8～16 μs','L-LTF','1.6 μs 的保护段加两个 3.2 μs 长训练符号，用已知参考估计各频点的变化。'],
           ['读信令','16～20 μs','L-SIG','非 HT 的 RATE 占 4 位，LENGTH 占 12 位，以字节表示 PSDU 长度。这里只给定符号数。'],
-          ['数据区','发送端',n*4+' μs',i?'发送仍然占用空口，接收端没有产出可解读的 MAC 帧。':'到这里才开始承载服务位、数据、尾位和填充。']
+          ['数据区','20～'+total+' μs',n*4+' μs',i?'发送仍然占用空口，接收端没有产出可解读的 MAC 帧。':'到这里才开始承载服务位、数据、尾位和填充。']
         ]);
     }
   },
@@ -226,6 +243,19 @@ const signalLessons={
     }
   },
   fading:{
+    ledger:'从多走的距离推到接收功率',
+    check:'波峰和波谷相遇时，先把振幅相减，再把差值平方。把直达波的功率当作 100%，就能判断回波加强还是削弱了信号。',
+    trial(i,v,m){
+      const rows=['同相','差 ¼ 波长','差 ½ 波长'].map((label,j)=>{
+        const {power}=echoResponse(v/10,-Math.PI*j/2);
+        return [label,[[power,power<1?'cost':'gain']],concise(power*100)+'%'];
+      });
+      return scene('固定回波强度，换三种路程差','虚线为直达波单独的功率',
+        measuredRows(rows,4,i,1)+trialNote('三行分别多走 0、1.5 和 3 cm。短于虚线表示相互抵消，超过虚线表示增强。'),
+        '合成幅度 '+m.stats[2][1]+' 倍',
+        i===2?(v===10?'两路一样强又相反，理想情况下完全抵消。':'回波越强，抵消越多。幅度还要平方，才得到图里的功率比例。'):
+        i?'两路相差四分之一波。直达波的功率和回波功率在这里相加。':'两路一起起伏，幅度先相加。回波越强，增幅越大。');
+    },
     basis:'按多径信道的复振幅叠加计算。ITU-R P.525-5 只用于自由空间传播背景，反射强度与附加相移都由算例指定。',
     application:'整条信道的信号格数变化不大时，个别频点仍可能落入深衰落。观察多组频点的响应，才能分辨整体变弱和局部抵消。',
     name:'多径衰落',title:'回波叠加与抵消',term:'Multipath Fading',tags:'反射 多径干涉 深衰落 相位差 驻波 衰减',
@@ -245,11 +275,30 @@ const signalLessons={
         `相位差 = 360° × ${d} ÷ 6。相对功率 = 1 + ${a}² + 2 × ${a} × cos(${90*i}°) = ${concise(power,4)}。`,[
           ['取波长','5 GHz','6 cm','取光速 3 × 10⁸ m/s，除以 5 × 10⁹ Hz。'],
           ['对齐波峰','反射路径',90*i+'°','额外的 '+d+' cm 占波长的 '+i+'/4。'],
-          ['合成','接收端',concise(power*100)+'%','对两个复振幅求和再取模平方，以直达波单独存在时的功率为 100%。']
+          ['合成','接收端',concise(power*100)+'%','直达波幅度取 1，两路按相位相加后，合成幅度为 '+concise(gain,3)+'。平方得到相对功率。']
         ]);
     }
   },
   csi:{
+    ledger:'放大第 5 个频点的接收记录',
+    check:'训练符号已知，接收值除以发送值就能估计这个频点的响应。幅度表示强弱，角度表示相位变化。',
+    trial(i,v,m){
+      const {bins}=m;
+      const points=bins.map(({gain},j)=>[30+70*j,110-55*gain]);
+      const low=Math.min(...bins.map(b=>b.gain));
+      const weakest=bins.flatMap(({gain},j)=>Math.abs(gain-low)<1e-8?[j+1]:[]);
+      const graph=plotLine([[6,55],[334,55]],'#858981',1)+plotLine(points,'#146e60',2.5)+
+        points.map(([x,y],j)=>{
+          const tone=i&&weakest.includes(j+1)?'#b43c0c':'#146e60';
+          return plotDot(x,y,tone,5)+plotLabel(x,y-10,concise(bins[j].gain,3),tone)+plotLabel(x,124,'第 '+(j+1)+' 点');
+        }).join('');
+      const label=i?'最弱在第 '+weakest.join('、')+' 点':'五个点一样强';
+      return scene('五个频点的相对幅度','灰线是只有直达波时的 1 倍',
+        lessonPlot('频点 1 到 5 的幅度依次为 '+bins.map(b=>concise(b.gain,3)).join('、'),graph,136)+
+        trialNote('横轴从低频到高频，相邻两点相隔 312.5 kHz。连线只帮助比较这五个采样值。'),
+        label,i?'回波晚到 '+v+' ns 时，最低幅度为 '+concise(low,3)+' 倍。中心点保持同相，两边的频点会随延迟改变。':
+        '没有回波参与叠加，五个点都在基线上。');
+    },
     basis:'IEEE 802.11ax-2021 第 27.3.11.10 节定义 HE-LTF。接收机可用训练信号估计信道，图中的五组结果是本地观测。',
     inactive:i=>!i?'只有直达路径。加一条回波后，才能改变它的延迟。':'',
     application:'一对天线得到一列复数，多对天线则在每个频点组成矩阵。压缩波束成形报告可用于计算发送方向，但只凭报告里的量化角度不能恢复任意设备的原始测量。',
@@ -257,21 +306,21 @@ const signalLessons={
     intro:'手机不只知道整条信号强不强，还可以分频率看哪些变弱、哪些节奏被推迟。把这些变化记下来，就得到一份更细的信道描述。',
     question:'五个频点会一起变强或变弱吗？',options:['只有直达','加一条回波'],
     more:['CSI 等于信号格数吗？','格数把接收情况浓缩成一个提示。CSI 可以逐个频点、逐对天线记录幅度与相位。把 CSI 压缩后提供的波束反馈，也不等于完整的原始观测。'],
-    body:'固定一对收发天线，在五个相邻的采样频率上表示复数 H。用参考频率处同相的两径模型 H(f) = 1 + 0.6 exp(−j2π fτ)，f 是相对参考频率的偏移。',
+    body:'固定一对收发天线，观察五个频点。中心点上两路同相，离中心越远，相同的延迟对应的相位差越大。看哪几个点的幅度最低。',
     variable:'传播路径',ask:'改变回波延迟，哪些频点受影响最大？',adjust:'额外延迟',range:[100,1200,'ns'],setting:800,
-    heading:'把信道拆到五个频点',scope:'五个频点间隔为 312.5 kHz，中心为参考频率。回波比直达晚 800 ns，额外幅度为 0.6。',refs:['recover','paths','coding','he'],
+    heading:'第 5 个频点的幅度怎么算？',scope:'五个频点间隔为 312.5 kHz，中心为参考频率。有回波时，它比直达晚 800 ns，额外幅度为 0.6。',refs:['recover','paths','coding','he'],
     example:'最右频点相差 625 kHz。多走 800 ns 等于多转半圈，所以幅度为 1 − 0.6 = 0.4。中心点幅度为 1.6。',
     limit:'频点是局部采样，中心不特指 OFDM 的直流子载波。没有天线校准、噪声或量化。原始 CSI 没有固定的通用 MAC 载荷字段。',
     run(i,v){
       const bins=estimateBins(v,i*.6),g=bins.map(b=>b.gain),min=Math.min(...g);
-      return lessonResult('幅度与相位','下排是频点编号',channelDots(bins),
+      return {...lessonResult('幅度与相位','下排是频点编号',channelDots(bins),
         i?'最弱只有 '+concise(min)+' 倍':'五个频点一样强',i?'同样的回波在不同频率上错开的角度不同。有些地方叠加，有些地方抵消。':'只有直达路径，图里没有额外的强弱起伏。',
         [['最小幅度',concise(min)],['最大幅度',concise(Math.max(...g))],['右端相位',concise(bins[4].angle*180/Math.PI,1)+'°']],
-        i?`右端相对频率为 625 kHz，回波多转 ${concise(v*.000625,5)} 圈。把幅度 0.6 的回波与 1 做复数相加，得到幅度 ${concise(g[4],3)}。`:'只有一条幅度为 1 的直达路径，五个频点的响应均为 1，相位均为 0°。',[
-          ['训练','发射端','5 个频点','给每个频点安排已知参考值。'],
-          ['估计','接收端','5 个复数','把每个接收参考除以对应的已知发送值，得到 H。图里显示它的模和辐角。'],
-          ['比较','中心 / 右端',concise(g[2])+' / '+concise(g[4]),'强弱不均时可逐频点均衡。这里只产生本地估计，不能由此断言接收端已反馈。']
-        ]);
+        i?`H(f) = 1 + 0.6 exp(−j2π fτ)。f 是相对中心频率的偏移，τ = ${v} ns。取五个复数的模，最小 ${concise(min,3)}，最大 ${concise(Math.max(...g),3)}。`:'只有一条幅度为 1 的直达路径，五个频点的响应均为 1，相位均为 0°。',[
+          ['选频点','接收端','+625 kHz','第 5 点比中心高两个间隔。用接收的训练值除以已知发送值，就得到这个频点的信道响应 H。'],
+          ['算相位','回波',i?'滞后 '+concise(v*.225)+'°':'没有回波',i?'625000 × '+v+' × 10⁻⁹ = '+concise(v*.000625,5)+' 圈。'+(v===800?'半圈刚好与直达波反向。':'按角度叠加。'):'只有直达波，作为参考。'],
+          ['叠加','接收端','幅度 '+concise(g[4]),i?(v===800?'相反的两路相减，1 − 0.6 = 0.4。':'把回波和直达波相加。')+'这是本地估计，不能据此断定已经反馈。':'没有额外路径，幅度仍为 1。']
+        ]),bins};
     }
   }
 };

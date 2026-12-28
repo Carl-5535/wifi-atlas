@@ -39,7 +39,7 @@ test('all three stages have distinct pages, visible experiment results, process 
       assert.ok(t.basis.length>30&&t.basis!==p.limit,id);
       assert.ok(t.steps.length>=2&&Object.keys(t.refs).length>=2,id);
       if(id==='fec')assert.deepEqual(Array.from(t.steps,s=>s.label),['看 BCC','看 LDPC']);
-      else assert.equal(t.figure,run(id,i).result,id);
+      else assert.equal(t.figure,p.ledger??run(id,i).result,id);
       const intro=primers[id];
       if(id==='rtwt'){
         // All three rows in the initial comparison must reproduce their own trace.
@@ -53,11 +53,10 @@ test('all three stages have distinct pages, visible experiment results, process 
           const row=intro.show(pattern).diagram.split('<th scope="row">')[i+1].split('</tr>')[0];
           assert.ok(row.includes(run(id,i,pattern).result.replace('保留 ','')));
         }
-      }else if(id!=='fec')assert.equal(intro.show(i).result,t.figure,id);
-      if(p.check){
-        assert.equal(t.result,p.check);
-        assert.ok(!t.result.includes(run(id,i).math),id);
-      }else assert.ok(t.result.includes(run(id,i).math),id);
+      }else if(id!=='fec')assert.equal(intro.show(i).result,run(id,i).result,id);
+      assert.ok(p.check,id);
+      assert.equal(t.result,p.check);
+      assert.ok(!t.result.includes(run(id,i).math),id);
       for(const step of t.steps){
         if(!step.frame)continue;
         packet=true;
@@ -75,6 +74,7 @@ test('all three stages have distinct pages, visible experiment results, process 
       for(const v of def)for(const j of p.second?p.second[1].keys():[undefined]){
         const m=run(id,i,v,j);
         assert.doesNotMatch(JSON.stringify(m),/undefined|NaN|Infinity|\[object Object\]/,id);
+        if(p.trial)assert.doesNotMatch(JSON.stringify(p.trial(i,v,m)),/undefined|NaN|Infinity|\[object Object\]|width:-/,id);
         assert.equal(m.stats.length,3);
         assert.ok(m.math.length>10&&m.reason&&m.diagram&&m.result,id);
         labStates.add(JSON.stringify(m.stats)+m.math);
@@ -102,6 +102,49 @@ test('search recognizes all new names, aliases, everyday questions and technical
   for(const [term,id] of Object.entries({'扫码配网':'dpp','BCC':'fec','LDPC':'fec','R-TWT':'rtwt','OBO':'uora','Hotspot 2.0':'passpoint','Wi-Fi Sensing':'sensing','802.11bf':'sensing','802.11bh':'privacy'})){
     assert.equal(best(term),'#features/'+id,term);
   }
+});
+function trial(id,i,v=extraLessons[id].setting,j){
+  return extraLessons[id].trial(i,v,run(id,i,v,j));
+}
+test('nine comparison labs separate the first illustration, variable and evidence',()=>{
+  for(const id of 'tsf budget pathloss fading preamble csi mesh multicast uora'.split(' ')){
+    const p=extraLessons[id];
+    for(const i of p.options.keys()){
+      const intro=primers[id].show(i),view=trial(id,i),steps=trailModel(id,{condition:i});
+      assert.ok(view.diagram&&view.label&&view.reason&&view.result,id);
+      assert.ok(!view.diagram.includes(intro.diagram),id);
+      assert.notEqual(view.result,intro.result,id);
+      assert.notEqual(view.reason,intro.reason,id);
+      assert.equal(steps.figure,p.ledger,id);
+      assert.notEqual(steps.figure,intro.result,id);
+      assert.notEqual(steps.result,view.reason,id);
+      const [min,max]=p.range??[0,p.values.length-1];
+      assert.equal(JSON.stringify(trial(id,i,min))===JSON.stringify(trial(id,i,max)),!!p.inactive?.(i),id);
+    }
+  }
+});
+test('comparison diagrams follow clock, link and propagation boundaries',()=>{
+  assert.match(trial('tsf',2,2).result,/1,638,400 μs/);
+  assert.match(trial('tsf',2,2).diagram,/614\.4 ms/);
+  assert.match(trial('budget',1,96,1).result,/刚好达到/);
+  assert.match(trial('budget',1,97,0).reason,/下行/);
+  assert.match(trial('pathloss',2,10).diagram,/-66\.4 dBm/);
+  assert.match(trial('pathloss',0,10).diagram,/-54\.4 dBm/);
+  assert.match(trial('fading',2,10).reason,/完全抵消/);
+  assert.match(trial('fading',0,10).diagram,/400%/);
+  assert.match(trial('preamble',0,1).result,/83\.3%/);
+  assert.match(trial('preamble',1,30).result,/14\.3%/);
+  assert.match(trial('csi',1,800).result,/1、5/);
+  assert.match(trial('csi',1,1200).result,/2、4/);
+});
+test('airtime crossover, relay pipeline and random access with unused RUs',()=>{
+  assert.match(trial('mesh',1,1).reason,/9 毫秒/);
+  assert.match(trial('mesh',2,1).reason,/7 毫秒/);
+  assert.match(trial('multicast',1,7).result,/少用约 94 μs/);
+  assert.match(trial('multicast',2,8).result,/多用约 178 μs/);
+  assert.match(trial('uora',1,0).result,/空着 1 块/);
+  assert.match(trial('uora',2,2).reason,/还差 1/);
+  assert.match(trial('uora',2,3).reason,/各挑一块/);
 });
 
 test('comparison labs replace repeated primer diagrams and leave evidence to the trace',()=>{

@@ -46,6 +46,18 @@ function lessonResult(label,guide,diagram,result,reason,stats,math,trace) {
 function lessonFigure(m) {
   return `<div class="brief-board lesson-chart"><div class="brief-key"><b>${m.label}</b><span>${m.guide}</span></div>${m.diagram}</div>`;
 }
+// Each row shares the same origin and scale. Segment lengths come from unrounded values.
+function measuredRows(rows,scale,selected=-1,marker=null){
+  const mark=marker===null?'':'<span class="scale-mark" style="left:'+100*marker/scale+'%"></span>';
+  return '<div class="trial-scale">'+rows.map(([label,parts,value],j)=>{
+    const bars=parts.map(([amount,tone])=>'<i class="'+tone+'" style="width:'+100*amount/scale+'%"></i>').join('');
+    return '<div'+(j===selected?' aria-current="true"':'')+'><span>'+label+'</span>'+
+      '<div aria-hidden="true">'+bars+mark+'</div><strong>'+value+'</strong></div>';
+  }).join('')+'</div>';
+}
+function trialNote(text){
+  return '<p class="trial-note">'+text+'</p>';
+}
 // Fixed, integer inputs only. The selected scenario stays in browser history.
 function lessonSettings(p,key){
   const parts=key?.split('-');
@@ -70,7 +82,7 @@ function trialFigure(p,i,v,m){
   const modes=fn=>p.options.map((name,j)=>fn(p.run(j,v),name,j));
   const settings=fn=>p.values.map((name,j)=>fn(p.run(i,j),name,j));
   const stat=(x,k)=>x.stats[k][1];
-  const note=text=>'<p class="trial-note">'+text+'</p>';
+  const note=trialNote;
   if(p===airLessons.retry){
     return table(['首次交换','发送','去重','交付'],modes((x,name)=>[name,stat(x,0),stat(x,2),x.result.replace('交付 ','')]))+
       note('数据没到和回话没到，发送方看到的都是超时。假定若有第二次机会就能成功。');
@@ -163,15 +175,13 @@ function extraLab(p) {
   const setting=why?`<fieldset class="lesson-inactive" disabled aria-label="${p.adjust}">${adjust}<p role="status">${why}</p></fieldset>`:adjust;
   const control=choices('variant',p.variable,p.options,p.start??1)+(p.second?choices('secondary',...p.second):'')+(knob?'':setting);
   const slider=knob?setting:'';
-  const trial=trialFigure(p,i,v,m);
-  if(trial){
-    const calculation=[serviceLessons.dpp,serviceLessons.passpoint,serviceLessons.privacy].includes(p)?'':
-      '<details class="lab-derivation"><summary>查看计算依据</summary><p>'+m.math+'</p></details>';
-    const prefix=p===signalLessons.fec?'三次表决 · ':'';
-    return experiment(p.ask,control,slider+trial+calculation,'<b>'+prefix+m.result+'</b>　'+m.reason);
-  }
-  return experiment(p.ask,control,slider+lessonFigure(m)+(m.detail||'')+metrics(...m.stats)+
-    `<div class="lesson-math"><b>${icon('calculate',16)}怎么算</b><p>${m.math}</p></div>`,`<b>${m.result}</b>　${m.reason}`);
+  const trial=p.trial?.(i,v,m);
+  const drawing=trial?lessonFigure(trial):trialFigure(p,i,v,m);
+  const calculation=[serviceLessons.dpp,serviceLessons.passpoint,serviceLessons.privacy].includes(p)?'':
+    '<details class="lab-derivation"><summary>查看计算依据</summary><p>'+m.math+'</p></details>';
+  const prefix=p===signalLessons.fec?'三次表决 · ':'';
+  const {result,reason}=trial??m;
+  return experiment(p.ask,control,slider+drawing+calculation,'<b>'+prefix+result+'</b>　'+reason);
 }
 function lessonProcess(p,condition=p.start??1) {
   const m=p.run(condition,p.setting);
@@ -179,8 +189,8 @@ function lessonProcess(p,condition=p.start??1) {
   const sequence=m.trace.map(([label,role,value,note,frame,key,warn])=>trailStep(label,role,value,note,
     frame?lessonPacket(...frame):null,key,warn));
   return {modes:[p.heading],conditions:coding?[]:p.options,condition,scope:p.scope,
-    ledger:true,figure:coding?'两份独立的 HE 接收记录':m.result,steps:sequence,calculation:!sequence.some(s=>s.frame),
-    result:p.check??(m.math+' '+m.reason),limit:p.limit,basis:p.basis,refs:Object.fromEntries(p.refs.map(ref=>extraRefs[ref]))};
+    ledger:true,figure:coding?'两份独立的 HE 接收记录':p.ledger??m.result,steps:sequence,calculation:!sequence.some(s=>s.frame),
+    result:p.check,limit:p.limit,basis:p.basis,refs:Object.fromEntries(p.refs.map(ref=>extraRefs[ref]))};
 }
 // Signed decimals are formatted only for display. Never use rounded text in the model.
 const concise=(n,digits=2)=>String(Number(n.toFixed(digits)));

@@ -32,6 +32,21 @@ function providerCheck(mode,rejected) {
 
 const serviceLessons={
   uora:{
+    ledger:'从 Trigger 到接收确认',
+    check:'触发帧能说明有几块可选。谁已倒数到零要看终端记录，谁发成功还得看接入点的确认。',
+    trial(i,v,m){
+      const n=v+2,{initial,remaining,picks,collision}=randomAccessPlan(i,n);
+      const used=new Set(picks.filter(k=>k!==null)).size;
+      const rows=this.values.map((name,j)=>[name,...[0,2].map(mode=>{
+        const left=randomAccessPlan(mode,j+2).remaining[1];
+        return left?'还剩 '+left:'可选块';
+      })]);
+      return scene('乙什么时候能选块？','甲从 1 起，每行都可选块',
+        labTable(['合格块数','乙从 2 起','乙从 5 起'],rows,v)+
+        trialNote('各行独立计算。本轮乙从 '+initial[1]+' 起。下图每列一块，斜纹表示这台没选。')+m.diagram,
+        '本轮空着 '+(n-used)+' 块',
+        remaining[1]?'乙还差 '+remaining[1]+' 才归零。有空块也要等下一轮。':collision?'两台都归零，却选中了同一块。多留几块也可能相撞。':'两台各挑一块。再增加合格块，本例里也只有两台要发。');
+    },
     basis:'IEEE 802.11ax-2021 第 9.3.1.22 节定义 Trigger 帧格式。这里用 User Info 确认可用资源，再从终端记录核对倒数和选择。',
     application:'同样的 Trigger 用户信息，先看 AID12 再解释后续比特。定向分配下可读空间流位置，关联终端随机接入的例子在同一位置表示连续随机资源数量。实际上传需查响应和确认。',
     wire:true,name:'UORA',title:'上行随机接入',term:'Uplink OFDMA Random Access',tags:'RA-RU OBO OCW 争抢 随机退避 触发式 AID12',gen:['ax','axe','be'],
@@ -70,7 +85,7 @@ const serviceLessons={
     variable:'两台的选择',ask:'改变可用块数，谁有资格发？',adjust:'合格的块',values:['2 块','3 块','4 块','5 块'],setting:0,
     heading:'看触发、扣退避、再选块',scope:'20 MHz，两台已关联终端。两个连续 106-tone RA-RU。甲 OBO = 1，乙为 2 或 5，均有数据且侦听允许。',refs:['random','he','address'],
     example:'合格块数 2，乙的 OBO 为 5 时，本轮减为 3，不能发送。若初值 2 则归零，仍需与甲各自随机选块。',
-    limit:'图中抽签、无捕获效应及碰撞后均未解码是教学假设。计数是终端本地状态，Trigger 里不能直接读出。主实验改变块数时只做抽象计数。',
+    limit:'图中抽签、无捕获效应及碰撞后均未解码是教学假设。主实验改变块数时只做抽象计数。',
     run(i,v){
       const n=v+2,{remaining:[,left],picks,collision,ok}=randomAccessPlan(i,n);
       return lessonResult('每列一块可用频率','斜纹这次没选',strip(['甲','乙'].map((s,j)=>[s,Array.from({length:n},(_,k)=>k===picks[j]?[s,collision?'orange':j?'blue':'green']:['–','idle'])])),

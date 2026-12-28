@@ -55,8 +55,11 @@
 | 第三组 · [两次测量有差别，能说明什么？](preview/intro-sensing-mobile.png) | [Wi-Fi 感知](index.html#features/sensing) · [UORA](index.html#features/uora) · [R-TWT](index.html#features/rtwt) · [DPP 扫码配网](index.html#features/dpp) · [Passpoint](index.html#features/passpoint) · [随机 MAC](index.html#features/privacy) |
 
 - [手机端的确认与重传](preview/intro-retry-mobile.png)把「数据丢了」换成「回话丢了」，看同一条消息为什么能发两次、只交付一次。
-- [双向链路预算实验](preview/budget-lab.png)把两端发射功率分开调，分别计算手机和路由器还差多少才能听清。
-- [UORA 收发步骤](preview/trail-uora.png)把触发帧里的分配与手机本地的退避计数分开。点「报文解析」，在[协议树](preview/packet-uora.png)中核对 AID12 和随机接入块数。
+- [双向链路预算](preview/budget-lab.png)用零线区分还剩多少余量和还差多少。[路径损耗](preview/pathloss-range-mobile.png)先比较相同距离下的墙损，再保持墙数看距离翻倍。
+- [多径衰落](preview/fading-power-mobile.png)把三种路程差的功率放在同一条基准线上。[CSI](preview/csi-delay-mobile.png)把回波延迟从 800 ns 调到 1200 ns，观察最弱的两个频点移到哪里。
+- [前导码](preview/preamble-cost-mobile.png)看固定开头在长短包中各占多少。[信标与 TSF](preview/tsf-interval-mobile.png)看漏听两次后，三种间隔分别要等多久。
+- [Mesh](preview/mesh-rate-mobile.png)比较手机这段速率变化后首份和末份消息的到达时间。[组播](preview/multicast-cost.png)看逐个单播的总用时在哪个人数上超过一次组播。
+- [UORA 实验](preview/uora-counter-mobile.png)比较两种初始计数，再用[收发步骤](preview/trail-uora.png)区分触发帧里的分配与手机本地的退避计数。点「报文解析」，在[协议树](preview/packet-uora.png)中核对 AID12 和随机接入块数。
 
 新增 24 项中，13 项附合成报文或接收元数据，另 11 项用频谱、波形、计算或教学日志说明。感知示例比较两次报告中的五个频点。报告缺失时不计算变化，测量设置和实例编号只在日志中配对。
 

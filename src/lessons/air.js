@@ -12,6 +12,14 @@ function linkBudget(tx,rx,loss,threshold) {
   const down=tx-loss,up=rx-loss;
   return {down,up,margin:Math.min(down,up)-threshold};
 }
+function pathReading(distance,walls){
+  const fs=20*Math.log10(4*Math.PI*distance/.06),wall=6*walls;
+  return {fs,wall,power:18-fs-wall};
+}
+function beaconClock(missed,setting){
+  const tu=[50,100,200][setting],interval=tu*1024,elapsed=(missed+1)*interval;
+  return {tu,interval,elapsed,ts:1024000+elapsed};
+}
 // One payload per copy. The extra 50 µs models the per-recipient reply and overhead.
 function multicastPlan(mode,members) {
   const single=mode===2,count=single?members:1,to=mode?members:8;
@@ -32,7 +40,7 @@ function meshSchedule(mode,rateIndex) {
       rows[1][end-hop]=j+1;
     }
   }
-  return {front,hop,same,rows,end};
+  return {front,hop,same,rows,end,first:front+(mode?hop:0)};
 }
 function frameAddresses(mode,terminal) {
   const phone=terminal?'手机乙':'手机甲';
@@ -72,6 +80,22 @@ const airLessons={
     }
   },
   budget:{
+    ledger:'从两端的接收记录找出短板',
+    check:'手机和路由器各有一个接收门限。分别算出余量，较小的那项决定哪个方向先遇到问题。',
+    trial(i,loss,m){
+      const {ap,phone,down,up,margin}=m.link;
+      const signed=x=>(x>0?'+':'')+x+' dB';
+      const rows=[['手机收到',down],['路由器收到',up]].map(([label,power])=>{
+        const delta=power+80;
+        return [label,[[25+Math.min(0,delta),'spacer'],[Math.abs(delta),delta<0?'cost':'gain']],signed(delta)];
+      });
+      const weak=down===up?'两个方向余量相同':down<up?'下行先到极限':'上行先到极限';
+      return scene('距接收门限还差多少','虚线为 0 dB',
+        measuredRows(rows,50,-1,25)+trialNote('虚线左边表示还差多少，右边表示还能承受多少损耗。两端门限均取 −80 dBm。')+
+        labTable(['方向','发射功率','接收功率'],[['下行',ap+' dBm',down+' dBm'],['上行',phone+' dBm',up+' dBm']]),
+        margin<0?'较弱一端还差 '+(-margin)+' dB':margin?'还能多损耗 '+margin+' dB':'刚好达到门限',
+        weak+'。保持两端发射功率不变，单向损耗最多允许 '+(loss+margin)+' dB。');
+    },
     basis:'链路预算按收发方向分别计算。接收门限应对应具体的物理层格式与速率，本例的 −80 dBm 只用于比较。',
     application:'一次接入包含双向消息。比较手机收到信标时的功率和 AP 收到手机请求时的功率，分别对照各自当前速率的门限。若只有手机日志，就缺上行证据。',
     name:'链路预算',title:'双向收发余量',term:'Link Budget',tags:'发射功率 接收灵敏度 上行 下行 dBm 能搜到连不上',
@@ -88,17 +112,30 @@ const airLessons={
       const ap=[10,16,20][j],tx=i?16:10,{down,up,margin}=linkBudget(ap,tx,loss,-80);
       const result=margin>=0?'双方都能听见':down>=-80?'只有手机听见':up>=-80?'只有路由器听见':'两边都太弱';
       const line=(n,v)=>[n,[[v+' dBm · '+(v>=-80?'达到':'不足'),v>=-80?'green':'orange']]];
-      return lessonResult('接收门限 −80 dBm','数字越大越强',strip([line('手机收',down),line('路由器收',up)]),result,
+      return {...lessonResult('接收门限 −80 dBm','数字越大越强',strip([line('手机收',down),line('路由器收',up)]),result,
         '手机发 '+tx+' dBm，路由器发 '+ap+' dBm。'+(margin<0?'较弱方向还差 '+(-margin)+' dB 才够。':'两个方向都至少有 '+margin+' dB 余量。'),
         [['下行余量',down+80+' dB'],['上行余量',up+80+' dB'],['较小余量',margin+' dB']],
         `下行 ${ap} − ${loss} = ${down} dBm，上行 ${tx} − ${loss} = ${up} dBm。较弱一端的余量 = ${Math.min(up,down)} − (−80) = ${margin} dB。`,[
-          ['发公告','AP → 终端',down+' dBm','从 20 dBm 减掉传播损耗，比较手机接收门限。'],
-          ['回消息','终端 → AP',up+' dBm','换成手机的发射功率重新计算。两端不能共用一条接收读数。',null,'',up< -80],
+          ['发公告','AP → 终端',down+' dBm','20 − 92 = −72 dBm，减去 −80 dBm 的门限，还余 8 dB。'],
+          ['回消息','终端 → AP',up+' dBm',tx+' − 92 = '+up+' dBm。路由器这端的余量为 '+(up+80)+' dB。',null,'',up< -80],
           ['取短板','双方',margin+' dB',margin<0?'AP 可能听不到应答，发送方等待超时。':'双方都超过或达到门限，再检查干扰与实际确认。']
-        ]);
+        ]),link:{ap,phone:tx,down,up,margin}};
     }
   },
   pathloss:{
+    ledger:'先找自由空间基准，再叠加墙损',
+    check:'比较两次读数时先固定发射功率和频率。距离加倍的额外损耗约为 6.02 dB，墙体损耗需要独立估计。',
+    trial(i,d,m){
+      const cases=[[d,0],[d,i||1],[2*d,i]];
+      const rows=cases.map(([distance,walls])=>{
+        const {fs,wall,power}=pathReading(distance,walls);
+        return [distance+' m · '+(walls?walls+' 堵墙':'空地'),[[fs,'gain'],[wall,'cost']],concise(power,1)+' dBm'];
+      });
+      return scene('距离加倍前后','右侧是手机收到的功率',
+        measuredRows(rows,100,i?1:0)+trialNote('绿色是传播损耗，橙色是墙损。前两行只改变墙数。最后一行保持选中的墙数，把距离翻倍。'),
+        '距离翻倍，再弱 6.02 dB',
+        '当前 '+d+' m 收到 '+concise(m.reading.power,1)+' dBm。'+(i?'同一距离下，墙另外挡掉了 '+m.reading.wall+' dB。':'本例加一堵墙损失 6 dB，和距离翻倍很接近。'));
+    },
     basis:'自由空间一段按 ITU-R P.525-5 的基本传输损耗计算。墙体的附加损耗由本例另设。',
     application:'把同一位置、同一频率的两次接收值相减可以估算额外损耗。若设备还换了频段或功率，需要先排除这些变化。报文中没有通用的“墙数”字段。',
     name:'路径损耗',title:'距离与穿墙衰减',term:'Path Loss',tags:'穿墙 距离 自由空间 FSPL 衰减 覆盖',
@@ -106,22 +143,22 @@ const airLessons={
     question:'同一个位置，多一堵墙会怎样？',options:['无墙','一堵墙','两堵墙'],
     more:['一堵墙总会挡掉这么多吗？','这里每堵墙假设损耗 6 dB，便于看变化。墙体材料、厚度、角度和频率都会改变结果，反射还可能增强某些位置的信号。'],
     body:'用自由空间传播作基准，另加每道墙的假定插入损耗。5 GHz 波长取 0.06 m，收发天线各 0 dBi，距离用米，公式中的对数以 10 为底。',
-    ask:'把距离加倍，再加墙，两次影响有多大？',variable:'障碍物',adjust:'收发距离',range:[1,30,'m'],setting:10,
+    ask:'距离翻倍和穿墙，各损失多少？',variable:'障碍物',adjust:'起始距离',range:[1,30,'m'],setting:10,
     heading:'先算扩散，再加墙损',scope:'5 GHz 简化直达路径，距离 10 m，发射 18 dBm。每堵墙仅在本例取 6 dB。',refs:['loss','link'],
     example:'10 m 自由空间损耗约 66.42 dB，再过一堵墙共约 72.42 dB。18 dBm 发出，到达约 −54.42 dBm。',
     limit:'自由空间公式适用于远场无遮挡传播。墙损是附加教学假设，未包含衍射、多径、天线方向和人体遮挡。',
     run(i,d){
-      const fs=20*Math.log10(4*Math.PI*d/.06),wall=6*i,power=18-fs-wall;
+      const reading=pathReading(d,i),{fs,wall,power}=reading;
       const walls=Array.from({length:i},(_,j)=>`<rect x="${115+j*74}" y="8" width="14" height="74" rx="3" fill="#b95024"/>`).join('');
       const picture=plotLine([[38,45],[302,45]],'#146e60',4)+walls+plotDot(38,45,'#146e60',9)+plotDot(302,45,'#5264a5',9)+plotLabel(38,104,'路由器')+plotLabel(170,104,d+' 米')+plotLabel(302,104,'手机');
-      return lessonResult('从左往右传','位置不按比例',lessonPlot(i+' 堵墙，距离 '+d+' 米',picture),'收到 '+concise(power,1)+' dBm',
+      return {...lessonResult('从左往右传','位置不按比例',lessonPlot(i+' 堵墙，距离 '+d+' 米',picture),'收到 '+concise(power,1)+' dBm',
         i?'和同样距离的空地相比，墙又挡掉了 '+wall+' dB。数字越负，收到的信号越弱。':'没有墙也会损失信号，因为能量在传播时散开了。',
         [['空间损耗',concise(fs)+' dB'],['墙损',wall+' dB'],['收到',concise(power)+' dBm']],
         `损耗 = 20 log₁₀(4π × ${d} ÷ 0.06) + ${wall} ≈ ${concise(fs+wall)} dB。用 18 dBm 减去总损耗。`,[
           ['算波长','载波','0.06 m','取光速 3 亿米每秒，除以 50 亿赫兹。'],
-          ['算扩散','自由空间',concise(fs)+' dB','距离加倍会额外衰减 20 log₁₀(2) ≈ 6.02 dB。'],
-          ['叠加墙损','接收端',concise(power)+' dBm','本例把 '+i+' 堵墙的损耗相加。再与设备当前档位的灵敏度比较，才能估计余量。']
-        ]);
+          ['算扩散','自由空间',concise(fs)+' dB','代入波长和距离，20 log₁₀(4π × '+d+' ÷ 0.06) ≈ '+concise(fs)+' dB。'],
+          ['叠加墙损','接收端',concise(power)+' dBm','从发射功率中减去两项损耗，18 − '+concise(fs)+' − '+wall+' ≈ '+concise(power)+' dBm。']
+        ]),reading};
     }
   },
   interference:{
@@ -181,6 +218,18 @@ const airLessons={
     }
   },
   mesh:{
+    ledger:'核对转发位置和最后一份的到达时间',
+    check:'地址能标明无线这一跳交给谁。两跳是否同时工作，还要把各自的收发时间对齐。',
+    trial(i,v,m){
+      const rows=this.values.map((rate,j)=>{
+        const {end,first}=meshSchedule(i,j);
+        return [rate,[[first,'gain'],[end-first,'extra']],end+' ms'];
+      });
+      const {first,front}=meshSchedule(i,v);
+      return scene('同样连发三份，改变手机这段的速率','每份 1500 B',
+        measuredRows(rows,9,v)+trialNote('绿色到第一份送达为止，蓝色是等其余两份的时间。'+(i?'回程固定为 12 Mbps。':'直连省去了回程。')),
+        '有效速率 '+m.stats[2][1],'第一份等 '+first+' ms，三份用 '+m.result+'。'+(i===1?'同频时，每份都要等两段依次发完。':i?'回程可与下一份重叠，后面每隔 '+front+' ms 到一份。':'手机每隔 '+front+' ms 送到一份。'));
+    },
     basis:'四地址数据帧可对照 IEEE 802.11-2020 第 9.2.4 和 9.3.2.1 节。回程是否占用同一信道，还需查实际的收发安排。',
     application:'沿每一跳读发送和接收地址，区分接入与回程。判断两段传输能否重叠还要核对频道、收发资源和时间。走四地址桥接不意味着一定使用某种 Mesh 标准。',
     wire:true,name:'Mesh',title:'无线回程与多跳转发',term:'Wireless Mesh Backhaul',tags:'无线回传 中继 组网 子路由 回程 组网降速 有线回程',
@@ -210,17 +259,17 @@ const airLessons={
     },
     more:['加一个节点，速度一定减半吗？','只有两跳等速、同频串行且忽略开销时，才得到这个比例。独立回程能让连续的不同报文重叠传输。节点若能显著改善弱信号，也可能让连接更快。'],
     body:'前传连接终端，回程连接节点。比较同频单射频的收后再发和不同资源上的流水转发。独立回程可以用另一频段或有线连接。Mesh 的路径选择与手机漫游是两件事。',
-    variable:'连接方式',ask:'连发三份消息，哪两段可以同时工作？',adjust:'手机这段的速率',values:['12 Mbps','6 Mbps'],setting:0,
-    heading:'逐跳安排三份数据',scope:'手机有三份 1500 B 报文。独立过程每跳按 12 Mbps，主实验的回程也固定为 12 Mbps，收完一份再转发。独立回程允许重叠传不同报文。',refs:['mesh','mac','address'],
+    variable:'连接方式',ask:'手机这段慢一半，首份和末份各要等多久？',adjust:'手机这段的速率',values:['12 Mbps','6 Mbps'],setting:0,
+    heading:'逐跳核对转发和到达时刻',scope:'手机有三份 1500 B 报文。每跳均按 12 Mbps，收完一份再转发。独立回程允许重叠传不同报文。',refs:['mesh','mac','address'],
     example:'每段每份 1 ms。三份直连共 3 ms，同频串行 6 ms，独立等速回程首份需 2 ms，随后每毫秒完成一份，共 4 ms。',
     limit:'端到端只计有效数据一次。省略争用、确认、排队与处理。不同频段并行要求设备和干扰条件允许，不把所有 Mesh 都视为同一种协议。',
     run(i,v){
-      const {front,hop,same,rows,end}=meshSchedule(i,v);
+      const {first,front,hop,same,rows,end}=meshSchedule(i,v);
       const slots=row=>Array.from({length:end},(_,j)=>row[j]?[row[j],['','green','blue','orange'][row[j]]]:['','idle']);
       return lessonResult('每格 1 毫秒 · 数字是消息编号','时间从左到右',
         strip([[i?'到节点':'到主路由',slots(rows[0])],...(i?[[same?'同频转发':i===3?'有线转发':'异频转发',slots(rows[1])]]:[])],'compact'),
         end+' 毫秒送完',!i?'手机直接交给主路由，每份只发一次。':same?'节点得先收、再转发，两段不能同时占用这条信道。':(i===3?'网线':'另一频段')+'转发上一份时，节点能接收下一份。第一份仍要走两跳。',
-        [['走几跳',i?'2 跳':'1 跳'],['首份到达',(i?front+hop:front)+' ms'],['有效速率',concise(36/end)+' Mbps']],
+        [['走几跳',i?'2 跳':'1 跳'],['首份到达',first+' ms'],['有效速率',concise(36/end)+' Mbps']],
         (i===0?'3 × '+front:same?`3 × (${front} + 1)`:`${front} + 1 + 2 × max(${front}, 1)`)+' = '+end+' ms。总共 36 kbit，除以总时长得到有效速率。',[
           ['第一跳','手机 → 接入点','每份 '+front+' ms',`1500 × 8 ÷ ${12/front} = ${front*1000} μs。先确定无线传输占多久。`],
           ['再转发','中间节点',i?'每份 '+hop+' ms':'无需转发',i===3?'此处用网线回程，不能拿无线四地址帧作证。':i?'单独用四地址桥接帧说明下一跳地址的变化，短载荷不用于计算。':'直连只有一段无线发送。',i&&i!==3?['data','bridge']:null,'ra'],
@@ -314,6 +363,27 @@ const airLessons={
     }
   },
   multicast:{
+    ledger:'由接收地址判断谁会回 ACK',
+    check:'先确认下行使用组地址还是单台设备的地址。没有逐台 ACK 时，不能据此认定全组都收到了消息。',
+    trial(i,v,m){
+      const n=i?v:8,shared=multicastPlan(i?1:0,n),copies=multicastPlan(2,n);
+      const extra=copies.total-shared.total;
+      const threshold=Math.floor(shared.total/multicastPlan(2,1).total)+1;
+      const group=i?'组播':'广播';
+      const times=Array.from({length:8},(_,k)=>multicastPlan(2,k+1).total);
+      const bars=times.map((total,k)=>{
+        const x=23+42*k,h=total/20,selected=k+1===n;
+        return '<rect x="'+(x-12)+'" y="'+(135-h)+'" width="24" height="'+h+'" rx="2" fill="'+
+          (selected?'#b43c0c':'#9eb7b1')+'"/>'+plotLabel(x,155,k+1,selected?'#b43c0c':'#343833');
+      }).join('');
+      const y=135-shared.total/20;
+      const graph=bars+plotLine([[3,y],[337,y]],'#146e60',2)+plotLabel(5,y-7,group+' '+shared.total+' μs','#146e60','start');
+      return scene('逐台单播用时随人数增加',this.options[i]+' · '+m.result,
+        lessonPlot('逐台发送给 1 到 8 台分别用时约 '+times.map(Math.round).join('、')+' 微秒',graph,166)+
+        trialNote('横轴是设备数。橙柱表示给 '+n+' 台逐个发，约 '+Math.round(copies.total)+' μs。绿线是发一份'+group+'的用时。每份 1500 B。'),
+        '逐台发'+(extra>0?'多用':'少用')+'约 '+Math.round(Math.abs(extra))+' μs',
+        '本例单播用 54 Mbps，'+group+'用 6 Mbps。从第 '+threshold+' 台开始，单播总时间超过一次'+group+'。');
+    },
     basis:'普通组播的确认和速率限制见 RFC 9119 第 3.1 节，二层组播转单播见第 4.6.2 节。实际产品选择的速率可不同。',
     inactive:i=>!i?'广播发给全部 8 台。选择组播或逐个单播，才能改变组内人数。':'',
     application:'看同一段空口上的接收地址。上行把组消息交给 AP 时，这一跳仍可能是单播。下行若改为逐台发，需按实际副本、速率和确认重新计时。',
@@ -336,7 +406,7 @@ const airLessons={
     more:['一次组播能知道每台都收到了吗？','常规组地址发送不逐台等 ACK。这里逐个单播能换来逐台确认，代价是成员越多，重复发送越多。可靠组播扩展另有机制。'],
     body:'基础设施下行。广播地址全为 FF，组播示例首字节 01 的最低位为 1，单播地址该位为 0。普通组地址传输不按接收者逐一确认。组播转单播是一种实现选择。',
     ask:'改变小组人数，什么时候逐个发更费时？',variable:'发送对象',adjust:'组内人数',range:[1,8,'台'],setting:3,
-    heading:'逐个计入空口副本',scope:'共 8 台，3 台订阅。每份 1500 B，组地址发送 6 Mbps，单播 54 Mbps，假定每次单播另花 50 μs。',refs:['multicast','mac'],
+    heading:'从接收地址查到确认方式',scope:'共 8 台，3 台订阅。每份 1500 B，组地址发送 6 Mbps，单播 54 Mbps，假定每次单播另花 50 μs。',refs:['multicast','mac'],
     example:'组播净数据 12000 ÷ 6 = 2000 μs。发给三台的单播时间为 3 × (12000 ÷ 54 + 50) ≈ 816.67 μs。',
     limit:'固定速率只作比较，未计共同前导、争用、节能缓存与重传。广播的交付对象比本例组播更广，不能互换用途。',
     run(i,v){
@@ -346,7 +416,7 @@ const airLessons={
         ['确认',Array.from({length:8},(_,j)=>single&&j<v?'✓':['–','idle'])]],'compact'),count+' 次约 '+Math.round(total)+' 微秒',
         single?'逐个发，每份传得快，但每台都要占用一次发送和确认时间。':i?'整组共用一份，按例中较低的速度发。组外设备不交付这条组消息。':'全体都是接收对象，路由器不用给每台分别发一遍。',
         [['接收目标',to+' 台'],['空中副本',count+' 份'],['普通 ACK',single?v+' 次':'0 次']],
-        `数据 12,000 bit。${single?v+' × (12000 ÷ 54 + 50)':'12000 ÷ 6'} ≈ ${concise(total)} μs。`,[
+        `组地址发送 12000 ÷ 6 = 2000 μs。逐台发用 ${to} × (12000 ÷ 54 + 50) ≈ ${concise(multicastPlan(2,to).total)} μs，含每台 50 μs 的确认等开销。`,[
           ['看地址','AP → 终端',['全 FF','01 开头','02 开头'][i],'先读地址一的第一个字节，再看最低位。示例报文只用于认地址，短载荷不用于计时。',['data',frame],'ra'],
           ['数发送','AP',count+' 份',single?'每个接收者有一份独立的单播。':'同一空中副本可能由多台接收。'],
           ['查确认','接收方',single?'逐台回复':'无普通 ACK',single?'图示第一台发回的 ACK。可据各次确认判断是否重试。':'无逐台确认不等于所有设备都成功。',single?['ack','ap']:null,'ra']
@@ -354,6 +424,18 @@ const airLessons={
     }
   },
   tsf:{
+    ledger:'从同一 BSSID 的两帧核对时钟',
+    check:'先把间隔从 TU 换算成微秒，再用两次 Timestamp 之差核对周期数。实际信标可能延后，时间差只能提供线索。',
+    trial(i,v,m){
+      const rows=this.values.map((label,j)=>{
+        const {interval,elapsed}=beaconClock(i,j);
+        return [label,[...Array.from({length:i},()=>[interval,'missed']),[interval,'gain']],concise(elapsed/1000)+' ms'];
+      });
+      return scene('漏听次数相同，换三种信标间隔','从上次听到时开始算',
+        measuredRows(rows,614400,v)+trialNote('斜纹表示漏听的周期，绿色是到下次听见的最后一个周期。1 TU 等于 1.024 ms。'),
+        '下次时间戳为 '+m.clock.ts.toLocaleString('en-US')+' μs',
+        '从 1,024,000 μs 起，经过 '+(i+1)+' 个 '+this.values[v]+' 周期。示例忽略信道忙引起的推迟。');
+    },
     basis:'IEEE 802.11-2020 第 9.3.3.2 节给出信标格式。Timestamp 以微秒计，Beacon Interval 以 TU 计，换算后才能比较。',
     application:'从同一 BSSID 的连续信标取时间戳差，比较它与信标间隔的倍数。若差值接近两个周期，仍要区分接收端漏听与发送端推迟。不要把间隔字段直接读成毫秒。',
     wire:true,name:'Beacon',title:'信标与 TSF 时钟同步',term:'Beacon & Timing Synchronization Function',tags:'信标间隔 时间戳 时钟同步 TBTT TU 周期 广播',
@@ -362,20 +444,20 @@ const airLessons={
     more:['到了约定时间一定能听见吗？','目标发送时刻到了，信道仍可能被占用。信标要等到能发时才出现，时间戳记录发送侧的时钟，不能只靠一次间隔断定丢了几帧。'],
     body:'基础设施网络用信标的 Timestamp 和 Beacon Interval 维护共同时间参考。TSF 以微秒计数，目标信标发送时间 TBTT 按间隔排列。示例以首次听见的 TBTT 为相对零点。',
     variable:'监听结果',ask:'换一个信标间隔，多久再次听到？',adjust:'信标间隔',values:['50 TU','100 TU','200 TU'],setting:1,
-    heading:'从时间戳推下一次目标时刻',scope:'信标间隔 100 TU，从 TSF 1,024,000 μs 起算，无争用延迟，时钟不漂移。',refs:['beacon','mac','address'],
+    heading:'核对两次信标的时间戳和间隔',scope:'信标间隔 100 TU，从 TSF 1,024,000 μs 起算，无争用延迟，时钟不漂移。',refs:['beacon','mac','address'],
     example:'间隔字段 64 00 按小端读出 100 TU。漏听一次，再次收到时相隔 204,800 μs，TSF 为 1,228,800 μs。',
     limit:'这里的参考点恰在目标边界，省略发送排队和传播延迟。TSF 是本网络时基，不能直接换成日历时间。',
     run(i,v){
-      const tu=[50,100,200][v],d=tu*1024,total=(i+1)*d,ts=1024000+total;
-      return lessonResult('每格一次公告机会','从左到右',strip([['路由器',['发','发','发','发']],['手机',Array.from({length:4},(_,j)=>!j?'起点':j<=i?['错过','orange']:j===i+1?['听到','blue']:['–','idle'])]]),
+      const clock=beaconClock(i,v),{tu,interval:d,elapsed:total,ts}=clock;
+      return {...lessonResult('每格一次公告机会','从左到右',strip([['路由器',['发','发','发','发']],['手机',Array.from({length:4},(_,j)=>!j?'起点':j<=i?['错过','orange']:j===i+1?['听到','blue']:['–','idle'])]]),
         concise(total/1000)+' 毫秒后再听到',i?'两次听到之间隔了 '+(i+1)+' 个周期。手机漏听时，路由器的时钟也一直往前走。':'这次没有漏听。过一个周期，手机就听到了下一次公告。',
         [['一个周期',d+' μs'],['经过周期',i+1+' 个'],['下次时间戳',ts+' μs']],
         `1 TU = 1024 μs。1,024,000 + ${i+1} × ${tu} × 1024 = ${ts} μs。`,[
           ['读时间','AP → 全部','1,024,000 μs','偏移 24～31 是 8 B 小端 TSF。以这次收到的信标为参考。',['beacon',0],'tsf'],
           ['读间隔','信标主体',tu+' TU','偏移 32～33 按 TU 解释。目标间隔乘 1024 才是微秒。',['beacon',0],'interval'],
           ['再监听','终端',i?'漏听 '+i+' 次':'按时听见',i?'漏掉的机会没有接收字节，沿用本地计时继续监听。':'经过一个目标间隔重新监听。',null,'',!!i],
-          ['核时间','AP → 全部',ts+' μs','读新信标的时间戳，再与前一个相减。例中间隔只用于推算目标时刻。',['beacon',i+1],'tsf']
-        ]);
+          ['核时间','AP → 全部',ts+' μs',ts+' − 1,024,000 = '+total+' μs。除以 '+d+' μs，恰好经过 '+(i+1)+' 个周期。',['beacon',i+1],'tsf']
+        ]),clock};
     }
   }
 };

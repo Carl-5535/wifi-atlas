@@ -19,8 +19,8 @@
 .lesson .lab .lab-compare td,.lesson .lab .lab-compare th{text-align:center;padding:8px 2px}
 .lab .drawing .voice-budget{width:100%}
 @container(max-width:390px){
-  .interactive-lesson .lab:has(.lab-compare)>.lab-controls .choice-row{width:100%;flex:1 0 100%}
-  .interactive-lesson .lab:has(.lab-compare)>.lab-controls .choice-row button{font-size:12px;min-height:36px}
+  .interactive-lesson .lab:has(.lab-compare,.lesson-chart)>.lab-controls .choice-row{width:100%;flex:1 0 100%}
+  .interactive-lesson .lab:has(.lab-compare,.lesson-chart)>.lab-controls .choice-row button{font-size:12px;min-height:36px}
   .lesson .lab .lab-compare td,.lesson .lab .lab-compare th{font-size:12px}
 }
 .voice-budget>div{display:grid;grid-template-columns:5em 1fr;align-items:center}
@@ -40,6 +40,7 @@
 .lesson-plot{display:block;margin:auto;width:100%;max-width:530px;height:auto;overflow:visible;font:600 14px var(--sans);font-variant-numeric:tabular-nums}
 .lesson-chart{width:100%;border:1px solid var(--line);border-radius:9px;padding:14px min(4%,22px);--teal:#146e60}
 .lesson-values{width:100%;border-collapse:collapse;text-align:center;table-layout:fixed;line-height:1.45;font-size:15px;font-variant-numeric:tabular-nums}
+.lesson-chart .lesson-plot text{paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round}
 .lesson-values th,.lesson-values td{padding:7px 2px;overflow-wrap:anywhere}
 .lesson-values th{font-weight:500;color:var(--muted);font-size:13px;text-align:center}
 .lesson-values td{font-weight:600;border-top:1px solid #d9ddd2}
@@ -50,13 +51,33 @@
 .lesson-inactive{min-width:0;width:100%;border:0;margin:0;padding:0}
 .lesson-inactive :is(input,button):disabled{opacity:.65;cursor:not-allowed}
 .lesson-inactive p{margin:8px 0 0;color:var(--muted);font:14px/1.6 var(--sans)}
-.lesson-math{display:grid;gap:5px 14px;grid-template-columns:auto minmax(0,1fr);font:14px/1.75 var(--sans);max-width:100%;overflow-wrap:anywhere}
-.lesson-math b{color:var(--teal,#146e60);display:flex;align-items:baseline;gap:6px}
-.lesson-math b svg{align-self:start;margin-top:4px}
-.lesson-math p{margin:0}
-.lab .drawing:has(.lesson-chart){display:flex;flex-direction:column;align-items:stretch;gap:17px}
-.lesson-chart+.readings dd{overflow-wrap:anywhere;white-space:normal;font-variant-numeric:tabular-nums}
-.trail-canvas .lesson-chart{margin-bottom:14px}
+.lab .drawing:has(.lesson-chart){display:flex;flex-direction:column;align-items:stretch;gap:17px;text-align:left}
+.drawing .lesson-chart{display:grid;gap:13px;min-width:0;background:var(--card);box-sizing:border-box}
+.lesson-chart .brief-key{margin:0;flex-wrap:wrap;gap:4px 14px}
+.trial-scale{display:grid;gap:6px;font-size:14px;font-variant-numeric:tabular-nums}
+.trial-scale>div{display:grid;grid-template-columns:6.8em minmax(0,1fr) 6.5em;align-items:center;gap:9px;min-height:38px;padding:4px 7px;border-radius:6px}
+.trial-scale>div[aria-current=true]{background:#e7f3ee;box-shadow:inset 3px 0 var(--teal)}
+.trial-scale strong{text-align:right;font-weight:600}
+.trial-scale>div>div{position:relative;display:flex;background:#e9eae4;height:18px;border-radius:3px}
+.trial-scale i{display:block;height:100%;background:#187263}
+.trial-scale i.spacer{background:transparent}
+.trial-scale i.missed+i.missed{box-shadow:inset 2px 0 var(--card)}
+.trial-scale i.cost{background:#c05320}
+.trial-scale i.extra{background:#5264a5}
+.trial-scale i.missed{background:repeating-linear-gradient(135deg,#f8dfcf 0 4px,#df9569 4px 6px)}
+.trial-scale .scale-mark{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed #343833}
+.lesson-chart .trial-note{font-size:13px}
+.lesson-chart .lab-compare{margin:0}
+@container(max-width:410px){
+  .trial-scale{font-size:13px}
+  .trial-scale>div{grid-template-columns:6.5em minmax(0,1fr) 5.9em;gap:5px;padding-inline:5px}
+  .lesson-chart .trial-note{font-size:12px}
+}
+@container(max-width:290px){
+  .trial-scale>div{grid-template-columns:1fr auto;row-gap:5px;padding:6px 8px}
+  .trial-scale>div>div{grid-row:2;grid-column:1/-1;height:13px}
+  .trial-scale strong{grid-column:2;grid-row:1}
+}
 @container(max-width:700px){
   .brief-modes:has(button:nth-child(3)) button{white-space:normal;min-width:0;flex-basis:0;line-height:1.35}
 }
@@ -66,8 +87,6 @@
 @container (max-width:530px){
   .lesson-values,.lesson-values th{font-size:13px}
   .lesson-chart .brief-key{font-size:12px}
-  .lesson-math{grid-template-columns:1fr}
-  .lesson-chart+.readings dd{font-size:14px}
 }
 @container (max-width:335px){
   .lesson-values:has(th:nth-child(6)) td,.lesson-values:has(th:nth-child(6)) th{font-size:12px;padding-inline:0}

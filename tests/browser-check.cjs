@@ -428,11 +428,16 @@ async function check() {
             const advanced=s=>root.querySelector('.lab '+s);
             const probe=(i,part)=>{
               const section=root.querySelector(part);
-              for(const el of section.querySelectorAll('button,td,th,.readings dd,.lesson-math,.ledger-title,.trail-detail')){
+              for(const el of section.querySelectorAll('button,.trial-scale strong,.trial-scale span,td,th,.readings dd,.lesson-math,.ledger-title,.trail-detail')){
                 if(el.clientWidth&&el.scrollWidth>el.clientWidth+2)failed.push([id,i,part,el.innerText.slice(0,50)]);
               }
               if(document.body.scrollWidth>innerWidth+1||/undefined|NaN|Infinity/.test(section.innerText))failed.push([id,i,part]);
             };
+            if(item.trial){
+              const math=advanced('.lab-derivation');
+              if(!math||math.open)failed.push([id,'derivation default']);
+              else math.querySelector('summary').click();
+            }
             for(const i of item.options.keys()){
               use('.lab [data-choice=variant][data-value="'+i+'"]');
               const slider=advanced('input[data-adjust=setting]');
@@ -452,8 +457,9 @@ async function check() {
                   if(labState.setting!==j)failed.push([id,'mask',j]);
                 }else use('.lab [data-choice=setting][data-value="'+j+'"]');
                 probe(i,'.lab');
-                const m=item.run(i,Number(j));
-                if(!advanced('.conclusion').innerText.includes(m.result))failed.push([id,'result',i,j]);
+                const m=item.run(i,Number(j)),view=item.trial?.(i,Number(j),m)??m;
+                if(!advanced('.conclusion').innerText.includes(view.result))failed.push([id,'result',i,j]);
+                if(item.trial&&(!advanced('.lab-derivation[open]')||!advanced('.lesson-chart')?.innerText.includes(view.label)))failed.push([id,'lab',i,j]);
               }
               const saved=JSON.stringify(labState);
               if(id!=='fec')use('[data-trail-condition="'+i+'"]');
