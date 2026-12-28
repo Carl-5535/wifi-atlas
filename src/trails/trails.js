@@ -150,17 +150,17 @@ function trailView(id,state) {
       ${t.seq?trailSequence(t):''}
       ${t.ledger?`<div class="ledger-title"><b>${t.figure}</b><small>点选步骤${steps.some(s=>s.frame)?' · '+icon('field',14)+' 可查报文':''}</small></div>`:t.figure}
       <div class="trail-route${t.ledger?' ledger-steps':''}" role="group" aria-label="按先后选择步骤">${steps.map((s,i)=>trailButton(s,i,t)).join('')}</div>
+      <div class="trail-nav"><button aria-label="上一步" data-trail-move="-1" ${index===0?'disabled':''}>${icon('left',16)}</button>
+        <span>${index+1} / ${steps.length}</span>
+        <button aria-label="下一步" data-trail-move="1" ${index===steps.length-1?'disabled':''}>${icon('right',16)}</button>
+        ${frame?`<button data-trail-inspect aria-expanded="${!!show}">${show?'收起解析':'报文解析'} · ${frame.bytes.length} B ${icon('down',14)}</button>`:t.calculation?'': `<small>此步无报文字节</small>`}
+      </div>
       <div class="trail-detail" role="status">
         <div class="trail-stamp"><b>${trailRole(a.role)}</b><span>${a.value}</span></div>
         <p>${a.note}</p>
         ${field?`<div class="trail-focus"><span>${icon('field',16)}${wireEscape(decoded.name)}</span>
           <code>${wireEscape(decoded.value)}</code>
           <span class="trail-offset">${fieldPosition(field,frame.bytes.length)}偏移 ${offsetLabel(field)}</span></div>`:''}
-      </div>
-      <div class="trail-nav"><button aria-label="上一步" data-trail-move="-1" ${index===0?'disabled':''}>${icon('left',16)}</button>
-        <span>${index+1} / ${steps.length}</span>
-        <button aria-label="下一步" data-trail-move="1" ${index===steps.length-1?'disabled':''}>${icon('right',16)}</button>
-        ${frame?`<button data-trail-inspect aria-expanded="${!!show}">${show?'收起解析':'报文解析'} · ${frame.bytes.length} B ${icon('down',14)}</button>`:t.calculation?'': `<small>此步无报文字节</small>`}
       </div>
     </div>
     ${show?`<div class="trail-reader">${wireInspector(frame,state.field||a.key,state.selectedOctet??a.byte,state.wirePart)}</div>`:''}
@@ -204,14 +204,26 @@ function handleTrail(root,el,keyboard) {
       else s.condition=Number(d.trailCondition);
       delete s.index;
       target=mode?'[data-trail-mode][aria-pressed=true]':'[data-trail-condition][aria-pressed=true]';
-    } else if('trailStep' in d||'trailMove' in d) {
-      s.index='trailStep' in d?Number(d.trailStep):trailModel(id,s).index+Number(d.trailMove);
-      target='trailMove' in d?`[data-trail-move="${d.trailMove}"]:enabled`:'[data-trail-step][aria-pressed=true]';
+    } else if('trailStep' in d) {
+      // Discovery steps appear both in the message diagram and in the step bar.
+      // Match the control that was used, not the first copy in document order.
+      s.index=Number(d.trailStep);
+      const area=el.closest('.trail-seq')?'.trail-seq':'.trail-route';
+      target=`${area} [data-trail-step="${s.index}"]`;
+    } else if('trailMove' in d) {
+      s.index=trailModel(id,s).index+Number(d.trailMove);
+      target=`[data-trail-move="${d.trailMove}"]:enabled`;
     } else return;
   }
   host.innerHTML=trailView(id,root.trail);
   restoreWire(host,view,'trailCondition' in d);
-  if(!host.querySelector(target))target='[data-trail-step][aria-pressed=true]';
+  // Navigation stays above the variable-height explanation. At either end
+  // keep focus on the other arrow without scrolling to a different control.
+  if('trailStep' in d||'trailMove' in d) {
+    const control=host.querySelector(target)||host.querySelector('[data-trail-move]:enabled');
+    control?.focus({preventScroll:true});
+    return;
+  }
   positionReader(host,target,old,keyboard);
 }
 function trailCosts({costs,modes,mode}) {

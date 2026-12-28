@@ -6,6 +6,67 @@ const assert=require('node:assert/strict');
 const {checkInventory}=require('./check-sources.cjs');
 const url=pathToFileURL(join(__dirname,'..','index.html')).href;
 
+// Use fixed viewport coordinates: locator.click() can scroll the target back
+// into view and hide a jump between two clicks on the same button.
+async function checkTrailPosition(page,touch=false) {
+  await page.goto(url+'#features/fd');
+  const trail=page.locator('.protocol-trail');
+  await page.locator('.evidence-level>summary').click();
+  const step=(area,i)=>trail.locator('.trail-'+area+' [data-trail-step="'+i+'"]');
+  const move=dir=>trail.locator('[data-trail-move="'+dir+'"]');
+  const anchor=async button=>{
+    await button.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+    return button.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return {scroll:scrollY,top:r.top,x:r.left+r.width/2,y:r.top+r.height/2};
+    });
+  };
+  const stationary=async(button,point)=>{
+    const [scroll,top]=await button.evaluate(async el=>{
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      return [scrollY,el.getBoundingClientRect().top];
+    });
+    assert.ok(Math.abs(scroll-point.scroll)<=1,'FD scroll '+point.scroll+' → '+scroll);
+    assert.ok(Math.abs(top-point.top)<=1,'FD control '+point.top+' → '+top);
+  };
+  const press=async point=>touch?page.touchscreen.tap(point.x,point.y):page.mouse.click(point.x,point.y);
+  const clue=step('route',0);
+  assert.match(await clue.innerText(),/邻居线索/);
+  const point=await anchor(clue);
+  for(let i=0;i<3;i++){
+    await press(point);
+    await stationary(clue,point);
+    for(const area of ['route','seq'])assert.equal(await step(area,0).getAttribute('aria-pressed'),'true');
+    assert.match(await trail.locator('.trail-detail').innerText(),/13 B/);
+  }
+  for(const [area,index] of [['seq',1],['route',0]]){
+    const button=step(area,index),pos=await anchor(button);
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await stationary(button,pos);
+    assert.ok(await button.evaluate(el=>el===document.activeElement),area+' lost keyboard focus');
+  }
+  const nav=await anchor(move(1));
+  for(let i=1;i<=4;i++){
+    await press(nav);
+    await stationary(move(1),nav);
+    assert.equal(await step('route',i).getAttribute('aria-pressed'),'true');
+  }
+  assert.ok(await move(1).isDisabled());
+  await trail.locator('[data-trail-inspect]').click();
+  const back=await anchor(move(-1));
+  await move(-1).focus();
+  for(let i=3;i>=0;i--){
+    await page.keyboard.press('Enter');
+    await stationary(move(-1),back);
+    assert.equal(await step('route',i).getAttribute('aria-pressed'),'true');
+  }
+  assert.ok(await move(-1).isDisabled());
+  assert.ok(await move(1).evaluate(el=>el===document.activeElement));
+  assert.equal(await trail.locator('.trail-reader select').inputValue(),'params');
+  assert.equal(page.url(),url+'#features/fd');
+}
+
 async function check() {
   const browser=await chromium.launch({headless:true,channel:process.env.PW_CHANNEL||undefined});
   try {
@@ -27,6 +88,7 @@ async function check() {
       }
       await ready(selector);
     };
+    await checkTrailPosition(page);
     await open('','.catalog');
     const keys=await page.evaluate(()=>courseOrder);
     const targets=Array.from(checkInventory().keys());
@@ -591,6 +653,7 @@ async function check() {
     const mobile=await browser.newPage({offline:true,isMobile:true,hasTouch:true,reducedMotion:'reduce',viewport:{width:390,height:844}});
     mobile.on('pageerror',e=>errors.push(e.message));
     mobile.setDefaultTimeout(6500);
+    await checkTrailPosition(mobile,true);
     await mobile.goto(url+'#features');
     await mobile.locator('.search-btn').tap();
     await mobile.locator('.search-field input').fill('网速慢');

@@ -55,7 +55,7 @@
 .trail-focus svg{color:var(--rust)}
 .trail-focus .trail-offset{margin-left:auto;gap:10px;font:12px var(--mono)}
 .trail-focus code{padding:2px 7px;color:var(--rust);background:#ffede1;border-radius:4px}
-.trail-nav{margin-top:12px;gap:8px;color:var(--muted);font:13px var(--mono)}
+.trail-nav{margin-bottom:10px;gap:8px;color:var(--muted);font:13px var(--mono)}
 .trail-nav button{color:var(--ink);font:13px var(--sans)}
 .trail-nav button:disabled{opacity:.4;cursor:default}
 .trail-nav [data-trail-inspect],.trail-nav small{margin-left:auto;color:var(--teal);font-weight:600}
