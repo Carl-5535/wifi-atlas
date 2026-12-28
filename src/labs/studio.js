@@ -20,7 +20,7 @@ function currentReference(root) {
     return {state,label:`Wi-Fi ${gen} · ${bw} MHz · MCS ${mcs} · ${nss} 流 · GI ${gi} μs`+
       (root.dataset.lesson==='gi'?` · 回波 ${state.echo} μs`:'')+
       (root.dataset.lesson==='nss'?` · ${state.tx} 发 ${state.rx} 收 · 可分离 ${state.rank} 流`:''),
-      speed:phyRate(state).mbps,result:rateText(state)};
+      speed:phyRate(state).mbps,result:rateText(state)+(root.dataset.lesson==='gi'?' · '+(state.echo>gi?'侵入 '+concise(state.echo-gi)+' μs':'保护足够，余 '+concise(gi-state.echo)+' μs'):'')};
   }
   for (const label of lab.querySelectorAll('.studio-range label')) {
     const value=label.querySelector('output').textContent;
@@ -28,6 +28,8 @@ function currentReference(root) {
   }
   const focus=lab.querySelector('[data-outcome]');
   if (focus) metrics.push(focus.textContent);
+  for(const row of lab.querySelectorAll('[data-summary]'))metrics.push(row.dataset.summary);
+  if(root.dataset.lesson==='sensing')metrics.push('平均变化 '+serviceLessons.sensing.run(pick('variant',1),pick('setting',6)).stats[2][1]);
   return {state,label:names.join(' · '),result:metrics.join(' / ')||lab.querySelector('.conclusion p')?.textContent||''};
 }
 function updateReference(root) {
@@ -218,13 +220,15 @@ function enrichBoard(id,board) {
     const dd=board.querySelectorAll('dd');
     dd[0].textContent='CH '+ch;
     dd[1].textContent=((band?5000:2407)+ch*5)+' MHz';
-    prepend('<div class="studio-line"><b>点选一个 20 MHz 主信道</b><span>信道编号 →</span></div>');
+    board.querySelector('.blocks').insertAdjacentHTML('beforebegin','<div class="studio-line"><b>点选一个 20 MHz 主信道</b><span>信道编号 →</span></div>');
   } else if (id==='bss'||id==='mbssid') {
     const n=pick('n',1)+1,multi=pick('multi',id==='mbssid'?1:0);
     const selected=Math.min(pick('network',0),n-1);
-    board.querySelectorAll('.bss-cards>div').forEach((card,i)=>card.insertAdjacentHTML('beforeend',`<button data-choice="network" data-value="${i}" aria-pressed="${selected===i}">${i===selected?'正在查看':'查看通告'}</button>`));
-    append(studioResult(`BSS ${selected+1}`,multi&&selected?'通过 BSS 1 发送的信标获得非发送 BSSID 配置。':multi&&n>1?`此信标还携带 ${n-1} 个非发送 BSSID 配置。`:'本 BSS 在本例中独立发送信标。'));
-  } else if (id==='compat'||id==='legacy') {
+    board.querySelectorAll('.bss-cards>div').forEach((card,i)=>card.insertAdjacentHTML('beforeend',
+      '<button data-choice="network" data-value="'+i+'" aria-pressed="'+(selected===i)+'">'+(selected===i?'已选中':id==='bss'?'选择候选':'查看通告')+'</button>'));
+    append(studioResult('BSS '+(selected+1),id==='bss'?'候选地址末尾是 0'+(selected+1)+'，真正接入还要等关联响应。':
+      multi&&selected?'通过 BSS 1 的信标获得非发送配置，网络名称由子配置给出。':multi&&n>1?'本信标另带 '+(n-1)+' 个非发送配置。':'本 BSS 独立发信标。'));
+  } else if (id==='legacy') {
     const rates=pick('legacy',1)?[1,2,5.5,11,6,12,24,54]:[6,12,24,54];
     const i=Math.min(rates.length-1,pick('speedIndex',0));
     selectBar(board,'speedIndex',i);
@@ -233,7 +237,7 @@ function enrichBoard(id,board) {
     const position=labState.position??[0,50,100][pick('pos',1)];
     const [a,b]=roamSignal(position);
     prepend(studioSlider('position','从会议室移动到走廊',0,100,position,position+'%'));
-    append(studioResult(`当前关联 AP ${position>55?'B':'A'}`,`接收信号相差 ${Math.abs(a-b)} dB。本例沿固定路线前进，超过 55% 位置后切换，并不代表所有终端的策略。`));
+    append(studioResult(`当前关联 AP ${position>55?'B':'A'} · 相差 ${Math.abs(a-b)} dB`,`本例沿固定路线前进，超过 55% 位置后切换，并不代表所有终端的策略。`));
   } else enrichSignals(id,board);
 }
 function roamSignal(p) {
@@ -244,31 +248,18 @@ function enrichSignals(id,board) {
   const append=html=>board.insertAdjacentHTML('beforeend',html);
   const prepend=html=>board.insertAdjacentHTML('afterbegin',html);
   if (id==='mlo') {
-    const links=pick('links',1),busy=pick('busy',0);
-    const units=links+1-busy;
+    const {bands}=linkPlan(labState),units=bands.length;
     const chunks=Array.from('ABCDEFGH',(name,i)=>{
-      const line=units===2?i%2:busy?1:0;
+      const line=bands[i%Math.max(units,1)]===6;
       return `<span class="${!units?'waiting':line?'six':''}">${name}<small>${!units?'等待':line?'6 GHz':'5 GHz'}</small></span>`;
     }).join('');
-    append(`<div class="link-chunks">${chunks}</div>`+studioResult(units?`${8/units} 个时段`:'等待信道','假设每条可用链路每个时段发送一份。切换忙闲，观察八份数据的分配。'));
+    append(`<div class="link-chunks">${chunks}</div>`+trialNote("每条正在发送的链路每时段送一份。A 到 H 是八份不同的数据。"));
   } else if (id==='siso'||id==='mimo') {
     const mode=pick('streams',id==='mimo'?1:0),n=mode&&pick('limit',1)?2:1;
     const other=mode===2&&n===2;
     const paths=Array.from({length:n},(_,i)=>`<div><b>流 ${i+1}</b><i></i><span>终端 ${i&&other?'B':'A'}</span></div>`).join('');
     prepend(`<div class="stream-route"><b>${icon('waves',25)} AP</b><div>${paths}</div></div>`);
-    selectableSteps(board,['天线数决定可用硬件上限，单天线无法传输两条独立空间流。','切换信道可分离维度，观察实际使用的独立数据流。',other?'两个用户同时各接收一条流。':'当前所有空间流都发给同一台终端。']);
-  } else if (id==='dsss') {
-    const i=pick('chip',0),s=Array.from(board.querySelectorAll('.blocks span'),e=>e.textContent);
-    const pts=s.map((sign,i)=>`H${i*40}V${sign==='+'?13:65}H${(i+1)*40}`).join('');
-    chooseBlock(board,'chip',i);
-    prepend(`<svg class="chip-scope" role="img" aria-label="十一段码片的极性变化" viewBox="0 0 440 78" preserveAspectRatio="none">
-      <rect x="${i*40}" width="40" height="78" fill="#ffead9"/><path d="M0 39 H440" stroke="#babeb6" stroke-dasharray="3 4"/>
-      <path d="M0 39${pts}" stroke="#176e62" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none"/></svg>`);
-    append(studioResult(`码片 ${i+1} · ${s[i]}1`,'点选码片可定位波形。切换比特后，所有码片的极性一起翻转。'));
-  } else if (id==='cck') {
-    const count=pick('fast',1)?8:4, index=pick('bitIndex',2);
-    chooseBlock(board,'bitIndex',index);
-    append(studioResult(`b${index} · ${index<count?'使用':'未使用'}`,`当前每个符号传 ${count} bit，${count} × 1.375 = ${count*1.375} Mbps。点选格子查看该信息位是否使用。`));
+    selectableSteps(board,[mode?'两根发射天线提供两条发送路径，能分几路还要看接收条件。':'只有一根发射天线，本次最多一路。','每条流可以带一份独立内容。',other?'两个用户同时各接收一条流。':mode===2?'无法并发，先给 A 发，B 等下一轮。':'当前所有空间流都发给同一台终端。']);
   } else if (id.startsWith('qam')) {
     const q=board.querySelector('.qam');
     const n=Number(q.style.getPropertyValue('--n'));
@@ -290,7 +281,8 @@ function moveQam(q,x,y) {
   q.style.setProperty('--py',100*(n-k-.5)/n+'%');
   const stats=q.parentElement.querySelector('.iq-stats');
   stats.querySelector('strong').textContent=`I = ${2*i-n+1}　Q = ${2*k-n+1}`;
-  stats.querySelector('.iq-coords').textContent=`第 ${i+1} 列 · 自下向上第 ${k+1} 行`;
+  const gray=v=>(v^(v>>1)).toString(2).padStart(Math.log2(n),'0');
+  stats.querySelector('.iq-coords').textContent='第 '+(i+1)+' 列 · 自下向上第 '+(k+1)+' 行。示意格雷码，横轴 '+gray(i)+'，纵轴 '+gray(k)+'，共 '+2*Math.log2(n)+' 位。这里只示意映射，未按空口位序排列。';
 }
 document.addEventListener('click',e=>{
   const q=e.target.closest('.qam[data-order]');

@@ -2,10 +2,11 @@
 // Each lesson offers only the modes it owns: the lesson's initial mode, plus any mode it lists
 // as a fourth entry when a shared model has modes without a page of their own.
 const trailIndex={
+  rnr:['从信道提示到确认目标',rnrTrail,0],
   psc:['从扫描清单到目标信标',scanTrail,0],band6:['从低频段找到 6 GHz',bandTrail,0],
   upr:['一份响应里能读到什么？',scanTrail,1],fd:['短提示还缺什么？',scanTrail,2],
   ftm:['从四个时刻算距离',rangeTrail,0],
-  csa:['切换公告与新信道',switchTrail,0],dfs:['从雷达检测记录到换台信标',switchTrail,1],band5:['换频后的工作带宽',switchTrail,2],
+  csa:['切换公告与新信道',switchTrail,0,[0]],dfs:['从雷达检测记录到换台信标',switchTrail,1,[1]],band5:['两段频率怎么选',switchTrail,3,[3,2]],
   dual:['同名网络的接入选择',identityTrail,0],mbssid:['跨两个周期还原配置',identityTrail,1],
   bond:['辅助信道忙时怎样发送',widthTrail,0],wide:['宽度变化与实际发送',widthTrail,1],
   bw320:['从位图数可用频块',widthTrail,2],mru:['分配索引与用户归属',widthTrail,3],
@@ -75,7 +76,12 @@ function trailChoices(name,items,picked,id) {
   const indices=[...items.keys()];
   const shown=name==='mode'?(trailIndex[id][3]??indices.filter(i=>trailOffers(id,i))):indices;
   if(shown.length<2)return '';
-  return `<div class="wire-flags" role="group" aria-label="${name==='mode'?'过程选择':name==='budget'?'计算参数':'对照条件'}">${shown.map(i=>`<button data-trail-${name}="${i}" aria-pressed="${i===picked}">${items[i]}</button>`).join('')}</div>`;
+  const buttons=list=>list.map(i=>`<button data-trail-${name}="${i}" aria-pressed="${i===picked}">${items[i]}</button>`).join('');
+  if(id==='twt'&&name==='mode'){
+    return '<div class="wake-modes"><b>预约唤醒</b><div class="wire-flags" role="group" aria-label="预约唤醒">'+buttons(shown.slice(0,2))+
+      '</div><b>其他省电方式的报文</b><div class="wire-flags" role="group" aria-label="其他省电方式">'+buttons(shown.slice(2))+'</div></div>';
+  }
+  return `<div class="wire-flags" role="group" aria-label="${name==='mode'?'过程选择':name==='budget'?'计算参数':'对照条件'}">${buttons(shown)}</div>`;
 }
 // Only named radio endpoints get device graphics. Arrows also occur in
 // calculations (for example c0 → c7), where the whole label stays intact.

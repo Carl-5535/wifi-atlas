@@ -42,9 +42,20 @@ function dfsTrail(condition) {
     result:early?'检查没通过，原信道没有正常工作信标，也没有切换公告。':clear?'通过检查后仍须监测。此例未触发换台。':'从检测记录查到避让原因，从 <a href="#features/csa">切换公告</a>读到新信道，从新信标确认手机跟上了。'};
 }
 function switchTrail(mode,condition=0) {
-  const common={modes:['CSA 与 ECSA','DFS 迁移','同时换带宽'],condition,
+  const common={modes:['CSA 与 ECSA','DFS 迁移','补充 · 同频段换带宽','跨频段选择'],condition,
     limit:'省略监管域的具体时间限制、保护封装及其他可选元素。CAC 与禁用期取决于地区和频段，公告倒计时不能代替监管记录。',
     refs:{'Linux 6.12 · CSA / ECSA':wlanSource+'#L925-L955','频谱管理动作':wlanSource+'#L3793-L3827','宽带切换与 Wrapper 编号':wlanSource+'#L3726-L3728','带宽子元素解析':'https://android.googlesource.com/kernel/common.git/+/4e8fc4f7208b032674ef8a4977b96484c328515c/net/mac80211/parse.c','DFS 状态':'https://wireless.docs.kernel.org/en/latest/en/developers/dfs.html'}};
+  if(mode===3){
+    const busy=condition===1,only=condition===2;
+    const target=busy||only?'2.4 GHz':'5 GHz';
+    const steps=[
+      trailStep('发现同名','2.4 GHz · CH 6','地址末尾 01','手机先发现一个候选。示例观察 100 ms，其中有 70 ms 正忙。',managementSample('dual',0),'bssid'),
+      only?trailStep('检查能力','手机','只支持 2.4 GHz','无法使用 5 GHz，保留现有候选。'):
+        trailStep('再听一段','5 GHz · CH 36','地址末尾 03','两个频段分别广播。这个候选与前一个网名相同，但有自己的地址。',managementSample('dual',1),'bssid'),
+      trailStep('比较忙时','本地测量',only?'只有一个候选':busy?'70% / 90%':'70% / 20%','固定相同观察时长。'+(only?'手机只能使用 2.4 GHz，跳过另一频段的测量。':busy?'5 GHz 也可能更忙，继续选 2.4 GHz。':'5 GHz 忙的时间更少，改选地址末尾 03。')),
+      trailStep('核对接入','关联响应',target,'用响应的 BSSID 和实际收帧信道核对最终连接。',only||busy?joinSample(5):amendTrail(joinSample(5),{sa:[targetAp],bssid:[targetAp]}),'bssid')];
+    return {...common,refs:{'Linux 6.12 · 管理帧和关联响应':wlanSource+'#L1342-L1384'},conditions:['5 GHz 较空','5 GHz 更忙','手机不支持'],scope:'两个同名候选，信号均够用。手机按忙时占比选一个，时间来自本地观测。',steps,ledger:true,figure:'扫描 → 比较 → 核对关联',result:'本例连接 '+target+'。跨频段选择要看终端能力和现场忙闲。',limit:'示例省略认证交换。另一个模式展示 5 GHz 同频段内换台并改带宽，详见 <a href="#features/csa">CSA</a>。'};
+  }
   if(mode===1)return {...common,...dfsTrail(condition)};
   const wide=mode===2,lost=condition===1,none=!wide&&condition===2,blocked=condition===(wide?2:3),s=trailStep;
   const steps=[s('原信道','AP → 全部','CH 36 · 20 MHz','先记住原 BSSID 和工作参数。换信道不要求更换网络名称。',managementSample('band5',0),'primary')];
@@ -104,16 +115,16 @@ function identityTrail(mode,condition=0) {
 function widthTrail(mode,condition=0) {
   const s=trailStep,eht=mode===2,mru=mode===3;
   if(mru) {
-    const tones=[52,52,106,26],owners=['A','B','C','C'],selected=condition===0?'C':'A';
+    const tones=[52,52,106,26],owners=['B','C','A','A'],selected=condition===0?'A':'B';
     const n=condition===0?126:48,failed=condition===2,bits=1200,count=Math.ceil(bits/n);
-    return {modes:widthModes,conditions:['用户 C · 两块','用户 A · 一块','用户 A 解码失败'],condition,calculation:true,
+    return {modes:widthModes,conditions:['用户 A · 两块','用户 B · 一块','用户 B 解码失败'],condition,calculation:true,
       scope:'20 MHz EHT MU · 看同一次调度中的三个用户。分配索引来自 PHY 解码日志。',
       figure:trailStrips([['音调数',tones.map((t,i)=>[t,t,owners[i]===selected?'yes':''])],['用户',owners.map((u,i)=>[u,tones[i],u===selected?'yes':''])]]),
       steps:[s('查分配','EHT-SIG · 解码值','索引 47','按 802.11be-2024 表 36-34 对应示例，包含两个 52-tone RU 和一个 106 + 26-tone MRU。图按资源归属分组，省略物理间隙。'),
         s('查用户','用户 '+selected,n+' 个数据音调',condition?'52-tone 中取 48 个数据音调，其余为导频。':'两块给同一用户，106 和 26 分别贡献 102 与 24 个数据音调。用户数不是 RU 块数。'),
         s('算符号','每音调 1 bit',count+' 个符号',`单流 QPSK 1/2，2 × 1/2 = 1。每人发 1200 bit，⌈1200 / ${n}⌉ = ${count}。同一 PPDU 还需对齐最长用户。`),
         s('收端记录','接收结果',failed?'未确认':'已交付',failed?'获得资源不代表正确解码，后续需要重新调度。':'按用户地址和确认记录核对本次交付。',null,'',failed)],
-      result:'用户 A 需 25 个符号，C 需 10 个。若其余用户也发同样的数据，C 需要等待较长的用户结束。',
+      result:'A 有两块，10 个符号就能装完。B、C 各用一块，需要 25 个符号。整轮仍要等最慢的用户发完。',
       limit:'只算载荷符号下界，略去编码尾部、填充与 EHT-SIG 比特编码。组合按分配表选择，不任意合并。',
       refs:{'802.11be-2024 表 36-34 · 索引 47':'https://www.mathworks.com/help/wlan/ug/802-11be-transmitter-measurements.html','MRU 结构':wifi7Source}};
   }

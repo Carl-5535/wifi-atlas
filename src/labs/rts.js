@@ -226,9 +226,11 @@ function rtsCompare(model,[off,on]) {
     <section class="rts-compare">
     <div class="csma-head"><h3>同一批报文，打开预约划算吗？</h3>
       ${accessChoice('size','每份 MSDU',[128,512,1500].map(v=>[v,v+' B']),labState.bytes)}</div>
+    <details class="lab-fold rts-costs"><summary>对照碰撞次数、预约耗时和吞吐量</summary>
     <p>${race.stations} 台 · 每台 8 份 · ${batchLabels[labState.mode]}${labState.mode?'（每组 '+labState.group+' 份）':''} · PHY ${phy.mbps.toFixed(1)} Mbps · ${back?'TCP':'UDP'}${errors.length?' · 每台另设 '+errors.join('、')+' 出错':''}</p>
     <div class="rts-compare-row rts-header"><b>RTS/CTS</b><span>碰撞次数</span><span>碰撞与超时</span><span>预约开销</span><strong>应用合计吞吐量</strong></div>
     ${row(off)}${row(on)}
+    </details>
     <div class="rts-verdict"><strong>开启后，合计吞吐量${Math.abs(delta)<0.005?'基本不变':(delta>0?'提高 ':'降低 ')+Math.abs(delta).toFixed(2)+' Mbps'}。</strong>
       ${diff('碰撞与超时',saved)}，${diff('接入等待',access)}，另花 ${on.race.handshake.toFixed(1)} μs 完成 ${actual.bursts.length*race.stations+actual.rounds*race.stations} 次预约。</div>
     <p>两组使用相同的初始退避值和随机种子。竞争结果变化后，后续等待时间也会变化。${back?'TCP 反向确认单独按固定接入时间估算。':''}</p>

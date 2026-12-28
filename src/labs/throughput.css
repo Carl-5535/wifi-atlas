@@ -80,7 +80,12 @@
 .tp-dashboard .tp-totals{grid-area:totals;position:sticky;top:0;z-index:2;padding:14px var(--edge) 12px;min-width:0;background:var(--card);box-shadow:0 1px 0 #2836270d}
 .drawing.tp-analysis{display:block;grid-area:analysis;padding:0 var(--edge);min-width:0;background:none;border:0;text-align:left}
 .tp-workspace :is(button,summary,a){scroll-margin-top:132px}
-.tp-workspace .tp-breakdown{grid-area:chart;padding:16px var(--edge) 20px;min-width:0}
+.tp-workspace .tp-breakdown{grid-area:chart;padding:0 var(--edge) 14px;min-width:0}
+.tp-settings{display:flex;flex-flow:column;gap:15px}
+.tp-params .tp-extra{grid-column:1/-1;min-width:0}
+.tp-workspace .lab-fold>summary{padding-inline:0}
+.tp-workspace .tp-extra>summary{padding-bottom:6px;font-size:14px}
+.tp-extra[open] .tp-settings{padding-top:10px}
 [data-lesson=throughput] .tp-params .lab-controls,.tp-params .csma-access,.tp-params .tp-packets,.tp-params .tp-link{padding:0;align-items:stretch;flex-direction:column;gap:12px}
 .tp-params .choice-row{align-items:stretch;min-width:0;gap:5px}
 .tp-params .choice-row b,.tp-params .tp-packets b{font-size:13px;color:#40453e;font-weight:600}
@@ -132,12 +137,13 @@
   .tp-workspace{grid-template-areas:"totals" "analysis" "params" "chart";grid-template-columns:minmax(0,1fr);grid-template-rows:auto}
   .tp-params{border-right:0;border-block:1px solid var(--line);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:15px var(--edge);align-items:start}
   [data-lesson=throughput] .tp-params .lab-controls,.tp-params .csma-access{display:contents}
+  .tp-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .tp-params .agg-controls p,.tp-params .tp-link,.tp-params .tp-packets{grid-column:1/-1}
   .tp-insight{border-bottom:0}
   .tp-dashboard .tp-totals strong{font-size:clamp(18px,4.6cqi,30px)}
 }
 @container (max-width:600px){
-  .tp-params{grid-template-columns:minmax(0,1fr);gap:11px}
+  .tp-params,.tp-settings{grid-template-columns:minmax(0,1fr);gap:11px}
   .tp-params .choice-row button{min-height:34px}
   .tp-dashboard .tp-totals small{display:block}
   .tp-dashboard .tp-totals span:last-child{display:none}

@@ -119,6 +119,23 @@ function scanTrail(mode,condition=mode===1?1:0) {
     refs:list?discoveryRefs:{...discoveryRefs,...(fd?{'802.11-2020 图 9-900':hostFields+'#2983'}:{}),
       'Cisco · 6 GHz 带内发现':'https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9166-series-access-points/220526-configure-and-verify-wi-fi-6e-band-opera.html'}};
 }
+function rnrTrail(mode,condition=0){
+  const hint=condition!==1,miss=condition===2,low=managementSample('rnr',hint?2:0);
+  const s=trailStep;
+  const steps=[s('听信标','5 GHz · AP A',hint?'含邻居报告':'没有 RNR',
+    hint?'先查低频段信标里的 IE 201。它提供另一个 BSS 的位置，手机还没听见那个 BSS。':'这份信标没给目标信道。即使同名，也不能从网名推算它在哪。',low,hint?'ie':'bssid')];
+  if(hint)steps.push(s('读线索','终端','CH 37','记录信道和邻居地址末尾 03。同名位表示网名相同，不能代替目标的接入条件。',low,'channel'));
+  steps.push(s('转去监听','终端 · 6 GHz',hint?'直接听 37':'5 → 21 → 37',hint?'按提示在 6135 MHz 等待目标信标。':'按示例扫描次序逐个监听。到 37 号才听到目标。'));
+  if(miss)steps.push(s('没有听到','终端','继续搜索','窗口内无帧。提示可能过时，也可能只是错过信标。延长监听或扩大扫描范围。',null,'',true));
+  else{
+    steps.push(s('核对目标','终端监听记录','Studio · 03','在 37 号收到 AP B 的完整信标。核对网名与 BSSID，排除其他同名热点。'),
+      s('检查条件','终端记录','可以开始认证','假设从目标信标读到 SAE，手机也支持。此时才准备认证和关联，仍需等对方回应。'));
+  }
+  return {modes:['邻居发现'],conditions:['有提示','无提示','提示后漏收'],condition,steps,ledger:true,
+    scope:'已知目标网名 Studio，目标在 6 GHz 的 37 号信道。两台 AP 同名，地址不同。',
+    figure:'从低频段线索查到目标信标',result:miss?'只知道去哪里找，接入条件仍未知。':'用目标信标确认候选，再看<a href="#features/bss">认证和关联</a>。',
+    limit:'低频段信标可查原始字段。6 GHz 上是否收到目标信标以终端记录为准，未展示后续连接。',refs:discoveryRefs};
+}
 // 6 GHz band page: reach the 6 GHz BSS from the low-band RNR clue.
 function bandTrail(mode,condition=0) {
   const s=trailStep,ch=condition===1?9:5,miss=condition===2,high=targetFrames(condition);

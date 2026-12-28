@@ -108,9 +108,7 @@ test('slow download path opens the exact same radio and batch settings',()=>{
 });
 test('each use case links to its canonical worked examples, including security and link choices',()=>{
   const {trailIndex}=require('./trail-samples.cjs');
-  // Every lesson keeps a walkthrough except RNR, whose discovery sequence moved into the main lab.
-  const withoutTrail=new Set(courseOrder);withoutTrail.delete('rnr');
-  assert.deepEqual(new Set(Object.keys(trailIndex)),withoutTrail);
+  assert.deepEqual(new Set(Object.keys(trailIndex)),new Set(courseOrder));
   const expected={discovery:'bss',airtime:'csma',dense:'acs',signal:'mcs',users:'ofdma',sleep:'twt',
     roam:'roam',security:'rsn',links:'mlo',latency:'uhr',slow:'throughput',packets:'ampdu',
     coverage:'budget',overlapping:'overlap',relay:'mesh',errors:'fec',wave:'sensing',join:'dpp'};

@@ -370,7 +370,7 @@ function csmaLab(rtsPage=false) {
       </div>
       <p>PHY ${phy.mbps.toFixed(1)} Mbps · ${batchLabels[labState.mode]}${labState.mode?'（每组 '+labState.group+' 份）':''} · ${back?'TCP':'UDP'} · 每台 8 × ${labState.bytes} B${errors.length?' · 每台另设报文 '+errors.join('、')+' 出错':''}</p>
       ${back?'<p>上方回放只展示正向竞争。反向 TCP ACK 由 AP 依次回传，每次接入另按 100 μs 估算。</p>':''}
-    </section>`}${csmaSummary(model)}`;
+    </section>`}<details class="lab-fold race-costs"><summary>展开本轮时间分配与各终端重试</summary>${csmaSummary(model)}</details>`;
 }
 function paintCsma() {
   const {model:{race},index,root,timer,speed}=csmaPlayer;
@@ -497,7 +497,9 @@ function controlCsma(button,keyboard) {
     focus=seed?'[data-seed][aria-pressed=true]':'[data-roll]';
   } else return;
   stopCsma();
+  const opened=Array.from(player.root.querySelectorAll('details[open]'),el=>el.className);
   player.root.innerHTML=csmaLab(player.rtsPage);
+  for(const fold of player.root.querySelectorAll('details'))fold.open=opened.includes(fold.className);
   if (!player.rtsPage && !button.hasAttribute('data-reset')) {
     csmaPlayer.watch=Math.min(player.watch,csmaPlayer.model.race.stations-1);
     csmaPlayer.speed=player.speed;

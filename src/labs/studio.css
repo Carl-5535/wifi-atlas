@@ -28,6 +28,10 @@
 .standard-board .spectrum-bracket span{background:white}
 .standard-board .spectrum-strip button.preferred{color:var(--teal);background:#e5f1ea;border-color:#adcec0}
 .standard-board .spectrum-strip button[aria-pressed=true]{background:#c94715;color:white;border-color:#bc4315}
+.standard-board .spectrum-strip button[data-state="本次使用"]:not([aria-pressed=true]){background:#d3eee5;border-color:#7bbfac}
+.standard-board .spectrum-strip button:is([data-state="已打孔"],[data-state="忙"]){background:repeating-linear-gradient(135deg,#ffeadd 0 5px,#edc5ab 5px 8px);color:#772e0a;border-color:#b85422}
+.standard-board .spectrum-strip button[data-state="忙"][aria-pressed=true]{box-shadow:inset 0 0 0 3px #c94715}
+[data-lesson=bw320] .choice-row:has([data-choice=puncture]){flex-basis:100%}
 .standard-board .meters i:not(.mark){background:#277b70}
 .standard-board .meters span{height:15px;background:#edf0eb}
 .standard-board .meter-select{display:grid;grid-template-columns:90px 1fr 94px;gap:10px;align-items:center;width:100%;padding:8px;border-radius:6px;font-size:14px}

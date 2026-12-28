@@ -61,10 +61,12 @@ function trialNote(text){
 // Fixed, integer inputs only. The selected scenario stays in browser history.
 function lessonSettings(p,key){
   const parts=key?.split('-');
-  if(!parts||parts.length!==(p.second?3:2)||parts.some(s=>!/^\d{1,4}$/.test(s)))return {};
+  const erasure=p===signalLessons.fec&&parts?.length===3;
+  if(!parts||(!erasure&&parts.length!==(p.second?3:2))||parts.some(s=>!/^\d{1,4}$/.test(s)))return {};
   const [variant,setting,secondary]=parts.map(Number);
   const [min,max]=p.range||[0,p.values.length-1];
   if(variant>=p.options.length||setting<min||setting>max||p.second&&secondary>=p.second[1].length)return {};
+  if(erasure)return secondary<=2?{variant,setting,erasure:secondary}:{};
   return p.second?{variant,setting,secondary}:{variant,setting};
 }
 function saveLessonSettings(id){
@@ -72,6 +74,7 @@ function saveLessonSettings(id){
   if(!p)return;
   const values=[p.start??1,p.setting],current=[pick('variant',p.start??1),pick('setting',p.setting)];
   if(p.second){values.push(p.second[2]);current.push(pick('secondary',p.second[2]))}
+  if(p===signalLessons.fec&&pick('erasure',0))current.push(pick('erasure',0));
   const suffix=current.every((x,j)=>x===values[j])?'':'/'+current.join('-');
   const hash='#features/'+id+suffix;
   if(location.hash!==hash)history.replaceState(history.state,'',hash);
@@ -89,7 +92,8 @@ function trialFigure(p,i,v,m){
   }
   if(p===airLessons.fairness){
     return table(['分配','快端','慢端','总速率'],modes((x,name)=>[name,stat(x,0),stat(x,1),stat(x,2)]))+
-      note('同样的 24 ms，按时间给两台设备分段。每段对应一份 1500 字节的数据。')+m.diagram;
+      note('同样的 24 ms，快端（绿）和慢端（蓝）各送到几份？每份 1500 字节。')+
+      measuredRows(modes((x,name)=>[name,[[x.fast,''],[x.slow,'extra']],x.fast+' + '+x.slow+' 份']),12,i);
   }
   if(p===airLessons.interference){
     return table(['邻居位置','路由器','手机'],settings((x,name)=>[name,stat(x,0)==='2 格'?'先等候':'直接发',x.trace[2][2]]),v)+
@@ -103,17 +107,23 @@ function trialFigure(p,i,v,m){
       strip([['地址',frameAddresses(i,v).route.map((x,j)=>[x,j===3?'orange':'green'])]]);
   }
   if(p===airLessons.overlap){
-    return m.diagram+table(['邻居','中心频率','重叠比例'],modes((x,name)=>[name,stat(x,1),stat(x,2)]));
+    const gap=Math.abs([2,6,11][i]-v);
+    return table(['邻居','中心频率','重叠比例'],modes((x,name)=>[name,stat(x,1),stat(x,2)]))+
+      note('两个中心每隔一个信道号就相距 5 MHz。橙色表示两段 20 MHz 频带的交集。')+
+      measuredRows([20,15,10,5,0].map((w,j)=>[j===4?'差 4 号以上':'差 '+j+' 号',[[w,'cost']],w+' MHz']),20,Math.min(4,gap));
   }
   if(p===signalLessons.equalizer){
-    return table(['增益','直接读','校正后','校正误差'],settings((x,name,j)=>{
+    const h=[.25,.5,1][v];
+    return steps(['发训练值','2'],['收到',String(2*h),'blue'],['估计增益',2*h+' ÷ 2 = '+h,'green'])+
+      table(['增益','直接读','校正后','校正误差'],settings((x,name,j)=>{
       const corrected=p.run(1,j);
       return [name,stat(p.run(0,j),1),stat(corrected,1),stat(corrected,2)];
     }),v)+note('原值是 4，接收时都多了 0.1。增益越小，除回去时连这 0.1 也会被放大。');
   }
   if(p===signalLessons.evm){
-    return m.diagram+table(['偏移情形','EVM','越界点'],modes((x,name)=>[name,x.result.replace('误差 ',''),stat(x,2)]))+
-      note('空心圈是目标，实心点是收到的位置。误差非零时，点也可能仍在正确区域。');
+    return table(['偏移情形','EVM','越界点'],modes((x,name)=>[name,x.result.replace('误差 ',''),stat(x,2)]))+
+      note('同一组四个点，横条越长，整体偏离越大。橙色表示已有点越界。')+
+      measuredRows(modes((x,name)=>[name,[[x.evm,parseInt(stat(x,2))?'cost':'']],concise(x.evm)+'%']),150,i);
   }
   if(p===signalLessons.stbc){
     return table(['接收条件','时刻 1','时刻 2','恢复'],settings((x,name,j)=>{
@@ -122,11 +132,18 @@ function trialFigure(p,i,v,m){
     }),v)+note('取实数 A = 1、B = 2。两路都在时按甲、乙顺序读。'+(i?'只剩甲时，第二个时刻的 −2 取反就能得到 B。':'只发一个时刻，缺一路就会少一份。'));
   }
   if(p===signalLessons.fec){
+    const loss=pick('erasure',0),parity=v^1;
+    const known=loss===2?'? ?':loss?' '+v+' ?':'? 1';
     return table(['发几次','收到的位','判决','冗余'],[1,3,5].map(n=>{
       const errors=Math.min(i,n),bits=Array.from({length:n},(_,j)=>j<errors?1-v:v);
       const right=errors*2<n;
       return [n+' 次',bits.join(''),(right?v:1-v)+(right?' ✓':' ×'),(n-1)+' bit'];
-    }),1)+note((i?'从左往右翻错前 '+i+' 位，只有一位时最多翻错一位。':'三种发法都能读对。')+'重复五次能容忍两位错，代价是多发四位。');
+    }),1)+note((i?'从左往右翻错前 '+i+' 位，只有一位时最多翻错一位。':'三种发法都能读对。')+'重复五次能容忍两位错，代价是多发四位。')+
+      note('再试一种办法。发送 '+v+' 和 1，补一位 '+parity+' 使 1 的总数为偶数。现在只知道哪些位置丢了。')+
+      choices('erasure','数据缺失',['缺左位','缺右位','两位都缺'])+
+      '<span hidden data-summary="三次表决 '+m.result+' / 校验 '+known+' → '+(loss===2?'无法唯一恢复':v+'1')+'"></span>'+
+      table(['收到数据','校验位','可能的原数据'],[[known,parity,loss===2?(parity?'01 或 10':'00 或 11'):v+'1']])+
+      note(loss===2?'两种答案都符合校验，无法唯一恢复。':'只缺一位，填入 '+(loss?1:v)+' 才能凑成偶数个 1。实际 BCC 和 LDPC 使用更多校验关系。');
   }
   if(p===signalLessons.dcm){
     const mask=dcmMasks[v];
@@ -167,6 +184,25 @@ function trialFigure(p,i,v,m){
   }
   return '';
 }
+function trialReason(p,i,v,m){
+  const [a,b,c]=m.stats.map(row=>row[1]);
+  if(p===airLessons.retry)return '发送 '+a+'，收到确认 '+b+'，接收端去掉重复帧 '+c+'。'+(i===2?'确认丢失时，发送方无法凭超时判断对方是否已经收到。':'');
+  if(p===airLessons.macaddr){
+    const {route,phone}=frameAddresses(i,v);
+    return '从地址 '+(route.indexOf(phone)+1)+' 找到手机。方向位为 '+a+'，本例帧头占 '+c+'。';
+  }
+  if(p===airLessons.interference)return '先等 '+a+'，与邻居同时发送 '+b+'。手机第一次收到 '+c+'。';
+  if(p===airLessons.overlap)return '两中心相距 '+5*Math.abs([2,6,11][i]-v)+' MHz，交集占每条信道的 '+c+'。';
+  if(p===airLessons.fairness)return '快端拿到 '+m.fast/2+' Mbps，慢端拿到 '+m.slow/2+' Mbps。'+(v===2?'速率相同时两种分法等效。':'比较合计速率时也要看慢端少拿了多少。');
+  if(p===signalLessons.equalizer)return '和原值 4 相差 '+c+'。'+(i?'校正把 0.1 的干扰也除以了增益。':'换成先校正，比较同一行的误差。');
+  if(p===signalLessons.evm)return '越界 '+c+'。整体偏离量按四点一起算，判错要逐点看有没有跨过分界。';
+  if(p===signalLessons.stbc)return !i?'第一时刻后就结束，无法补回没听见的那一路。':v===1?'甲先收到 1，再把 −2 取反得到 2。':v===2?'乙先收到 2，再收到 1，按原顺序排回 1、2。':'两路都在，第二时刻又得到一组带符号的副本。';
+  if(p===signalLessons.fec)return '三次表决多发两位。'+(i===2?'本轮错了两位，需要五次才有正确多数。':'本轮翻错 '+i+' 位，正确票仍过半。');
+  if(p===serviceLessons.dpp)return '配置'+b+'，接入'+c+'。'+(b==='完成'?'接下来查灯泡和目标网络的连接记录。':'先完成设备身份核对。');
+  if(p===serviceLessons.passpoint)return '收到 '+a+'回复，找到 '+b+'候选，认证通过 '+c+'。';
+  if(p===serviceLessons.sensing)return '有效报告 '+b+'。'+(c==='缺数据'?'少一次测量，不能把变化记成零。':'五对幅度差的绝对值取平均为 '+c+'。');
+  return m.reason;
+}
 function extraLab(p) {
   const i=pick('variant',p.start??1),v=pick('setting',p.setting);
   const m=p.run(i,v,p.second?pick('secondary',p.second[2]):undefined),knob=p.range;
@@ -180,7 +216,7 @@ function extraLab(p) {
   const calculation=[serviceLessons.dpp,serviceLessons.passpoint,serviceLessons.privacy].includes(p)?'':
     '<details class="lab-derivation"><summary>查看计算依据</summary><p>'+m.math+'</p></details>';
   const prefix=p===signalLessons.fec?'三次表决 · ':'';
-  const {result,reason}=trial??m;
+  const result=trial?.result??m.result,reason=trial?.reason??trialReason(p,i,v,m);
   return experiment(p.ask,control,slider+drawing+calculation,'<b>'+prefix+result+'</b>　'+reason);
 }
 function lessonProcess(p,condition=p.start??1) {

@@ -154,25 +154,13 @@ document.addEventListener('click',event=>{
     handleTrail(root,button,event.detail===0);
     return;
   }
-  if ('reset' in d&&root.trail) {
-    delete root.trail;
-    root.querySelector('.protocol-trail').innerHTML=trailView(id,{});
-  }
   if (button.closest('.extra-wire')) {
     handlePacket(root,button,event.detail===0);
     return;
   }
-  if ('reset' in d && root.packetState) {
-    delete root.packetState;
-    root.querySelector('.packet-body').innerHTML=packetDetails(id,{});
-  }
   if ('jumpCase' in d || 'jumpWire' in d || button.closest('.worked-example')) {
     handleExample(root,button,event.detail===0);
     return;
-  }
-  if ('reset' in d && root.study) {
-    delete root.study;
-    mountExample(root);
   }
   if (button.matches('[data-tick]')||button.closest('.discovery-reader')) {
     changeReader(root,button,event.detail===0);
@@ -205,6 +193,13 @@ document.addEventListener('click',event=>{
   if (Object.hasOwn(rateLessons,id)) {
     changeRate(root,button,event.detail===0);
     updateReference(root);
+    return;
+  }
+  if(d.flip){
+    const {flip,index}=d;
+    labState[flip]=pick(flip,0)^(1<<Number(index));
+    renderStudio(root);
+    if(event.detail===0)root.querySelector('[data-flip="'+flip+'"][data-index="'+index+'"]').focus({preventScroll:true});
     return;
   }
   if('tone' in d && id==='dcm'){

@@ -105,7 +105,9 @@ function throughputControls(model) {
       <div class="tp-tiles" role="group" aria-label="首发出错位置">${packets}</div>
       <span>${failed.length?'出错 '+failed.length+' 份，补发 '+actual.retries.length+' 份 · '+actual.resent+' B':model.race?'无额外报文错误，仍可能因碰撞重传':'全部首发成功，无需补发'}${actual.retries.length>failed.length?'，斜纹表示随整帧补发':''}</span>
     </div>
-    ${aggregationControls('throughput')}
+    <details class="lab-fold tp-extra"><summary>${labState.bytes} B · ${model.phy.mbps.toFixed(1)} Mbps · ${model.race?'多台竞争':'固定接入'}<br>调整报文、速率和竞争方式</summary>
+    <div class="tp-settings">
+      ${aggregationControls('throughput')}
     <div class="tp-link">
       <span>Wi-Fi ${link.gen} · ${link.bw} MHz · MCS ${link.mcs} · ${link.nss} 条流 · GI ${link.gi} μs</span>
       <a class="rate-inline" href="${batchPhyHash(labState)}">调整 PHY 参数 ${icon('right',14)}</a>
@@ -116,7 +118,7 @@ function throughputControls(model) {
         <a class="rate-inline rts-link" href="${rtsHash(labState)}">${labState.contest?.hidden!==undefined?'对比 RTS/CTS 开关':'模拟隐藏节点与 RTS/CTS'} ${icon('right',14)}</a>
         <p>${model.race?`${model.race.stations} 台 · ${csmaScenario(model.race.seed)} · ${rtsStatus(labState)}每台各发 8 份${failed.length?'，相同位置出错':''}`:'单台终端，每次发送按固定接入时间估算。'}</p>
       </div>
-    </div>
+    </div></div></details>
   </div>`;
 }
 function throughputTotals(model,baseline) {
@@ -173,7 +175,7 @@ function throughputChart(model) {
       </div>
     </details>`;
   };
-  return `<section class="tp-breakdown">
+  return `<details class="lab-fold tp-breakdown"><summary>逐步查看速率损耗和计算</summary>
     <div class="tp-heading"><h3>每一步还剩多少？</h3>${choices('percent','显示单位',['Mbps','占 PHY %'])}</div>
     <div class="tp-grid tp-top"><span>展开查看计算</span><span>${percent?'占初始 PHY 速率的比例':'单位 · Mbps'}</span><span>本步损耗</span><span>${percent?'剩余占比':'剩余速率'}</span></div>
     <div class="tp-grid tp-start"><strong>PHY Rate</strong><span class="tp-bar"><i style="width:100%"></i></span><span>—</span><strong>${display(phy.mbps)}</strong></div>
@@ -184,11 +186,11 @@ function throughputChart(model) {
       <strong>${bits/8} B × 8 ÷ ${time.toFixed(1)} μs ≈ ${app.toFixed(2)} Mbps</strong>
       <p>${icon('info',17)}${model.payload} B 的 MSDU 中，有 ${bits/8} B 是应用载荷。正向传输耗时 ${model.macTime.toFixed(1)} μs${model.back?'，反向 TCP 确认另用 '+model.backTime.toFixed(1)+' μs':''}。</p>
     </div>
-  </section>`;
+  </details>`;
 }
 function throughputMeasurement(model) {
-  return `<section class="tp-measure">
-    <h3>与自己的实测值对照</h3>
+  return `<details class="lab-fold measure-fold"><summary>与自己的实测值对照</summary>
+    <section class="tp-measure">
     <p>${model.race?`请填入 ${model.race.stations} 台终端在相同方向、相同协议下的应用层合计实测速率。`:'可填入相同方向、相同协议的应用层实测速率。'}数值只用于本页对照，不写入链接。</p>
     <div><label for="tp-measured">实测 ${model.back?'TCP':'UDP'}</label>
       <input id="tp-measured" type="number" min="0" step="any" inputmode="decimal" placeholder="选填" autocomplete="off" data-estimate="${model.app}">
@@ -198,7 +200,7 @@ function throughputMeasurement(model) {
       <span>模型估算</span><i></i><b>${model.app.toFixed(2)} Mbps</b>
       <span>输入实测</span><i></i><b></b>
     </div>
-  </section>`;
+  </section></details>`;
 }
 function compareMeasured(input) {
   const measured=input.valueAsNumber, estimate=Number(input.dataset.estimate);
@@ -231,6 +233,7 @@ function compareThroughput(lab,button,keyboard) {
   const {compare,row}=button.dataset;
   if (compare==='inspect') {
     const step=lab.querySelector(`[data-step="${row}"]`);
+    step.closest('.tp-breakdown').open=true;
     step.open=true;
     step.querySelector('summary').focus({preventScroll:true});
     step.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});

@@ -188,8 +188,68 @@ async function checkGuidedLessons(page,touch=false){
     await page.goto(url+'#features/'+id);
     await at('[data-lesson="'+id+'"]').waitFor();
     await press('.experiment-level>summary');
-    if(id!=='rnr')await press('.evidence-level>summary');
+    await press('.evidence-level>summary');
   };
+  const readings=()=>page.locator('.lab .readings dd').allTextContents();
+  await open('dsss');
+  for(let k=0;k<5;k++)await press('.chip-buttons [data-index="'+k+'"]');
+  assert.deepEqual(await readings(),['5 个','1','0']);
+  await press('.chip-buttons [data-index="5"]');
+  assert.deepEqual(await readings(),['6 个','-1','1']);
+  await open('cck');
+  await press('.chip-buttons [data-index="2"]');
+  assert.equal((await readings())[1],'4 / 8');
+  await open('qam4096');
+  const verdicts=()=>page.locator('.corner-grid strong').allTextContents();
+  assert.deepEqual(await verdicts(),['正确','正确','越界','越界']);
+  const slider=at('[data-adjust=rotation]');
+  await slider.press('Home');
+  assert.deepEqual(await verdicts(),Array(4).fill('正确'));
+  await slider.press('End');
+  assert.deepEqual(await verdicts(),['正确','越界','越界','越界']);
+  await open('wide');
+  await choose('primary',7);
+  assert.deepEqual(await page.locator('.spectrum-strip [data-state="本次使用"]').allTextContents(),['52','56','60','64']);
+  await choose('occupied',2);
+  assert.equal((await readings()).at(-1),'等待');
+  await open('bw320');
+  await press('[data-studio=pin]');
+  await choose('puncture',2);
+  await choose('primary',15);
+  assert.deepEqual(await page.locator('.spectrum-strip [data-state="已打孔"]').allTextContents(),['1','5','9','13']);
+  assert.match(await at('.studio-ref').innerText(),/280 MHz[\s\S]*240 MHz/);
+  await open('gi');
+  await press('[data-studio=pin]');
+  await choose('echo',0.4);
+  assert.match(await at('.studio-ref').innerText(),/侵入[\s\S]*保护足够/);
+  await open('fec');
+  await choose('erasure',2);
+  assert.match(await at('.lab').innerText(),/无法唯一恢复/);
+  await open('mlo');
+  assert.equal((await readings())[1],'4 个时段');
+  await choose('busy',1);
+  for(const policy of [1,2,3]){
+    await choose('policy',policy);
+    assert.deepEqual(await readings(),policy===3?['6 GHz','8 个时段']:['无','等待']);
+  }
+  await open('wpa2');
+  await choose('credential',1);
+  assert.equal((await readings())[1],'握手未完成');
+  await open('wpa3');
+  await choose('credential',1);
+  assert.equal((await readings())[1],'SAE 未通过');
+  await open('throughput');
+  await press('[data-compare=inspect]');
+  assert.equal(await page.locator('.tp-breakdown[open] .tp-step[open]').count(),1);
+  await press('.tp-extra>summary');
+  await choose('speed',1);
+  assert.equal(await page.locator('.tp-extra[open],.tp-breakdown[open]').count(),2);
+  await open('roam');
+  await press('[data-example=ft][data-value="2"]');
+  await press('.trail-route [data-trail-step="1"]');
+  await press('.lab [data-reset]');
+  assert.equal(await at('.trail-route [aria-pressed=true]').getAttribute('data-trail-step'),'1');
+  assert.match(await at('.example-stats').innerText(),/79 ms/);
   await open('bss');
   assert.equal(await page.locator('.worked-example,[data-jump-case]').count(),0);
   await press('[data-trail-mode="1"]');
@@ -390,7 +450,6 @@ async function check() {
           panel.close();
           quick.querySelector('details').open=true;
           document.querySelectorAll('.lesson-level').forEach(e=>e.open=true);
-          // RNR verifies the target from the two beacons, without a second search timeline.
           if(document.querySelector('[data-jump-trail]')&&!document.querySelector('.protocol-trail .trail-detail'))failed.push([id,'walkthrough missing']);
           const trail=document.querySelector('.protocol-trail');
           if(trail){
@@ -576,7 +635,8 @@ async function check() {
       await page.reload();
       assert.match(await find('.crumbs span').innerText(),/路径 02/);
       await page.goto(url+'#features/blockack/512-4-68-4092-0');
-      await ready('.experiment-level[open] .tx-ruler');
+      await ready('.experiment-level[open] .tx-fold>summary');
+      assert.equal(await find('.tx-ruler').isVisible(),false);
       assert.equal(await page.locator('.evidence-level[open]').count(),0);
       await click('.brief [data-brief="0"]');
       assert.equal(await page.evaluate(()=>labState.ssn),4092);
@@ -797,7 +857,8 @@ async function check() {
       assert.match(await find('.ftm-sample').innerText(),/10、6、12/);
       await click('.ftm-octet [data-choice=responder]');
       assert.equal(await find('.ftm-sample').evaluate(el=>el.open),true);
-      await open('/blockack/512-4-68-4092-0','.tx-ruler');
+      await open('/blockack/512-4-68-4092-0','.tx-fold>summary');
+      await click('.tx-fold>summary');
       await click('.tx-ruler [data-tx="3"]');
       assert.match(await find('.agg-detail p').innerText(),/b2 对应序列号 2/);
       const enterTrail=async id=>{
@@ -947,6 +1008,8 @@ async function check() {
       await enterTrail('csa');
       assert.equal(await page.locator('[data-trail-mode]').count(),0);
       await enterTrail('band5');
+      assert.match(await find('.protocol-trail').innerText(),/比较忙时/);
+      await click('[data-trail-mode="2"]');
       await step('宣布切换');
       await click('[data-trail-inspect]');
       assert.equal(await selected(),'width');

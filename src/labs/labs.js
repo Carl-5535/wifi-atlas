@@ -56,16 +56,30 @@ function spectrumLab(id) {
   const widths=id==='bond'?[40]:legacy?[40,80,160]:[40,80,160,320];
   const controls = (id==='bond'?'':choices('width','信道宽度',widths.map(v=>v+' MHz'),initial))+
     `<div class="choice-row"><b>频块位置</b><div class="block-step"><button data-choice="offset" data-value="${offset-1}" aria-label="上一个频块" ${offset?'':'disabled'}>${icon('left',17)}</button><strong>CH ${first} – ${channels.at(-1)}</strong><button data-choice="offset" data-value="${offset+1}" aria-label="下一个频块" ${offset===blockCount-1?'disabled':''}>${icon('right',17)}</button></div></div>`;
+  const busy=legacy?pick('occupied',1):0;
+  const removed=id==='bw320'&&width===320?pick('puncture',1)*2:0;
+  const low=primary<channels[count/2];
+  const excluded=i=>low?i>=count-removed:i<removed;
+  const blocked=i=>busy===2?channels[i]===primary:busy===1&&low!==(i<count/2);
+  const flags=channels.map((n,i)=>excluded(i)?'已打孔':blocked(i)?'忙':legacy&&busy===2?'等待':legacy?'本次使用':'');
   const block = `<div class="spectrum">
     <div class="scope-line"><span>${legacy?5:6} GHz</span><span>选择下方任一主 20 MHz 信道</span></div>
     <div class="spectrum-bracket"><span>${width} MHz</span></div>
-    <div class="spectrum-strip ${count>8?'wide-strip':''}" style="--count:${count}">${channels.map((n,i)=>`<button data-choice="primary" data-value="${i}" class="${isPSC(n)?'preferred':''}" aria-pressed="${n===primary}" aria-label="主信道 ${n} ${isPSC(n)?'PSC':''}">${n}</button>`).join('')}</div>
+    <div class="spectrum-strip ${count>8?'wide-strip':''}" style="--count:${count}">${channels.map((n,i)=>`<button data-choice="primary" data-value="${i}" class="${isPSC(n)?'preferred':''}" aria-pressed="${n===primary}" data-state="${flags[i]}" aria-label="主信道 ${n} ${isPSC(n)?'PSC':''} ${flags[i]}">${n}</button>`).join('')}</div>
     <div class="freq-cap">中心 CH ${center} · ${base+center*5} MHz</div>
     <div class="symbol-key"><span>选定的主信道</span>${legacy?'':'<span>优先扫描信道 PSC</span>'}</div></div>`;
-  if (legacy) return experiment(id==='bond'?'绑定两个 20 MHz 信道':'主信道与宽信道中心',controls,
-    block+metrics(['主信道','CH '+primary],['主频率',base+primary*5+' MHz'],['子信道',count+' × 20 MHz']),
-    `将主信道从 CH ${channels[0]} 换到 CH ${channels.at(-1)}，中心仍是 CH ${center}。中心频率 = 5000 + 5 × ${center} = ${base+center*5} MHz。这里只展示 5 GHz 的 CH 36～64。${channels.at(-1)>=52?'此频块覆盖 CH 52 或更高的示例 DFS 信道，应核对当地要求。':'能否使用完整带宽还取决于终端能力和信道忙闲。'}`);
-  const facts = metrics(['主信道','CH '+primary],['主频率',5950+primary*5+' MHz'],['PSC 匹配',isPSC(primary)?'是':'否']);
+  if(legacy){
+    const used=busy===2?0:busy===1?width/2:width;
+    const label=id==='bond'?'主信道和辅助信道怎样组成 40 MHz？':'同一块宽信道，这次能发多宽？';
+    return experiment(label,controls+choices('occupied','本轮侦听',['全部空闲',id==='bond'?'辅助忙':'另一半忙','主信道忙'],1),
+      block+measuredRows([['配置宽度',[[width,'extra']],width+' MHz'],['本次发送',[[used,'gain']],used?used+' MHz':'等待']],width,1)+
+      trialNote('斜纹标出忙的信道。蓝条是配置上限，绿条是这次实际使用的连续带宽。')+
+      metrics(['主信道','CH '+primary],['频块中心','CH '+center],['本次使用',used?used/20+' × 20 MHz':'等待']),
+      (busy===2?'主信道忙，等下一次机会。':busy?'只使用包含主信道的那一半，从 '+width+' MHz 退到 '+used+' MHz。':'全部空闲，整块一起使用。')+
+      '同一频块内换主信道，中心仍是 CH '+center+'（'+(base+center*5)+' MHz）。本例不打孔。'+(channels.at(-1)>=52?'覆盖示例 DFS 信道。':''));
+  }
+  const facts = metrics(['主信道','CH '+primary],['主频率',5950+primary*5+' MHz'],['PSC 匹配',isPSC(primary)?'是':'否'])+
+    '<span hidden data-summary="中心 CH '+center+' · '+count+' 个频块"></span>';
   if(id==='psc') {
     const rank=pscChannels.indexOf(primary)+1;
     return experiment('只扫优先信道，哪一次能听到？',controls,block+facts,
@@ -73,8 +87,19 @@ function spectrumLab(id) {
         `CH ${primary} 不在清单里。只听这 15 条会漏掉它。可扩大搜索范围，或按 <a href="#features/rnr">RNR 提示</a>直接来这里听。`)+
       '判断时看主 20 MHz 信道。换主信道不会改变整块中心。');
   }
-  return experiment('主信道与频块中心',controls,block+facts,
-    `${isPSC(primary)?'CH '+primary+' = 5 + 16 × '+((primary-5)/16)+'，是 15 个 PSC 中的第 '+((primary-5)/16+1)+' 个。':'CH '+primary+' 不在优先扫描序列中。只扫 PSC 的终端可能错过它。'}整个频块由 ${count} 个 20 MHz 子信道组成，换主信道不会移动频块中心。这里用完整 6 GHz 频谱举例，实际部署须检查当地规则。`);
+  if(id==='band6'){
+    const rooms=Math.floor(59/count),prior=Number(width<=160);
+    return experiment('两家各要一条宽信道，还能分开吗？',controls,block+
+      measuredRows([['原有频段',[[prior,'extra']],prior+' 条'],['加入 6 GHz',[[prior,'extra'],[rooms,'gain']],(rooms+prior)+' 条']],30)+facts+
+      '<span hidden data-summary="加入后可放 '+(rooms+prior)+' 条"></span>'+trialNote('假设原有频段只剩一条可用位置（蓝色），不支持 320 MHz。绿色只数新增频谱里能同时放下的、不重叠的完整信道。'),
+      '完整频谱示例有 59 个 20 MHz 频块。每 '+count+' 块组成一条，能另放 '+rooms+' 条，足够两家分开。实际可用频谱取决于当地许可和干扰。');
+  }
+  return experiment('屏蔽一部分频率后，还能用多少？',
+    controls+(width===320?choices('puncture','远离主信道的一端',['不打孔','禁用 40 MHz','禁用 80 MHz'],1):''),
+    block+(removed?trialNote('斜纹表示本次打孔。主信道不能被打孔，换到另一半时，示例会把打孔位置移到另一端。'):'')+facts+
+    '<span hidden data-summary="可用 '+(count-removed)*20+' MHz"></span>',
+    '名义宽度 '+width+' MHz，'+(count-removed)+' 格可用，共 '+(count-removed)*20+' MHz。'+
+    (width===320?'本例只屏蔽远离主信道的边缘，不改变频块中心。可用带宽无法直接换算成吞吐量。':'选 320 MHz 可比较两种打孔范围。'));
 }
 function discoveryLab(id) {
   if (id==='rnr') {
@@ -140,17 +165,37 @@ function networkLab(id) {
   if (id==='bss'||id==='mbssid') {
     const n=pick('n',1)+1, same=pick('same',0), multi=pick('multi',id==='mbssid'?1:0);
     const cards = Array.from({length:n},(_,i)=>`<div><span>${icon('waves',18)} BSS ${i+1}</span><b>${same?'Studio':['Studio','Guest','IoT'][i]}</b><small>BSSID …:0${i+1}</small><em>${multi&&i?'非发送配置':'发送 Beacon'}</em></div>`).join('');
-    return experiment('数一数网络和信标',
-      choices('n','同一无线电',['1 个 BSS','2 个 BSS','3 个 BSS'],1)+choices('same','名称',['各自命名','共用 SSID'])+choices('multi','通告方式',['分别发送','MBSSID'],id==='mbssid'?1:0),
-      `<div class="bss-cards">${cards}</div>`+metrics(['不同 SSID',same?1:n],['BSSID',n],['每周期 Beacon',multi?1:n]),
-      `同一信道上存在 ${n} 个 BSS。${multi&&n>1?'其余配置被放入发送 BSSID 的信标，终端仍可区分各个 BSS。':'每个 BSS 独立发送信标。'}仅修改名称不会改变信标数量。`);
+    if(id==='bss'){
+      const selected=Math.min(pick('network',0),n-1);
+      return experiment('手机显示几个名字，实际选中谁？',
+        choices('n','候选数',['1 个 BSS','2 个 BSS','3 个 BSS'],1)+(n>1?choices('same','名称',['各自命名','共用 SSID']):''),
+        '<div class="bss-cards">'+cards+'</div>'+metrics(['列表名称',same?1:n],['不同地址',n],['选择','…:0'+(selected+1)]),
+        '按名称合并显示时，手机仍能逐个区分 BSSID。点卡片选一个候选，再看下方关联过程如何确认它。');
+    }
+    return experiment('合并通告能省几次信标发送？',
+      choices('n','同一无线电',['1 个 BSS','2 个 BSS','3 个 BSS'],1)+choices('multi','通告方式',['分别发送','MBSSID'],1),
+      strip([['分别发',Array.from({length:n},(_,j)=>['帧 '+(j+1),'blue'])],['合并发',[['一帧带 '+n+' 个网络','green']]]])+
+      '<div class="bss-cards">'+cards+'</div>'+metrics(['独立地址',n],['每周期信标',multi?1:n],['少发',multi?n-1:0]),
+      n===1?'只有一个 BSS，无需合并。':multi?'示例中每周期发一次，其他网络可继承共同字段。信标本身会变长，省下的时间不能只按帧数算。':'每个网络各发一帧，各自携带完整配置。');
   }
-  if (id==='legacy'||id==='compat') {
+  if(id==='compat'){
+    const old=pick('legacy',1),size=[300,1500][pick('size',1)],duration=Math.ceil(size*8/24);
+    const method=pick('protection',1),options=['直接发','CTS 预约','RTS / CTS'];
+    const extra=[0,60,130];
+    const rows=options.map((label,j)=>[label,[[extra[j],'cost'],[duration,'gain']],(duration+extra[j])+' μs']);
+    return experiment('旧设备什么时候知道要等？',
+      choices('legacy','网络环境',['仅 OFDM','有 11b 设备'],1)+choices('size','有效载荷',['300 字节','1500 字节'],1)+choices('protection','发送前的提醒',options,1),
+      measuredRows(rows,630,method)+trialNote('橙色是预约，绿色是数据。按 24 Mbps 发数据，两种预约含间隔分别假设为 60、130 μs。')+
+      labTable(['方式','谁先提醒','旧设备的依据'],options.map((name,j)=>[name,['无人','发送方','收发双方'][j],!old?'无旧设备':j?'读到预约时长':'只能靠侦听']),method)+
+      metrics(['预约开销',extra[method]+' μs'],['本轮用时',duration+extra[method]+' μs'],['旧设备',!old?'无':method?'可读预约':'只侦听']),
+      !old?'没有旧设备时，本例额外预约只增加用时。':!method?'旧设备可能感到信道忙，却读不懂新格式的时长。':(method===1?'发送方先用旧设备能读的格式发 CTS-to-self。':'发送方先发 RTS，接收方再回 CTS。听不到发送方的设备也可能听到回复。')+'听清预约的旧设备按时长退让，数据仍用新格式发送。');
+  }
+  if (id==='legacy') {
     const mixed = pick('legacy',1), size = [300,1500][pick('size',1)];
     const rates = mixed?[1,2,5.5,11,6,12,24,54]:[6,12,24,54];
     return experiment('比较发送同一份数据的空口时间',
       choices('legacy','2.4 GHz 速率集',['仅 OFDM','兼容 11b'],1)+choices('size','有效载荷',['300 字节','1500 字节'],1),
-      bars(rates.map(r=>[r+' Mbps',100/r,(size*8/r).toFixed(0)+' μs',[1,2,5.5,11].includes(r)])),
+      bars(rates.map(r=>[r+' Mbps',100*size/1500/r,(size*8/r).toFixed(0)+' μs',[1,2,5.5,11].includes(r)]))+trialNote('各档共用 12,000 μs 的满格，换载荷时刻度不变。'),
       `图中选取部分速率，纯载荷时间 = 字节数 × 8 ÷ 速率。${mixed?'允许低速率会保留旧终端的接入机会，但慢帧占用时间更长。':'移除全部 11b 速率后，仅支持 11b 的终端无法接入。'}未计入前导、保护、竞争和重传。`);
   }
   const policy=pick('policy',2);
@@ -189,21 +234,32 @@ function securityLab(id){
     });
     return experiment('认证方式相同，为什么还可能连不上？',
       choices('profile','路由器通告',names,1)+choices('device','手机能力',clients,1),
-      labTable(['通告','认证','数据套件','结果'],rows,profile),
+      labTable(['通告','认证','数据套件','结果'],rows,profile)+
+      steps(['要求认证',profile?'SAE':'PSK'],['要求套件',profile===2?'GCMP-256':'CCMP-128'],['两项都匹配？',rows[profile][3]==='停止'?'停止':'可尝试接入',rows[profile][3]==='停止'?'orange':'green'])+
+      metrics(['共同认证',rows[profile][1]==='匹配'?(profile?'SAE':'PSK'):'无'],['共同套件',rows[profile][2]==='匹配'?(profile===2?'GCMP-256':'CCMP-128'):'无']),
       (rows[profile][1]!=='匹配'?'手机和路由器没有共同的认证方式。':rows[profile][2]!=='匹配'?'双方都能用 SAE，但手机不支持 B 要求的 GCMP-256。':'认证与数据套件都有交集，还要完成实际认证和握手。')+
       '前两款手机只支持 CCMP-128，第三款还支持 GCMP-256。下方信标表列出名称与编号。');
   }
   const start=id==='wpa3'?1:0,auth=pick('auth',start),band=pick('band',start),phone=pick('phone',start);
   const modes=['WPA2-PSK','WPA3-SAE','过渡模式'];
   const outcome=(m,p)=>band&&m!==1?'不适用':m===1&&!p?'不兼容':m&&p?'SAE':'PSK';
-  const method=outcome(auth,phone);
-  return experiment('换频段或换手机，双方能选哪种认证方式？',
+  const method=outcome(auth,phone),sae=method==='SAE',ok=sae||method==='PSK';
+  const mismatch=pick('credential',0),failed=mismatch?(sae?0:2):-1;
+  const credential=choices('credential','个人口令',['一致','不一致']);
+  const phases=[sae?'SAE 认证':'开放系统认证','关联','四次握手','发数据'];
+  const progress=ok?steps(...phases.map((phase,j)=>[phase,failed===j?'停止':mismatch&&j>failed?'未到达':'通过',
+    failed===j?'orange':mismatch&&j>failed?'idle':'green'])):'';
+  const status=!ok?'无法选定认证':mismatch?(sae?'SAE 未通过':'握手未完成'):'可以传数据';
+  return experiment('口令不一致，连接会停在哪一步？',
     choices('band','工作频段',['2.4 / 5 GHz','6 GHz'],start)+choices('auth','路由器模式',modes,start)+
-    choices('phone','手机能力',['仅 PSK','PSK 与 SAE'],start),
+    choices('phone','手机能力',['仅 PSK','PSK 与 SAE'],start)+
+    (ok?credential:'<fieldset class="lesson-inactive" disabled>'+credential+'<p>先选择兼容的模式和手机。</p></fieldset>'),
     labTable(['路由器','仅 PSK','两者都支持'],modes.map((m,i)=>[m,outcome(i,0),outcome(i,1)]),auth)+
-    metrics(['可选认证',method],['频段检查',band&&auth!==1?'不适用':'匹配']),
-    ({'不适用':'6 GHz 个人口令网络在本例中只用 WPA3，另需 H2E 和 PMF。','不兼容':'网络要求 SAE，手机只支持 PSK。',PSK:'双方可选 PSK。共享凭据还要通过后续握手验证。',SAE:'本例支持两种方式的手机优先选 SAE。认证后还需要关联和四次握手。'})[method]+
-    '这里只比较认证条件，假定频段硬件可用，支持 SAE 的手机也具备 H2E 和 PMF。');
+    progress+metrics(['可选认证',method],['本轮结果',status]),
+    ({'不适用':'本例 6 GHz 个人口令网络只用 WPA3。','不兼容':'网络要求 SAE，手机只支持 PSK。',
+      PSK:'开放系统认证和关联都不检查共享口令。'+(mismatch?'两端凭据不同，后续四次握手无法完成。':'双方在四次握手中确认密钥并建立保护。'),
+      SAE:(mismatch?'双方在关联前的 SAE 认证就无法确认彼此。':'先通过 SAE，再关联，仍要靠四次握手建立数据保护。')})[method]+
+    '假设频段硬件可用，SAE 手机具备 H2E 和 PMF，其余条件满足。');
 }
 function allocationTrial(mode,need){
   // One idealized unit per tile. A single-user transmission spans the whole channel.
@@ -224,13 +280,14 @@ function multiRuLab(){
 }
 function mapcLab(){
   const close=pick('close',1),cost=[80,900][pick('overhead',0)];
-  const plans=[['直接并发',0,600,close?1:2],['协调错开',cost,1200,2],['协调并发',cost,600,close?1:2]];
+  const plans=[['普通串行',0,1200,2],['直接并发',0,600,close?1:2],['协调错开',cost,1200,2],['协调并发',cost,600,close?1:2]];
   const rates=plans.map(([,c,t,n])=>Number((12000*n/(c+t)).toFixed(1)));
   return experiment('协调花掉的时间，能换来更多交付吗？',
     choices('close','同时发送',['互不影响','一份受扰'],1)+choices('overhead','协调耗时',['80 μs','900 μs']),
     labTable(['方案','总用时','送达'],plans.map(([name,c,t,n])=>[name,(c+t)+' μs',n+' 份']))+
-    bars(plans.map(([name],i)=>[name,rates[i]/40*100,rates[i]+' Mbps',i===1])),
-    '每台各发 1500 字节，用时 600 μs。实际速率按送达比特数除以总用时计算。'+
+    bars(plans.map(([name],i)=>[name,rates[i]/40*100,rates[i]+' Mbps',i===2]))+
+    '<span hidden data-summary="'+plans.map(([name],i)=>name+' '+rates[i]+' Mbps').join(' / ')+'"></span>',
+    '每台各发 1500 字节，用时 600 μs。普通串行先后发，两份用 1200 μs，合计 20 Mbps。其他方案也按送达比特数除以总用时。'+
     (close?'错开能保住两份，但需要两段发送时间。':'两份本来都能收到，协调只增加了等待。')+'本例只计一轮，未计重试。');
 }
 function deadlineLab(){
@@ -250,45 +307,99 @@ function deadlineLab(){
     '前 196 份用 8 ms，末四份原本要 108 ms。P99 只统计已送达的消息，没赶上则包含迟到和丢失。'+
     (deadline<8?'期限比最快的消息还短。':deadline<108?'最后四份无论迟到还是丢失，都赶不上播放。':'期限足够长，只有丢失的消息赶不上。'));
 }
+function linkPlan({links=1,busy=0,policy=0}={}){
+  const allowed=links&&policy!==1&&policy!==2;
+  const six=allowed&&(policy!==3||busy);
+  const bands=[...(!busy?[5]:[]),...(six?[6]:[])];
+  const label=!links?'未建立':policy===1?'未获准':policy===2?'业务受限':six?'传输中':'等轮换';
+  return {bands,label,slots:bands.length?8/bands.length:null};
+}
 function streamsLab(id) {
   if (id==='mlo') {
-    const links=pick('links',1), busy=pick('busy',0);
-    return experiment('选择可用链路',choices('links','连接方式',['单链路 SLO','多链路 MLO'],1)+choices('busy','5 GHz 状态',['空闲','繁忙']),
-      `<div class="paths"><div>${icon('waves',34)}<b>AP</b></div><section>${['5 GHz','6 GHz'].map((v,i)=>{
-        const off=i?!links:busy;
-        return `<div class="${off?'muted-path':''}"><small>${v} · ${off?(i?'未建立':'等待'):'传输中'}</small><span><i></i><i></i><i></i></span></div>`;
-      }).join('')}</section><div>${icon('screen',34)}<b>STA</b></div></div>`,
-      busy?(links?'5 GHz 正忙。这里的多链路设备可以继续使用 6 GHz。':'单链路终端只能等待当前信道空闲。'):(links?'示例中的两端均支持并行传输。MLO 的链路属于同一个多链路设备（MLD），同名双频网络不一定有这项能力。':'这里仅建立 5 GHz 链路。切换为多链路，再模拟 5 GHz 繁忙。'));
+    const links=pick('links',1),busy=pick('busy',0),policy=pick('policy',0);
+    const {bands,label,slots}=linkPlan(labState);
+    const controls=choices('policy','第二条链路',['允许并发','建立被拒','本业务仅限 5 GHz','只能轮流发']);
+    return experiment('两条链路都看得见，八份数据能同时分给两条吗？',
+      choices('links','连接方式',['单链路 SLO','多链路 MLO'],1)+choices('busy','5 GHz 状态',['空闲','繁忙'])+
+      (links?controls:'<fieldset class="lesson-inactive" disabled>'+controls+'<p>单链路只连接 5 GHz。</p></fieldset>'),
+      `<div class="paths"><div>${icon('waves',34)}<b>AP</b></div><section>${[5,6].map(freq=>
+        `<div class="${bands.includes(freq)?'':'muted-path'}"><small>${freq} GHz · ${freq===6?label:busy?'繁忙':'传输中'}</small><span><i></i><i></i><i></i></span></div>`).join('')}</section><div>${icon('screen',34)}<b>STA</b></div></div>`+
+      metrics(['当前可发',bands.length?bands.join(' + ')+' GHz':'无'],['发完八份',slots?slots+' 个时段':'等待']),
+      (!links?'只建立 5 GHz。':['两端允许同时收发，本业务可走任一条已建立链路。','6 GHz 未获接纳，只有 5 GHz 建立成功。','两条都已建立，但该业务的 TID 只映射到 5 GHz。','两条都能用，同一时段只用一条。本例优先用空闲的 5 GHz。'][policy])+
+      (busy?bands.length?'5 GHz 正忙，本轮改走 6 GHz。':'5 GHz 正忙，本轮只能等。':'假设 6 GHz 始终空闲。'));
   }
   const initial={siso:0,mimo:1}[id];
-  const mode=pick('streams',initial), limit=pick('limit',1);
+  const mode=pick('streams',initial), limit=mode?pick('limit',1):1;
   const n=mode===0||!limit?1:2;
   const targets=mode===2&&limit?2:1;
-  return experiment('区分天线、空间流和用户',choices('streams','传输方式',['SISO','SU-MIMO','MU-MIMO'],initial)+choices('limit','可分离空间维度',['1','2'],1),
-    flow([mode?'两根发射天线':'单根发射天线',n+' 条空间流',targets===2?'终端 A + B':'终端 A'])+metrics(['并行空间流',n],['同时服务终端',targets]),
-    mode===0?'单天线只使用一条流。':!limit?'本例只有一个可用空间维度，两根天线也无法分离两条独立数据流。':mode===1?'同一个终端同时接收两条流。两端都要具备所需的天线与处理能力。':'两台终端各接收一条流，在相同的时频资源中复用空间。');
+  const dimensions=choices('limit','可分离空间维度',['1','2'],1);
+  const labels=['SISO','SU-MIMO','MU-MIMO'];
+  return experiment('两份数据，给谁发、要几轮？',choices('streams','传输方式',labels,initial)+
+    (mode?dimensions:'<fieldset class="lesson-inactive" disabled><p>单发单收固定一条流。选 MIMO 再改变路径条件。</p></fieldset>'),
+    flow([mode?'两根发射天线':'单根发射天线',n+' 条空间流',targets===2?'终端 A + B':'终端 A'])+
+    labTable(['方案','第一轮','第二轮'],[['SISO','A₁','A₂'],['SU-MIMO',limit?'A₁ + A₂':'A₁',limit?'完成':'A₂'],['MU-MIMO',limit?'A₁ + B₁':'A₁',limit?'完成':'B₁']],mode)+
+    trialNote('字母表示手机，下标是消息编号。每条流每轮送一份。'+(!mode?'下两行假设能分开两路。':''))+
+    metrics(['并行空间流',n],['同时服务终端',targets],['送完两份',3-n+' 轮']),
+    !mode?'一根接收天线先后收两份。增加接收天线可提供备用观测，发送端仍只有一路。':!limit?'两条路径太相似，手机无法分开两路。'+(mode===2?'先发给 A，下一轮再发给 B。':'同一台手机分两轮收。'):mode===1?'同一台手机能分开两条流，一轮收下两份。':'同时发给两台手机，各收一份。');
+}
+function chipButtons(key,values,flipped){
+  return '<div class="chip-buttons" style="--chips:'+values.length+'">'+values.map((v,k)=>
+    '<button data-flip="'+key+'" data-index="'+k+'" aria-label="翻转第 '+(k+1)+' 位，现在为 '+v+'" aria-pressed="'+!!(flipped&(1<<k))+'">'+v+'</button>').join('')+'</div>';
+}
+function spreadExperiment(){
+  const bit=pick('bit',0),flips=pick('flips',0);
+  const ref=[1,-1,1,1,-1,1,1,1,-1,-1,-1],sent=ref.map(v=>bit?-v:v);
+  const heard=sent.map((v,k)=>flips&(1<<k)?-v:v);
+  const sum=heard.reduce((acc,v,k)=>acc+v*ref[k],0);
+  const wrong=heard.filter((v,k)=>v!==sent[k]).length,answer=Number(sum<0);
+  const signs=xs=>xs.map(v=>v>0?'+':'−');
+  return experiment('翻错几个码片，接收端还认得出吗？',choices('bit','输入比特',['0','1']),
+    trialNote('上一符号为正。两行从左到右一一对齐，点下排模拟干扰，再点一次恢复。')+
+    '<div class="chip-label">本地参照 · 11 码片</div><div class="chip-reference">'+signs(ref).map(v=>'<b>'+v+'</b>').join('')+'</div>'+
+    '<div class="chip-label">收到的序列 · 橙色为翻错</div>'+chipButtons('flips',signs(heard),flips)+
+    measuredRows([['与参照同号',[[(11+sum)/2,'gain']],(11+sum)/2+' 个'],['与参照反号',[[(11-sum)/2,'cost']],(11-sum)/2+' 个']],11)+
+    metrics(['翻错',wrong+' 个'],['相关和',String(sum)],['读为',String(answer)]),
+    (answer===bit?'还能读对。':'已经读错。')+'同号加一，反号减一。上一符号的相关和是 +11，这次为 '+sum+'，所以判为 '+answer+'。这里只模拟正负翻转，实际还要同步。');
+}
+function codewordExperiment(){
+  const fast=pick('fast',1),mask=pick('codebits',0);
+  const before='01001100'.slice(0,fast?8:4);
+  const bits=[...before].map((v,i)=>Number(v)^((mask>>i)&1));
+  const base=cckSymbol(before,false).chips,now=cckSymbol(bits,false).chips;
+  const count=now.filter((v,i)=>v!==base[i]).length;
+  const row=chips=>chips.map((c,i)=>[['→','↑','←','↓'][c],c!==base[i]?'orange':'green']);
+  return experiment('改一位信息，哪些码片会跟着转？',choices('fast','调制模式',['5.5 Mbps','11 Mbps'],1),
+    trialNote('点选输入位翻转 0 和 1。箭头表示码片的相位，每转一格是 90°。')+
+    chipButtons('codebits',bits,mask)+strip([['原来',row(base)],['现在',row(now)]],'compact')+
+    metrics(['信息位',bits.length+' 位'],['变化',count+' / 8'],['符号率','1.375 Msym/s']),
+    (count?'橙色箭头和原来不同。':'试着点第 3 位。')+'一组输入共同确定 8 个码片，不能按列直接读回比特。按偶数符号、前一相位为零计算，'+bits.length+' × 1.375 = '+bits.length*1.375+' Mbps。');
+}
+function cornerComparison(sizes,n){
+  const angle=pick('rotation',2);
+  const panels=sizes.map((size,j)=>{
+    const {edge,x,y,wrong,margin}=cornerDecision(size,angle);
+    const dots=Array.from({length:16},(_,k)=>plotDot(90-18*(k%4),64+18*Math.floor(k/4),'#819690',2.6)).join('');
+    const rx=90+9*(x-edge),ry=64-9*(y-edge);
+    const svg=lessonPlot(size+' 阶，偏转 '+angle+' 度，'+(wrong?'越界':'正确'),
+      '<path d="M81 4V122 M63 4V122 M45 4V122 M22 73H106 M22 91H106 M22 109H106" stroke="#a7b7ac" stroke-dasharray="3 3"/>'+
+      dots+'<circle cx="90" cy="64" r="6" fill="none" stroke="#146e60" stroke-width="2"/>'+
+      plotLine([[90,64],[rx,ry]],'#b43c0c',2)+plotDot(rx,ry,'#b43c0c',4),125,120);
+    return '<div aria-current="'+(n===size)+'"><b>'+size+'-QAM</b>'+svg+'<small>半格 '+concise(margin,3)+'</small><strong class="'+(wrong?'miss':'')+'">'+(wrong?'越界':'正确')+'</strong></div>';
+  }).join('');
+  return studioSlider('rotation','统一旋转角度',0,5,angle,angle+'°')+
+    '<div class="corner-grid">'+panels+'</div>'+trialNote('每图放大右上角，绿圈是发送点，橙点是收到的位置。越过左侧虚线就会认成别的点。下方数字是统一平均功率后的半格距离。')+
+    '<span hidden data-summary="'+angle+'° · '+sizes.filter(s=>cornerDecision(s,angle).wrong).length+' 种越界"></span>';
 }
 function modulationLab(id) {
   if (id.startsWith('qam')) {
     const sizes=[64,256,1024,4096], start=sizes.indexOf(Number(id.slice(3)));
     const n=sizes[pick('qam',start)];
-    return experiment('观察星座图的密度',choices('qam','调制阶数',sizes.map(v=>v+'-QAM'),start),
-      `<div class="demo-view">${demoView('qam',n)}</div>`,
+    return experiment('同样偏一点，哪种星座先认错？',choices('qam','下方选点与比特',sizes.map(v=>v+'-QAM'),start),
+      cornerComparison(sizes,n)+`<div class="demo-view">${demoView('qam',n)}</div>`,
       `每个点代表一种幅度和相位组合。${Math.log2(n)} 个比特可表示 ${n} 种状态。相同平均功率下，阶数越高，相邻点越难区分。${toRate('mcs','查看 '+n+'-QAM 的 MCS 档位',{gen:n===4096?7:6,mcs:mcsTable.findIndex(row=>row.bits===Math.log2(n))})}`);
   }
-  if(id==='dsss') {
-    const bit=pick('bit',0);
-    const chips=[1,-1,1,1,-1,1,1,1,-1,-1,-1];
-    return experiment('一个比特怎样展开成码片',choices('bit','输入比特',['0','1']),
-      cells(chips.map(x=>(bit?-x:x)>0?'+':'−'),i=>(bit?-chips[i]:chips[i])>0)+metrics(['示例比特率','1 Mbps'],['码片速率','11 Mchip/s']),
-      '这里用一对互为反相的 11 码片序列说明扩频。改变比特会翻转示意极性，码片数量不变。实机还会进行差分编码。');
-  }
-  if(id==='cck') {
-    const fast=pick('fast',1);
-    return experiment('比较 CCK 的两档速率',choices('fast','调制模式',['5.5 Mbps','11 Mbps'],1),
-      cells(Array.from({length:8},(_,i)=>'b'+i),i=>fast||i<4)+metrics(['每符号有效比特',fast?8:4],['符号率','1.375 Msym/s']),
-      '绿色表示当前使用的信息位，橙色标出选中的格子。两档 CCK 每符号都有 8 个码片。在相同符号率下，信息位从 4 增至 8，速率翻倍。');
-  }
+  if(id==='dsss')return spreadExperiment();
+  if(id==='cck')return codewordExperiment();
 }
 // Arrival is a zero-based button index. The drawing and narration count from 1.
 function wakeSchedule(index,arrival) {
@@ -337,9 +448,24 @@ function contextLab(id) {
       pos===1?'两侧信号接近，示例终端暂时保持连接。真实漫游决策可能还会考虑滞回、负载和历史表现。':'当前倾向 AP '+(pos===0?'A':'B')+'。同名网络下改变关联 BSSID 也属于漫游。');
   }
   const band=pick('band',id==='band5'?1:0);
-  return experiment('对照两个常见频段',choices('band','连接频段',['2.4 GHz','5 GHz'],id==='band5'?1:0),
-    cells(band?[36,40,44,48]:[1,6,11],i=>i===0)+metrics(['示意主信道',band?'CH 36':'CH 1'],['中心频率',band?'5180 MHz':'2412 MHz']),
-    '这里列出部分常用的 20 MHz 候选信道。双频能力提供更多选择，单链路终端一次使用一条链路。实际可用频率取决于监管域。');
+  const channels=band?[36,40,44,48]:[1,6,11],j=pick('channel',0),ch=channels[j];
+  const frequencies=cells(channels,k=>k===j)+metrics(['主信道','CH '+ch],['中心频率',((band?5000:2407)+ch*5)+' MHz']);
+  if(id==='dual'){
+    const prefer=pick('prefer',0),weak=pick('weak',0),pick5=!prefer&&!weak;
+    return experiment('同一个网名，手机按什么条件选？',
+      choices('prefer','手机偏好',['优先 5 GHz','信号更强'])+choices('weak','5 GHz 信号',['−64 dBm','−74 dBm'])+
+      choices('band','查看候选的信道',['2.4 GHz','5 GHz']),
+      labTable(['同名候选','接收功率','本例选择'],[['2.4 GHz','−57 dBm',pick5?'备选':'连接'],['5 GHz',weak?'−74 dBm':'−64 dBm',pick5?'连接':'备选']],Number(pick5))+
+      frequencies+'<span hidden data-summary="连接 '+(pick5?'5':'2.4')+' GHz"></span>',
+      (prefer?'只比接收功率，2.4 GHz 更强。':weak?'5 GHz 低于本例的 −67 dBm 门限，回到 2.4 GHz。':'5 GHz 达到 −67 dBm 的要求，优先选它。')+'下方信道编号只用于查看频率，不改变选择策略。');
+  }
+  const congested=pick('congested',0),busy=congested?90:20;
+  return experiment('换到 5 GHz，空闲时间会变多吗？',
+    choices('band','工作频段',['2.4 GHz','5 GHz'],1)+choices('congested','5 GHz 环境',['较空','繁忙']),
+    measuredRows([['2.4 GHz',[[70,'cost'],[30,'gain']],'空 30 ms'],['5 GHz',[[busy,'cost'],[100-busy,'gain']],'空 '+(100-busy)+' ms']],100,band)+
+    trialNote('每段各听 100 ms，橙色忙，绿色空。各候选信道沿用本频段的示例读数。')+frequencies+
+    '<span hidden data-summary="空闲 '+(band?100-busy:30)+' ms"></span>',
+    '两段信号都够用。换到 5 GHz，空闲时间'+(congested?'少 20':'多 50')+' ms。要先看现场忙闲，不能只看频率高低。');
 }
 // One FTM/ACK pair. Durations use ns, propagation speed is rounded to 0.30 m/ns.
 function ftmLab() {

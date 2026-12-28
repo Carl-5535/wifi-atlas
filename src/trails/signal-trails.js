@@ -63,12 +63,17 @@ function leakageTrail(mode,condition=1) {
     limit:'这里改变接收分析窗，与发射端循环扩展和加窗不同。单音只示意干扰来源，不由图推算整包误码率。',
     refs:{'MathWorks · OFDM':'https://www.mathworks.com/help/wireless-hdl/ug/intro-custom-ofdm.html','周期 Hann 窗':'https://www.mathworks.com/help/signal/ref/hann.html'}};
 }
-function evmTrail(mode,condition=1) {
-  const levels=[64,256,1024,4096],m=levels[mode],edge=Math.sqrt(m)-1,scale=Math.sqrt(2*(m-1)/3);
-  const angle=[0,2,5][condition],a=angle*Math.PI/180;
+function cornerDecision(m,angle){
+  const edge=Math.sqrt(m)-1,scale=Math.sqrt(2*(m-1)/3);
+  const a=angle*Math.PI/180;
   const x=edge*(Math.cos(a)-Math.sin(a)),y=edge*(Math.cos(a)+Math.sin(a));
-  const error=Math.hypot(x-edge,y-edge)/scale,evm=200*Math.abs(Math.sin(a/2)),margin=1/scale;
-  const chosen=Math.max(-edge,Math.min(edge,edge+2*Math.round((x-edge)/2))),wrong=chosen!==edge;
+  const chosen=Math.max(-edge,Math.min(edge,edge+2*Math.round((x-edge)/2)));
+  return {x,y,edge,scale,chosen,wrong:chosen!==edge,margin:1/scale};
+}
+function evmTrail(mode,condition=1) {
+  const levels=[64,256,1024,4096],m=levels[mode],angle=[0,2,5][condition],a=angle*Math.PI/180;
+  const {edge,scale,x,y,chosen,wrong,margin}=cornerDecision(m,angle);
+  const error=Math.hypot(x-edge,y-edge)/scale,evm=200*Math.abs(Math.sin(a/2));
   const f=v=>v.toFixed(3),s=trailStep,pt=(x,y)=>[211+17*(x-edge),94-17*(y-edge)];
   const [rx,ry]=pt(x,y);
   const dots=Array.from({length:16},(_,i)=>{
@@ -87,7 +92,7 @@ function evmTrail(mode,condition=1) {
       s('加相位误差','右上角点',angle+'°',`原坐标为 (${edge}, ${edge})。绕原点旋转后为 (${f(x)}, ${f(y)})。两者再除以 ${f(scale)}，该点误差长度为 ${f(error)}。`),
       s('最近点判决','看左侧边界',wrong?'选错点':'仍是原点位',`未归一化时，横坐标边界为 ${edge-1}，收到 ${f(x)}，最近横坐标为 ${chosen}。纵坐标仍选最上排。`,null,'',wrong),
       s('整图统计','RMS EVM',evm.toFixed(2)+'%','所有点统一旋转 θ。误差功率和除以参考功率和再开方，得到 2|sin(θ/2)|。只看角点误差不能代替整图 RMS。')],
-    result:'同样的相位旋转使整图 EVM 保持相同，但高阶星座的归一化间距更小。切换调制阶数看角点何时越界。',
+    result:'本过程固定 '+m+'-QAM。统一旋转时，各阶整图 EVM 相同。上方参数实验可在同一误差下比较四种阶数的判决。',
     limit:'只加入统一残余相位，不做相位跟踪、随机噪声或信道编码。单点判决不等于实际误包率。',
     refs:{'MathWorks · EVM 归一化':'https://www.mathworks.com/help/comm/ref/evmmeasurement.html','方形 QAM':'https://www.mathworks.com/help/comm/ref/qammod.html'}};
 }

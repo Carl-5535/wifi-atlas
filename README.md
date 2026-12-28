@@ -44,7 +44,7 @@
 
 「下载慢」使用同一组无线参数和报文。修改 PHY 后，点计算器的吞吐量链接可继续带入新的速率。
 
-进入带有「保存对照」的页面时，可以记下主实验参数，调整图表后并排查看结果，再用「恢复参数」回到之前的状态。对照只保留在当前页面，重置、刷新或离开页面就会清除。配套实验单独设置参数，也可单独重置。带 Beacon 的页面可以直接跳到字段表，表中存在相同项时可以选择「只看差异」。
+进入带有「保存对照」的页面时，可以记下主实验参数，调整图表后并排查看结果，再用「恢复参数」回到之前的状态。对照只保留在当前页面，重置、刷新或离开页面就会清除。重置参数实验会保留收发步骤、独立报文选择和配套实验进度。带 Beacon 的页面可以直接跳到字段表，表中存在相同项时可以选择「只看差异」。
 
 ### 新增的三组技术
 
@@ -72,7 +72,7 @@
 
 ### 逐步核对一次收发或计算
 
-72 个技术页在过程层开头提供逐步讲解。首次展开、重置过程和切换过程模式或条件后，从第 01 步开始。手动选择步骤后，收起再展开会保留进度。以 [CSA](index.html#features/csa) 为例，先看「原信道」，再进入「宣布切换」。[桌面预览](preview/trail-csa.png) · [手机预览](preview/trail-csa-mobile.png)
+全部 73 个技术页在过程层开头提供逐步讲解。首次展开、重置过程和切换过程模式或条件后，从第 01 步开始。手动选择步骤后，收起再展开会保留进度。以 [CSA](index.html#features/csa) 为例，先看「原信道」，再进入「宣布切换」。[桌面预览](preview/trail-csa.png) · [手机预览](preview/trail-csa-mobile.png)
 
 | 对照问题 | 本地演示 |
 | --- | --- |
@@ -88,7 +88,17 @@
 | 有空位为什么还不能发？ | [UORA](index.html#features/uora) 让[乙从 5 开始倒数](preview/intro-uora-mobile.png)，对照计数归零、选块和碰撞。 |
 | 消息经过谁，什么时候送到？ | [MAC 地址](index.html#features/macaddr) 对照[无线这一跳与两端地址](preview/intro-macaddr-mobile.png)。[Mesh](index.html#features/mesh) 在一张时间表里查看[四种连接方式](preview/intro-mesh.png)，再切到[有线回程](preview/intro-mesh-mobile.png)。 |
 
-RNR 的参数实验对照两个频段的网名和信道提示，信标表区分同名位为 0 与没有该字段。在 [MLO 详情页](preview/lesson-mlo.png)点「从建链到链路切换」，可直接查看[每一步的收发方向和判断依据](preview/trail-mlo.png)。附有报文时，点「报文解析」展开本步的关键字段。可以切换条件，也可单独重置，主实验参数保持不变。
+RNR 的参数实验对照两个频段的网名和信道提示，信标表区分同名位为 0 与没有该字段。[RNR 收发过程](preview/trail-rnr.png)还可以模拟按提示去听、自己逐个找和按提示仍然漏收。在 [MLO 详情页](preview/lesson-mlo.png)点「从建链到链路切换」，可直接查看[每一步的收发方向和判断依据](preview/trail-mlo.png)。附有报文时，点「报文解析」展开本步的关键字段。可以切换条件，也可单独重置，主实验参数保持不变。
+
+可以从以下几组对照开始看参数实验。
+
+| 想弄清的问题 | 试着改变一个条件 |
+| --- | --- |
+| 信号有错还能读对吗？ | 在 [DSSS](index.html#features/dsss) 连点下排前六格，观察[第六个错误怎样改变判决](preview/dsss-flips-mobile.png)。在 [QAM](index.html#features/qam4096) 拖动旋转角度，[四种阶数一起比较](preview/qam-angle.png)。 |
+| 发之前为什么要先等？ | [ERP](index.html#features/compat) 对比[三种保护开销](preview/erp-protection-mobile.png)。[宽信道](index.html#features/wide) 切换主信道，看[本轮能用哪一半](preview/wide-busy-mobile.png)。[320 MHz](index.html#features/bw320) 用[斜纹标出打孔位置](preview/puncture-mobile.png)。 |
+| 有另一条链路为什么还要等？ | 在 [MLO](index.html#features/mlo) 让 5 GHz 变忙，依次选择[本业务仅限 5 GHz](preview/mlo-link-mobile.png)和只能轮流发，比较八份数据的去向。 |
+| 切换时会断音吗？ | 在 [漫游](index.html#features/roam) 展开配套实验，试试[FT 超时后回退](preview/roam-budget.png)，看哪一段跨过 40 ms 缓冲线。 |
+| 补发一份要花多少时间？ | [A-MPDU](index.html#features/ampdu) 先看[补发队列](preview/ampdu-folds-mobile.png)，按需展开逐次发送。[Throughput](index.html#features/throughput) 点[最大损耗](preview/throughput-summary-mobile.png)直达该项计算。 |
 
 在 [FILS Discovery](index.html#features/fd) 和 [UPR](index.html#features/upr) 的首屏切换两种广播，比较手机收到消息后要不要等信标。默认示例中，手机从第 37 TU 开始听，第 40 TU 收到第一帧。FD 还要等 60 TU 才能从信标读到完整的安全要求，UPR 在同一份响应里就能查到。[FD 手机预览](preview/intro-fd-mobile.png) · [UPR 手机预览](preview/intro-upr-mobile.png) · [等待时间对照](docs/6ghz-discovery.md)
 

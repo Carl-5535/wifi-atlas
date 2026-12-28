@@ -6,8 +6,8 @@ const {trailModel,wireTreeModel,wifiCrc}=require('./trail-samples.cjs');
 const source=readScripts('site/icons','content/data',...lessonFiles,'content/topics',
   'labs/labs','labs/rate','labs/aggregation','labs/throughput','labs/multiuser',
   'labs/beacon','content/observations','pages/explore','pages/catalog','pages/primer','content/primers','pages/search');
-const {lessonSettings,extraLessons,trialFigure,dcmObservation,dcmMasks,allocationTrial,courseOrder,primers,studyPaths,searchIndex,searchMatches,catalogIds,beaconTopics,topicComparisons}=
-  runInNewContext(source+'\n({lessonSettings,extraLessons,trialFigure,dcmObservation,dcmMasks,allocationTrial,courseOrder,primers,studyPaths,searchIndex,searchMatches,catalogIds,beaconTopics,topicComparisons})',
+const {lessonSettings,extraLessons,trialFigure,linkPlan,dcmObservation,dcmMasks,allocationTrial,courseOrder,primers,studyPaths,searchIndex,searchMatches,catalogIds,beaconTopics,topicComparisons}=
+  runInNewContext(source+'\n({lessonSettings,extraLessons,trialFigure,linkPlan,dcmObservation,dcmMasks,allocationTrial,courseOrder,primers,studyPaths,searchIndex,searchMatches,catalogIds,beaconTopics,topicComparisons})',
     {document:{addEventListener(){}},caseIndex:{},trailKeywords:{}});
 const groups=[
   'overlap budget pathloss interference fairness mesh retry macaddr multicast tsf',
@@ -147,13 +147,27 @@ test('airtime crossover, relay pipeline and random access with unused RUs',()=>{
   assert.match(trial('uora',2,3).reason,/各挑一块/);
 });
 
+test('link availability, traffic mapping and simultaneous operation constrain the eight units separately',()=>{
+  for(const links of [0,1])for(const busy of [0,1])for(const policy of [0,1,2,3]){
+    const {bands,slots}=linkPlan({links,busy,policy});
+    assert.equal(bands.includes(5),!busy);
+    assert.equal(bands.includes(6),!!links&&(policy===0||policy===3&&!!busy));
+    assert.equal(slots,[null,8,4][bands.length]);
+  }
+});
+test('erasure trial accepts both old URLs and a missing position, rejecting invalid states',()=>{
+  const p=extraLessons.fec;
+  assert.deepEqual({...lessonSettings(p,'1-0')},{variant:1,setting:0});
+  assert.deepEqual({...lessonSettings(p,'1-0-2')},{variant:1,setting:0,erasure:2});
+  assert.deepEqual({...lessonSettings(p,'1-0-3')},{});
+});
 test('comparison labs replace repeated primer diagrams and leave evidence to the trace',()=>{
   for(const id of 'retry dpp dcm fec rtwt privacy passpoint macaddr stbc interference fairness overlap evm equalizer sensing'.split(' ')){
     const p=extraLessons[id];
     for(const i of p.options.keys()){
       const v=p.setting,m=p.run(i,v),lab=trialFigure(p,i,v,m);
       assert.match(lab,/lab-compare/,id);
-      assert.notEqual(lab,primers[id].show(i).diagram,id);
+      assert.ok(!lab.includes(primers[id].show(i).diagram),id);
       assert.doesNotMatch(lab,/undefined|NaN|Infinity/,id);
       assert.notEqual(trailModel(id,{condition:i}).result,m.math+' '+m.reason,id);
     }

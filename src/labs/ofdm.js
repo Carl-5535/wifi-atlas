@@ -76,7 +76,12 @@ function ofdmResult(m) {
   const text=m.leak===null?'打开中间的 k，可观察它在右邻频点的功率。':
     m.delta?`所有已开启的子载波一起右移。k 在 k + 1 频点的功率${m.leak<0.05?'不到理想峰值的 0.1%':'约为理想峰值的 '+leakage}，会干扰该频点的接收。`:
     '观察橙点。k 在自己的频点达到峰值，在其他 FFT 频点恰好为零。这就是频谱重叠时仍能分开各路信号的关键。';
-  return metrics(['有效符号时长',m.useful+' μs'],['子载波间隔',m.spacing+' kHz'],['k 泄漏到 k + 1',leakage])+
+  const trial=[['单载波',4,0],['五路对齐',31,0],['五路偏频',31,25]].map(([label,mask,offset])=>{
+    const test=ofdmModel({mask,offset,he:m.he});
+    return [label,offset+'%',test.leak.toFixed(1)+'%'];
+  });
+  return '<div class="of-compare">'+labTable(['发送情况','频偏','k 漏到右邻'],trial,m.delta===.25&&m.mask===31?2:m.delta===0&&m.mask===31?1:m.delta===0&&m.mask===4?0:-1)+
+    '<p class="trial-note">固定对照只看中间一路。对齐时，它在右邻采样位置恰好为零，即使五路一起发也能分开。下面是当前设置。</p></div>'+metrics(['有效符号时长',m.useful+' μs'],['子载波间隔',m.spacing+' kHz'],['k 泄漏到 k + 1',leakage])+
     `<p class="of-caption">${text}</p>`;
 }
 function ofdmLab() {

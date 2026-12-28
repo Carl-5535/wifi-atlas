@@ -1,3 +1,7 @@
+.lab-fold{border-top:1px solid var(--line)}
+.lab-fold>summary{cursor:pointer;color:var(--teal);font-weight:600;font-size:15px;line-height:1.6;padding:14px clamp(14px,3vw,25px)}
+.lab-fold>summary:hover,.lab-fold[open]>summary{background:#f2f6f2}
+.rts-costs>summary{padding-inline:0}
 /* Aggregation and selective retransmission */
 .agg-nav+.lab{--received:#236864;--error:#b43a0f;--soft:#fceddf}
 .agg-controls{gap:12px 22px;padding-bottom:20px}

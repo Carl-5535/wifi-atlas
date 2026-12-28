@@ -206,7 +206,7 @@ const airLessons={
       const slow=[2,3,6][v],t=12/slow,pairs=24/(2+t);
       const a=i?6:pairs,b=i?12/t:pairs;
       const units=(n,w,tone,label)=>Array.from({length:n},()=>[label,tone,w]);
-      return lessonResult('共 24 毫秒 · 一块一份','宽度表示时长',
+      return {fast:a,slow:b,...lessonResult('共 24 毫秒 · 一块一份','宽度表示时长',
         strip([['', [...units(a,2,'green','快'),...units(b,t,'blue','慢')]]],'compact'),
         '共收到 '+(a+b)+' 份',`快设备收到 ${a} 份，慢设备收到 ${b} 份。${t===2?'两台一样快，两种分法在这里结果相同。':i?'慢设备用的时间有限，快设备能多收几份。':'得给每台都留够发完一份的时间。'}`,
         [['快端占用',a*2+' ms'],['慢端占用',b*t+' ms'],['合计速率',(a+b)/2+' Mbps']],
@@ -214,7 +214,7 @@ const airLessons={
           ['算一份','快端 / 慢端','2 / '+t+' ms','字节乘八换成比特，分别除以链路速率。'],
           ['分时间','下行队列',a*2+' / '+b*t+' ms',i?'固定每台 12 毫秒，用各自占用时间去除。':'先算完整对数，再把能容纳的份数分给两台。'],
           ['核交付','两台合计',(a+b)*12+' kbit','两种安排都用完 24 ms。把各自交付的不同份数相加，再除以相同观察时间。']
-        ]);
+        ])};
     }
   },
   mesh:{

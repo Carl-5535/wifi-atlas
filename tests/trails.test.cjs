@@ -4,6 +4,25 @@ const {trailIndex,trailView,trailModel,trailOffers,accessFrame,eapolPacket,prote
 const field=(frame,key)=>frame.fields.find(f=>f.key===key);
 const raw=(frame,key)=>Buffer.from(field(frame,key).octets);
 const le=(frame,key)=>raw(frame,key).readUInt16LE();
+test('RNR points to a candidate but never proves that the terminal heard it',()=>{
+  const [hint,scan,miss]=[0,1,2].map(condition=>trailModel('rnr',{condition}));
+  assert.equal(raw(hint.active.frame,'channel')[0],37);
+  assert.equal(raw(hint.active.frame,'params')[0]&2,2);
+  assert.equal(field(scan.active.frame,'ie'),undefined);
+  assert.match(scan.steps[1].note,/37/);
+  assert.equal(miss.steps.at(-1).label,'没有听到');
+  assert.ok(!miss.steps.at(-1).frame);
+  assert.doesNotMatch(miss.result,/确认候选/);
+});
+test('5 GHz selection follows capability and observed load, then confirms the BSSID',()=>{
+  for(const condition of [0,1,2]){
+    const t=trailModel('band5',{condition});
+    assert.equal(t.mode,3);
+    assert.deepEqual(raw(t.steps.at(-1).frame,'bssid'),raw(t.steps[condition?0:1].frame,'bssid'));
+  }
+  assert.ok(trailOffers('band5',2));
+  assert.ok(!trailOffers('csa',2)&&!trailOffers('dfs',2));
+});
 test('a single 6 GHz UPR supplies the same access details as the later Beacon in the FD example',()=>{
   const upr=trailModel('upr');
   const response=upr.steps[2].frame;
@@ -29,7 +48,7 @@ test('a single 6 GHz UPR supplies the same access details as the later Beacon in
   }
 });
 test('walkthrough branches render all field offsets including partial frames and missing replies',()=>{
-  assert.equal(Object.keys(trailIndex).length,72);
+  assert.equal(Object.keys(trailIndex).length,73);
   for(const [id,[,build]] of Object.entries(trailIndex)){
     const initial=trailModel(id);
     assert.equal(initial.active,initial.steps[0],id);

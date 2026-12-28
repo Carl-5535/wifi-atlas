@@ -188,13 +188,13 @@ function changeAggregation(root,button,keyboard) {
     syncAggregationLinks(id);
     return;
   }
-  const opened=lab.querySelector('.agg-math').open;
+  const opened=Array.from(lab.querySelectorAll('details[open]'),el=>el.className);
   const oldWidths=Array.from(lab.querySelectorAll('.agg-track b'),el=>el.style.width);
   const oldTop=button.getBoundingClientRect().top;
   if (button.hasAttribute('data-reset')) delete root.inspectedTx;
   if (packet!==undefined) root.inspectedTx={packet:Number(packet),repeat:false};
   lab.innerHTML=aggregationLab(id,root.inspectedTx);
-  lab.querySelector('.agg-math').open=opened;
+  for(const fold of lab.querySelectorAll('details'))fold.open=opened.includes(fold.className);
   syncAggregationLinks(id);
   const selector=packet!==undefined?`[data-packet="${packet}"]`:choice?`[data-choice="${choice}"][data-value="${value}"]`:'[data-reset]';
   const control=lab.querySelector(selector);
@@ -444,8 +444,12 @@ function aggregationLab(id,trace) {
     </div>
     ${batchSummary(id,current,results)}
     ${labState.contest?`<p class="csma-fixed">此页按单台终端、每次接入 100 μs 比较聚合方式。<a href="${aggregationHash('throughput',batchContext(id,labState))}">回到 ${labState.contest.stations} 台终端的竞争结果 ${icon('right',14)}</a></p>`:''}
-    <div class="agg-inspect-grid">${transmissionInspector(current,events,index)}${aggregationDetail(id,current,events[index].group)}</div>
-    ${throughputComparison(id,results)}
+    <details class="lab-fold tx-fold"><summary>逐次看发送、帧结构和确认</summary>
+      <div class="agg-inspect-grid">${transmissionInspector(current,events,index)}${aggregationDetail(id,current,events[index].group)}</div>
+    </details>
+    <details class="lab-fold comparison-fold"><summary>比较三种发法的吞吐量和重传代价</summary>
+      ${throughputComparison(id,results)}
+    </details>
     ${aggregationMath(current)}`;
 }
 function aggregationNotes(id) {

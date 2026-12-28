@@ -159,7 +159,7 @@ const signalLessons={
     example:'只剩甲路，两个时刻先后收到 1 和 −2。第二个数取反并共轭，得到 B = 2。两份内容用了两个时刻。',
     limit:'图按每个符号所占位置展示。未比较功率、噪声和实际误码率，也不假定任意两条空间流都能分开。独立 HE 元数据记录不携带示意符号。',
     run(i,v){
-      const mark=(text,j)=>[text,j===v?'idle':j===1?'green':'blue'],n=i||v===0?2:1;
+      const mark=(text,j)=>[text,v&&j!==v?'idle':j===1?'green':'blue'],n=i||v===0?2:1;
       return lessonResult('每列一个时刻','斜纹那路收不到',strip([['天线甲',[mark('A',1),...(i?[mark('−B*',1)]:[])]],['天线乙',[mark('B',2),...(i?[mark('A*',2)]:[])]]]),
         '找回 '+n+' 份',i?'第二次两根天线交换内容并做变换，单独看一行也能找到 A 和 B。':v?'只发一次，消失的那一路带走了自己的内容。':'两路都能分开，一个时刻就能读出两份。',
         [['发送时刻',i?'2 个':'1 个'],['可用路径',v?'1 路':'2 路'],['恢复符号',n+' 个']],
@@ -232,14 +232,14 @@ const signalLessons={
     run(i,v){
       const dx=[0,.4,1.2][i]*v/5,points=evmPoints(dx),r=evmRms(points);
       const outside=points.filter(p=>p.x*p.u<0||p.y*p.v<0).length;
-      return lessonResult('四次发送 · 十字是分界','两轴同尺度',evmPlot(points),
+      return {evm:r*100,...lessonResult('四次发送 · 十字是分界','两轴同尺度',evmPlot(points),
         '误差 '+concise(r*100)+'%',outside?'有 '+outside+' 个点越过界线，接收机可能认错。':r?'实际点偏了一些，但还没有越过中央分界。':'四次都正好落在目标上。',
         [['误差平方和',concise(8*r*r,4)],['参考能量','8'],['越界点',outside+' 个']],
         `误差长度为 ${concise(dx)}、${concise(dx/2)}、${concise(dx/2)}、${concise(dx)}。EVM = √(${concise(8*r*r,4)} ÷ 8) × 100% ≈ ${concise(r*100)}%。`,[
           ['定目标','参考点','总能量 8','每点的横纵分量平方相加得 2，共四点。'],
           ['量偏差','接收点',concise(dx),'第一点从 (1, 1) 移到 ('+concise(1-dx)+', 1)，误差矢量是两者的差。'],
           ['算比例','四点统计',concise(r*100)+'%','用全部误差平方和除以参考能量和，再开方，不能直接平均四段距离。']
-        ]);
+        ])};
     }
   },
   fading:{

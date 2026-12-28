@@ -2,14 +2,14 @@
 // lesson. The numeric models can be verified without DOM or network access.
 const caseIndex={
   roam:['漫游断音','漫游中断会耗尽语音缓冲吗？','Neighbor Report BTM FT 漫游断音 802.11k 802.11v 802.11r'],
-  csma:['业务优先级','WMM、EDCA 与 TXOP','WMM EDCA TXOP AC_VO AC_VI AC_BE AC_BK 访问类别 语音优先'],
+  csma:['业务优先级','两台终端竞争时，语音一定先发吗？','WMM EDCA TXOP AC_VO AC_VI AC_BE AC_BK 访问类别 语音优先'],
   bss:['发现与接入','扫描、认证与关联','主动扫描 被动扫描 关联 能力协商 探测请求 Probe Request Association'],
-  acs:['密集部署','BSS 着色与空间复用','BSS Color Coloring OBSS_PD OBSS PD 同频干扰 空间复用'],
+  acs:['密集部署','选定信道后，异色邻居有多弱才能再竞争？','BSS Color Coloring OBSS_PD OBSS PD 同频干扰 空间复用'],
   mcs:['信号与速率','按信噪比选起点，按重试回退','RSSI SNR SINR 速率自适应 信噪比 噪声'],
   mu:['空间复用','多发几帧能抵消探测开销？','Beamforming sounding NDP NDPA 信道探测 波束成形'],
   ofdma:['上行调度','触发帧与上行传输','Trigger Frame HE TB PPDU 触发帧 上行调度'],
   wide:['频率选择','信道打孔与可用带宽','Preamble Puncturing 打孔 前导码穿孔 Disabled Subchannel Bitmap'],
-  twt:['待机耗电','省电方式对照 · TIM、DTIM 与 U-APSD','传统省电模式 TIM DTIM PS-Poll U-APSD UAPSD 待机耗电 缓存'],
+  twt:['待机耗电','看 TIM 和 DTIM，哪一份还要等？','传统省电模式 TIM DTIM PS-Poll U-APSD UAPSD 待机耗电 缓存'],
   rsn:['接入方式','四种网络的身份与加密条件','企业网 公共网络 802.1X EAP EAPOL OWE 四次握手 4-way handshake'],
   mlo:['双频并发','STR、NSTR 与 EMLSR','STR NSTR EMLSR 多链路选择 链路切换'],
   uhr:['尾部时延','P95、P99 与丢包','P95 P99 尾部时延 长尾 丢包 视频卡顿']
@@ -158,11 +158,11 @@ function makeCase(id,s,controls) {
     };
   }
   if (id==='acs') {
-    const color=choose('color','收到的 HE 帧',['同色 7','异色 11','着色未启用'],1);
+    const color=choose('color','收到的 HE 帧',['同色 11','异色 7','着色未启用'],1);
     const rssi=[-79,-74,-67][choose('heard','邻居信号',['−79 dBm','−74 dBm','−67 dBm'],1)];
     const limit=[-82,-72,-67][choose('limit','OBSS_PD 门限',['−82 dBm','−72 dBm','−67 dBm'],1)];
     const reuse=color===1&&rssi<limit;
-    return {intro:'Wi-Fi 6 的 BSS Coloring 帮助区分同一信道上的网络。本例本地颜色为 7，已收到可解码的 HE 前导，假设仅考虑非空间复用组的异色帧。',
+    return {intro:'Wi-Fi 6 的 BSS Coloring 帮助区分同一信道上的网络。选定信道后，再看能否和同频邻居复用。本地颜色为 11，已收到可解码的 HE 前导，假设仅考虑非空间复用组的异色帧。',
       stages:[['分辨来源',color===1?'其他 BSS':'保守处理','比较 HE 前导中的 BSS Color。同色也可能是邻居颜色冲突，本例保守等待。未启用时不沿本路径放宽侦听。'],
         ['检测',color===1?rssi+' dBm':'常规侦听','对于可按 OBSS_PD 规则处理的异色帧，比较接收功率与门限。更接近 0 的负数代表更强的信号。'],
         ['介质访问',reuse?'可再竞争':'继续等待',reuse?'本例允许忽略这一弱邻居帧，仍须满足退避、发射功率和其他信道访问限制。':'本例继续推迟发送，等信道释放。']],

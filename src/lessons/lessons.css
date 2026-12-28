@@ -1,3 +1,24 @@
+.wake-modes{display:grid;gap:8px;font-size:14px}
+.wake-modes b:nth-of-type(2){margin-top:6px;font-weight:500}
+[data-lesson=mlo] .lab .choice-row:has([data-choice=policy]){flex-basis:100%}
+[data-lesson=mlo] .lab .choice-row:has([data-choice=policy])>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+[data-lesson=mlo] .lab .choice-row [data-choice=policy]{padding-inline:4px;min-height:36px}
+.chip-reference,.chip-buttons{display:grid;width:100%;grid-template-columns:repeat(var(--chips,11),minmax(0,1fr));gap:3px;text-align:center}
+.chip-label{font-size:13px;text-align:left;width:100%}
+.chip-buttons button,.chip-reference b{padding:8px 0;min-width:0;border-radius:5px;font:600 16px/1.5 var(--mono)}
+.chip-reference b{background:#eaece5}
+.chip-buttons button{background:#d7eee7;color:#125d50}
+.chip-buttons button[aria-pressed=true]{background:#fae0cd;color:#94310b;box-shadow:inset 0 -3px #bd490d}
+.corner-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%;max-width:720px}
+.corner-grid>div{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:8px 2px;text-align:center;font-size:13px}
+.corner-grid>div[aria-current=true]{box-shadow:inset 0 0 0 2px #146e60}
+.corner-grid strong,.corner-grid small{display:block;color:#146e60}
+.corner-grid .miss{color:#ac3e0c}
+.corner-grid small{font-size:12px;color:var(--muted)}
+@container(max-width:520px){.corner-grid{grid-template-columns:1fr 1fr}.corner-grid svg{max-width:108px}}
+.lab .drawing:has(.chip-buttons,.corner-grid,.trial-scale){display:flex;flex-direction:column;gap:12px;align-items:stretch}
+.lab .drawing .trial-scale{width:100%;text-align:left}
+.lab .drawing .corner-grid{align-self:center}
 .tone-toggles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 .tone-toggles button{background:#dceee6;color:#11594c;font:600 14px/1.6 var(--sans);border-radius:7px;padding:8px 1px}
 .tone-toggles button[aria-pressed=true]{background:repeating-linear-gradient(135deg,#ffeddd 0 6px,#ffdfc5 6px 8px);color:#97370b;box-shadow:inset 0 -3px #c95015}
@@ -19,8 +40,8 @@
 .lesson .lab .lab-compare td,.lesson .lab .lab-compare th{text-align:center;padding:8px 2px}
 .lab .drawing .voice-budget{width:100%}
 @container(max-width:390px){
-  .interactive-lesson .lab:has(.lab-compare,.lesson-chart)>.lab-controls .choice-row{width:100%;flex:1 0 100%}
-  .interactive-lesson .lab:has(.lab-compare,.lesson-chart)>.lab-controls .choice-row button{font-size:12px;min-height:36px}
+  .interactive-lesson .lab:has(.lab-compare,.lesson-chart,.spectrum)>.lab-controls .choice-row{width:100%;flex:1 0 100%}
+  .interactive-lesson .lab:has(.lab-compare,.lesson-chart,.spectrum)>.lab-controls .choice-row button{font-size:12px;min-height:36px}
   .lesson .lab .lab-compare td,.lesson .lab .lab-compare th{font-size:12px}
 }
 .voice-budget>div{display:grid;grid-template-columns:5em 1fr;align-items:center}

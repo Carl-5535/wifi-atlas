@@ -153,7 +153,7 @@ function accessTrail(mode,condition=0) {
       mode===3?'本例选择 AKM 18，公钥参数元素随关联请求发出。后续需核对回应中的组号。':'核对终端选中的 AKM、成对套件和管理帧保护能力。',accessFrame(mode,'assoc'),mode===3?'group':pmf?'pmf':'akm'),
       s('关联响应','AP → 终端','状态 0 · AID 3',mode===3?'AP 在响应中也携带组号 19 和自己的公钥。OWE 不提供热点身份认证。':'关联成功后仍要看后续交换，不能只靠 AID 判断加密数据已经畅通。',accessFrame(mode,'reply'),mode===3?'public':'status'));
     if(pmf) {
-      steps.push(s('建立保护','双方','握手已完成','本例假设双方已建立成对和组管理保护。切换到家庭 PSK 可单独跟踪 EAPOL 消息。'),
+      steps.push(s('建立保护','双方','握手已完成','本例假设成对和组管理保护均已就绪。可在 <a href="#features/wpa2">WPA2 的收发过程</a>跟踪四次握手。'),
         s('解除认证','AP → '+(group?'全部':'终端'),group?'BIP · MMIE':'单播 · CCMP',group?'检查组管理密钥标识、IPN 和完整性标签。正文可见，接收方仍须验证才能采信。':'检查单播帧的 Protected 位及保护封装。受保护的原因码需要在接收端验证后读取。',protectedNotice(group),group?'mmie':'fc'));
     }else{
       if(mode===2)steps.push(s('询问身份','AP → 终端','EAP Request','AP 是无线链路上的认证方，向终端发出 Identity 请求。',eapolPacket(mode,-2),'code'),
