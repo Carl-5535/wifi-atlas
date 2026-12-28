@@ -135,7 +135,7 @@ function scheduleTrail(mode,condition=0) {
   const allocation=split?['第 1 轮','第 2 轮']:shared?['同频 · 流 1','同频 · 流 2']:['左侧 RU','右侧 RU'];
   const figure=trailStrips([['用户 A',[['AID 3'],[allocation[0]],['序号 100',1],['确认',1,'yes']]],
     ['用户 B',[['AID 4'],[allocation[1]],[up&&miss?'未发':'序号 200',1,fail?'no':''],[fail?'未确认':'确认',1,fail?'no':'yes']]]]);
-  return {modes,conditions:up?['都成功','B 漏收触发','B 的 FCS 错']:muDL?['信道可分','反馈过期','方向相近']:['都成功','B 解码失败'],condition,steps,figure,start:up?(condition?3:1):muDL?(condition?3:2):0,
+  return {modes,conditions:up?['都成功','B 漏收触发','B 的 FCS 错']:muDL?['信道可分','反馈过期','方向相近']:['都成功','B 解码失败'],condition,steps,figure,
     scope:'20 MHz · 固定 AID 3 和 4。上下行分别演示，图中为该轮结果。',
     result:up?(fail?'只交付 A。仅看确认结果无法判断 B 是否发出过数据。':'同一轮交付两份数据。'+(shared?'在同一 RU 上按空间流分离。':'按不同 RU 分离。')):split?'本例由一轮并行改成两轮分时，仍可交付两份数据。':fail?'两份已发，一份确认，需再安排一次发送。':'两份在同一个 HE MU PPDU 中分别交付。',
     limit:'使用合成调度及接收日志。数据只保留 3 B 示例载荷，未模拟波形、符号填充或射频误差。上行两份 HE TB 同时发送，步骤按观察顺序拆开。下行分配索引与 Trigger 中的 RU 编号使用不同表。',
@@ -166,7 +166,7 @@ function aggregateTrail(mode,condition=1) {
   else steps.push(condition?s('ACK 超时','终端等待','没有应答','整个 MPDU 校验失败，本例未收到 ACK。没有可以读取的 ACK 位图。',null,'',true):s('ACK','AP → 终端','一次确认','四份载荷作为一个 MPDU 整体确认。',controlSample('rts',2),'ra'));
   if(retry) steps.push(s('补发','终端 → AP','序号 '+bad.seq,'Retry 置 1，原序号不变，接收端只交付一次。这里单独拆出重发 MPDU，外层封装另计。',retry,'fc'));
   return {modes,costs,conditions:['全部通过','B 载荷出错',...(mode?['分隔符出错']:[])],condition,
-    scope:'固定四份等长数据。图中 A～D 是载荷，数字为 MPDU 序号。',figure,steps,start:1,
+    scope:'固定四份等长数据。图中 A～D 是载荷，数字为 MPDU 序号。',figure,steps,
     result:`首发 ${packet.bytes.length} B，补发 ${cost} B，合计 ${packet.bytes.length+cost} B。${condition?'其中重复的应用载荷为 '+lost.length+' × 3 = '+lost.length*3+' B。':'没有重复载荷。'}`,
     limit:'HT 短例仅计数据封装。单独 A-MSDU 无外层分隔符，其他两例假定补发也带一个分隔符。两层聚合假设协商允许，不计时间、确认与加密。上方吞吐量实验使用自己的封装假设。',
     refs:{'IEEE 802.11-2012 · 8.6.2 分隔符 CRC':'https://mrncciew.com/wp-content/uploads/2014/10/ieee-802-11-2012.pdf','MathWorks · 解聚合与 CRC':'https://www.mathworks.com/help/wlan/ref/wlanampdudeaggregate.html',...baRef}};
@@ -184,7 +184,7 @@ function ackTrail(mode,condition=1) {
   steps[2].byte=packet.fields.find(f=>f.key==='map0').offset+(k>>3);
   if(multi)steps.push(s('第二个 TID','TID 6','SSN 700','使用第二组 SSN，低八位全为 1。无需因 TID 0 出错而重传这一组。',packet,'map1'));
   steps.push(s('窗口推进','发送端','起点 '+before,condition?`假定没有其他空洞，最早未确认的是 ${seq}，后面的成功项无需重发。它补发成功后，起点前移到 ${(ssn+sent)%4096}。`:'所有已发项均确认。位图尾部的零对应尚未发送的数据。'));
-  return {modes:['64 位','256 位','多 TID'],conditions:['全部确认','缺一份'],condition,steps,start:2,scope:'已协商对应窗口，独立观察发送端收到 BA 后的处理。',
+  return {modes:['64 位','256 位','多 TID'],conditions:['全部确认','缺一份'],condition,steps,scope:'已协商对应窗口，独立观察发送端收到 BA 后的处理。',
     figure:trailReadings([['TID 0 起点',ssn],['目标位','b'+k],['需要补发',condition?'序号 '+seq:'无']]),
     result:`TID 0 已发 ${sent} 份，确认 ${sent-condition} 份。${multi?'TID 6 独立确认 8 份。':''}`,
     limit:'仅推演连续发送、即时确认与一次补发。未模拟重排序超时。窗口容量、位图长度和本次已发数量分别核对。',refs:baRef};

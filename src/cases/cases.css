@@ -16,11 +16,11 @@
 .case-takeaway,.wire-hint{padding:13px 16px;border-radius:9px;margin-top:15px;background:#eaf4ef;color:#185447;font-size:14px}
 .case-takeaway{position:relative;padding-left:43px}
 .case-takeaway>svg{position:absolute;top:16px;left:14px;color:var(--teal)}
-.wire-outcome strong svg,.wire-hint h4 svg,.wire-explain h4 svg,.sample-evidence dt svg{vertical-align:-3px;margin-right:6px}
-.wire-hint h4 svg{color:var(--teal)}
+.wire-outcome strong svg,.wire-hint summary svg,.wire-explain h4 svg,.sample-evidence dt svg{vertical-align:-3px;margin-right:6px}
+.wire-hint summary svg{color:var(--teal)}
 .wire-hint{background:#f3f4ef;color:var(--ink)}
 .wire-hint p{margin-bottom:0}
-.wire-hint h4,.probe-evidence h4{margin:0}
+.probe-evidence h4{margin:0}
 .probe-evidence{margin:15px 0;padding:14px 0 6px;border-block:1px solid var(--line);font-size:14px}
 .probe-evidence strong{font:600 13px/1.75 var(--mono);color:var(--teal)}
 .wire-flags{margin:12px 0}
@@ -132,6 +132,6 @@
  .wire-table th:first-child,.wire-table th:last-child{width:20%}
 }
 @container(max-width:335px){
- .time-strip [data-tick]{inset-inline:2px}
+ .time-strip:has(i:nth-child(11)) [data-tick]{inset-inline:3px}
  .case-panel header strong{font-size:12px}
 }

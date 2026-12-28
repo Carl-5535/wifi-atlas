@@ -5,20 +5,20 @@ const packetExamples={
   mu:['上行调度中的起始空间流',['分开 RU','同一 RU 分流','调换 RU'],1,'userB'],
   rnr:['邻居报告中的 TBTT 记录',['无 RNR','7 B · 无参数','8 B · 同名','8 B · 同名和 UPR','13 B · 共址','16 B · 含 MLD'],5,'params'],
   ftm:['从能力通告到测距回报',['未携带','都关闭','应答','发起与应答','FTM 请求','首次 FTM','终端 ACK','跟随 FTM'],2,'roles'],
-  roam:['从邻居报告追到新 AP',['k · 请求','k · 邻居报告','v · 建议','v · 接受','v · 拒绝','r · FT 请求','r · FT 响应','重关联请求','重关联响应'],1,'channel'],
-  twt:['个体 TWT 的起点、间隔与时长',['终端建议','AP 接受','AP 拒绝'],1,'mantissa'],
-  csa:['切换前后的 Beacon',['公告前','Count 3','Count 1','Count 0','切换后'],1,'count'],
+  roam:['从邻居报告追到新 AP',['k · 请求','k · 邻居报告','v · 建议','v · 接受','v · 拒绝','r · FT 请求','r · FT 响应','重关联请求','重关联响应'],0,'channel'],
+  twt:['个体 TWT 的起点、间隔与时长',['终端建议','AP 接受','AP 拒绝'],0,'mantissa'],
+  csa:['切换前后的 Beacon',['公告前','Count 3','Count 1','Count 0','切换后'],0,'count'],
   rsn:['完整 RSN 元素',['PSK','SAE','PSK 与 SAE'],1,'akm'],
   wpa2:['PSK 和 SAE 的通告差异',['PSK','SAE','PSK 与 SAE'],0,'akm'],
   wpa3:['SAE 与过渡模式',['PSK','SAE','PSK 与 SAE'],1,'akm'],
   pmf:['管理帧保护要求',['关闭','可选','必需'],2,'pmf'],
   legacy:['支持速率的编码',['只列 OFDM','同时列早期速率'],1,'rates'],
   compat:['速率与基本速率标志',['只列 OFDM','同时列早期速率'],1,'rates'],
-  bss:['扫描到关联的管理帧',['Probe Request','Probe Response','认证请求','认证响应','关联请求','关联成功','关联拒绝'],4,'ssid'],
+  bss:['扫描到关联的管理帧',['Probe Request','Probe Response','认证请求','认证响应','关联请求','关联成功','关联拒绝'],0,'ssid'],
   rts:['隐藏节点的预约时间',['RTS','CTS','ACK'],0,'duration'],
   blockack:['块确认窗口与位图',['确认全部','缺少 C','序列号回绕','未收到 BA','ADDBA 请求','ADDBA 接受','ADDBA 拒绝','BAR'],1,'bitmap'],
   amsdu:['两份短载荷的子帧边界',['共用 FCS','普通 QoS 数据'],0,'qos'],
-  ampdu:['拆出两个 MPDU 分别校验',['第一个 MPDU','第二个 MPDU','第二个补发'],1,'seq']
+  ampdu:['拆出两个 MPDU 分别校验',['第一个 MPDU','第二个 MPDU','第二个补发'],0,'seq']
 };
 const packetRefs={
   ofdma:['Linux 6.12 · Trigger 头',wlanSource+'#L364-L371'],

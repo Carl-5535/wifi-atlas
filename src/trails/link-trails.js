@@ -29,7 +29,7 @@ function associationTrail(mode,condition=1) {
     s('提交能力','终端 → AP',fail?'缺基本速率':nss+' 流接收',fail?'请求中缺少 AP 列为基本的 24 Mbps。先检查准入条件，再讨论流数。':'AP 的 Tx Map 为 fa ff。终端 Rx Map 为 '+(condition?'fe ff，仅支持第一流。':'fa ff，支持两流。')+'反向传输则对照终端 Tx 和 AP Rx。',capabilityFrame(4,condition),fail?'rates':'rx',fail),
     s('关联结果','AP → 终端',fail?'状态 18':'状态 0 · AID 3',fail?'本例按基本速率缺失拒绝请求。不能用本次响应中的 AID 发送数据。':'成功响应中的能力仍描述 AP 自身。双方能力取交集，不存在一个直接报告当前实际流数的关联状态码。',capabilityFrame(fail?6:5,condition),'status',fail));
   if(!fail)steps.push(s('数据验证','接收端日志','本次 NSS = 1','假设四次握手完成，接收记录给出 NSS 1。即使两端均支持双流，本次也可能只用一流。NSS 来自 PHY 元数据，不在此处的 MAC 载荷中。'));
-  return {modes:['主动扫描','被动扫描'],conditions:['双流终端','单流终端','缺基本速率'],condition,steps,start:mode?3:4,
+  return {modes:['主动扫描','被动扫描'],conditions:['双流终端','单流终端','缺基本速率'],condition,steps,
     scope:'5 GHz · 假定 BSS 工作于 80 MHz，固定 AP 两发两收。对比关联请求与 AP 通告。',
     figure:trailReadings([['AP 发送','2 流'],['终端接收',condition===1?'1 流':'2 流'],['下行上限',fail?'未关联':nss+' 流']]),
     result:fail?'速率表先决定能否接入。即使双方都声明了 VHT 能力，本例仍在关联时停止。':`本例下行空间流上限 min(2, ${nss}) = ${nss}。实际发送仍会受信道和选速影响。`,
@@ -81,7 +81,7 @@ function handoffTrail(mode,condition=0) {
   if(!reject&&!timeout)steps.push(s('重关联','终端 → AP B','原 AP A · 新 AP B','两种路径最终都要在目标信道向 B 发重关联请求。比较外层接收地址、Current AP Address 与 FTIE。',transitionPacket(ds,false,true),'current'),
     s('接纳','AP B → 终端','AID 5','响应来自 B，状态 0 且带新 AID。示例省略保护材料，实际还要由终端验证。',transitionPacket(ds,true,true),'status'));
   if(!reject)steps.push(s('恢复数据','AP B · 接收日志','首份数据通过','再等示例 4 ms 看到新链路上的有效数据。用旧链路末包和新链路首包的时差检查业务中断。'));
-  return {modes:['空口 FT','经分布系统 FT'],conditions:['切换成功','移动域无效','超时后回退'],condition,steps,start:reject||timeout?4:3,
+  return {modes:['空口 FT','经分布系统 FT'],conditions:['切换成功','移动域无效','超时后回退'],condition,steps,
     scope:'5 GHz · 已知两端采用同一 FT-PSK 配置。保留同一候选，比较 FT 前置交换的路径。',
     figure:trailReadings([['FT 交换对象',ds?'原 AP A':'目标 AP B'],['重关联',reject?'未进行':'目标 AP B'],['中断预算',reject?'未恢复':times.total+' ms']]),
     result:reject?'只有 BTM 接受记录，缺少有效的重关联和数据交付。无法给出已恢复的中断时间。':`扫描 ${times.scan} + 决策 ${times.decision} + 接入 ${times.reauth} + 恢复 4 = ${times.total} ms。两种路径采用同一预算，实际差异需对齐两端时间戳。`,
@@ -146,7 +146,7 @@ function multiLinkTrail(mode,condition=0) {
   const actual=wireFrame();
   for(const f of frame.fields) if(f.key!=='fcs')actual.add(f.group,f.key,f.name,link&&['ta','third'].includes(f.key)?targetAp:f.octets,f.note,f.format);
   steps.push(s('数据交付','AP → 终端','TID 6 · 链路 '+link,choice,actual.finish(true),'qos'));
-  return {modes:['建链结果','TID 映射','EMLSR 切换'],conditions:[['两条获准','副链路被拒'],['接受限制','拒绝限制','默认映射'],['启用','关闭']][mode],condition,steps,start:mode===0?1:2,
+  return {modes:['建链结果','TID 映射','EMLSR 切换'],conditions:[['两条获准','副链路被拒'],['接受限制','拒绝限制','默认映射'],['启用','关闭']][mode],condition,steps,
     figure:trailStrips([['0 · 5 GHz',[['已建链',1,'yes'],[pinned?'不允许':'可用',1,pinned?'no':''],[link?'本轮空闲':'TID 6',1,link?'skip':'yes']]],
       ['1 · 6 GHz',[[rejected?'拒绝':'已建链',1,rejected?'no':'yes'],[rejected?'—':active?'初始控制':'可用'],[link?'TID 6':'未使用',1,link?'yes':'skip']]]]),
     scope:'固定两个接口，在同一对 MLD 间切换建链结果、业务映射和工作模式。',

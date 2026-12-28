@@ -29,6 +29,20 @@ test('all 73 introductions include a distinct usable drawing, feedback and a bou
     }
   }
 });
+test('FD and UPR compare the same passive discovery scenario with different starting views',()=>{
+  for(const [id,start] of [['fd',0],['upr',1]]){
+    const lesson=primers[id];
+    assert.equal(lesson.start,start);
+    const fd=lesson.show(0),upr=lesson.show(1);
+    assert.equal(fd.label,upr.label);
+    assert.equal(fd.diagram.match(/<li /g).length,5);
+    assert.equal(upr.diagram.match(/<li /g).length,4);
+    assert.match(fd.diagram,/短标识.*等信标.*读取信标.*认证 → 关联/);
+    assert.match(upr.diagram,/探测响应.*完整网名.*直接读取.*认证 → 关联/);
+    assert.doesNotMatch(upr.diagram,/等信标/);
+    assert.match(upr.result,/不用等信标/);
+  }
+});
 test('intro comparisons agree with the selected example and its units',()=>{
   const results=id=>Array.from(primers[id].choices,(_,i)=>primers[id].show(i).result);
   assert.deepEqual(results('ofdma'),['3 轮发给 3 台','1 轮发给 3 台']);

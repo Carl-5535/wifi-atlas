@@ -33,7 +33,7 @@ function switchTrail(mode,condition=0) {
   else steps.push(s('单播公告','AP → 终端','Count 1','同一次信道变更也能由单播 Action 传递。按原公告保留带宽信息。本例收到最后一次倒计时。',channelNotice(true,wide,1),'count'));
   if(blocked)steps.push(s('不能跟随','终端扫描表','目标不在可用表','本例终端无法使用目标信道，停止原链路的发送，回到允许的候选列表重新发现。没有目标端确认。',null,'',true));
   else steps.push(s('验证结果','新信道 · Beacon',wide?'CH 44 · 80 MHz':'CH 44 · 20 MHz','核对接收信道、BSSID 与新工作参数，旧公告消失。恢复数据仍需查看后续交付记录。',switchedBeacon(wide),wide?'seg0':'primary'));
-  return {modes:['CSA 与 ECSA','DFS 迁移','同时换带宽'],conditions:['完整收到','漏收单播','终端不支持目标'],condition,steps,start:condition?steps.length-1:dfs?2:1,
+  return {modes:['CSA 与 ECSA','DFS 迁移','同时换带宽'],conditions:['完整收到','漏收单播','终端不支持目标'],condition,steps,
     scope:'5 GHz · 100 TU 信标周期。按一条连接的接收记录复盘。',
     figure:trailStrips([['主信道',[[dfs?'52':'36'],['公告 44'],[blocked?'重新扫描':'44',1,blocked?'no':'yes']]],['终端状态',[['接入'],['暂停发送'],[blocked?'未接入':'收到信标',1,blocked?'no':'yes']]]]),
     result:blocked?'目标不可用，公告成功送达也无法维持这次连接。':`主信道到达 CH 44。${wide?'整块中心为 5000 + 5 × 42 = 5210 MHz，和主信道相差 10 MHz。':'20 MHz 中心为 5000 + 5 × 44 = 5220 MHz。'}`,
@@ -69,7 +69,7 @@ function identityTrail(mode,condition=0) {
     miss?s('关联结果','终端等待','无响应','只留下扫描记录，无法确认哪一个网络真正接纳了终端。',null,'',true):
       s('关联结果','AP → 终端',alt?'BSSID 01':'BSSID 03','用响应的发送地址、BSSID 和状态核对选择。不能由名称推断接入频段。',alt?joinSample(5):amendTrail(joinSample(5),{sa:[targetAp],bssid:[targetAp]}),'bssid')
   ];
-  return {modes:['双频同名','EMA 轮播'],conditions:mode?['继承负载','排除负载','漏收一次']:['优先 5 GHz','优先信号强','关联超时'],condition,steps,start:miss?steps.length-1:1,
+  return {modes:['双频同名','EMA 轮播'],conditions:mode?['继承负载','排除负载','漏收一次']:['优先 5 GHz','优先信号强','关联超时'],condition,steps,
     scope:'对照扫描缓存和配置来源。地址只列末字节。',
     figure:trailReadings(mode?[['发送地址','01'],['轮播周期','2 × 100 TU'],['已还原',miss?'2 / 3':'3 / 3']]:[['同名候选','2 个'],['目标地址',alt?'01':'03'],['关联结果',miss?'未知':'已接纳']]),
     result:mode?'地址 01 来自帧头。02、03 由配置索引计算，缺帧时保留未知项。':'SSID 用于筛选候选，关联响应和接收频道用于核实连接。',
@@ -81,7 +81,7 @@ function widthTrail(mode,condition=0) {
   if(mru) {
     const tones=[52,52,106,26],owners=['A','B','C','C'],selected=condition===0?'C':'A';
     const n=condition===0?126:48,failed=condition===2,bits=1200,count=Math.ceil(bits/n);
-    return {modes:widthModes,conditions:['用户 C · 两块','用户 A · 一块','用户 A 解码失败'],condition,calculation:true,start:1,
+    return {modes:widthModes,conditions:['用户 C · 两块','用户 A · 一块','用户 A 解码失败'],condition,calculation:true,
       scope:'20 MHz EHT MU · 看同一次调度中的三个用户。分配索引来自 PHY 解码日志。',
       figure:trailStrips([['音调数',tones.map((t,i)=>[t,t,owners[i]===selected?'yes':''])],['用户',owners.map((u,i)=>[u,tones[i],u===selected?'yes':''])]]),
       steps:[s('查分配','EHT-SIG · 解码值','索引 47','按 802.11be-2024 表 36-34 对应示例，包含两个 52-tone RU 和一个 106 + 26-tone MRU。图按资源归属分组，省略物理间隙。'),
@@ -98,7 +98,7 @@ function widthTrail(mode,condition=0) {
   let frame=managementSample(['bond','wide','bw320'][mode],eht?condition?2:1:1);
   if(eht&&condition===2)frame=amendTrail(frame,{bitmap:[[0,240],'0xf000，B12～15 禁用最高四块。主信道 CH 5 保留。']});
   const key=eht?(condition?'bitmap':'eht1'):mode?'seg1':'offset';
-  return {modes:widthModes,conditions:eht?['不打孔','禁用高 40','禁用高 80']:['全部空闲','辅助部分忙','主信道忙'],condition,start:0,
+  return {modes:widthModes,conditions:eht?['不打孔','禁用高 40','禁用高 80']:['全部空闲','辅助部分忙','主信道忙'],condition,
     scope:eht?'6 GHz · 16 块，每块 20 MHz。按频率从低到高读。':'5 GHz · 主信道 36。对比相同通告下连续两次发送机会。',
     figure:eht?trailStrips([['低 → 高',occupied.map((off,i)=>[off?'×':i===1?'主':'·',1,off?'no':'yes'])]]):trailReadings([['通告',full+' MHz'],['前一包',full+' MHz'],['本轮',usable?usable+' MHz':'等待']]),
     steps:[s('读通告','AP → 全部',full+' MHz',eht?'主 160 MHz 的中心为 CH 15，整块中心为 CH 31。主信道 CH 5 位于 B1。':mode?'宽度码 1，中心段 42 和 50 相差 8，连续 160 MHz。':'主 36、辅助 40，偏移值 1，允许 40 MHz。',frame,key),
@@ -124,7 +124,7 @@ function reuseTrail(mode,condition=0) {
     s('忙时采样','扫描日志','每条 100 ms','CH 36 忙 25 ms，CH 44 忙 40 ms。两次观测按相同时间归一。'),
     s('核对重试','历史日志','各 100 份','要补发的比例分别为 20% 和 2%。忙时低也可能频繁出错。'),
     s('比较分数','示例策略','选 CH '+win,`分数 = 忙时占比 × ${weight} + 重试比例 × ${(1-weight).toFixed(1)}。分数较低者优先。在允许的候选中选择后才开始通告。`)];
-  return {modes:['ACS 评分','OBSS_PD 复用'],conditions:mode?['弱邻居','强邻居','禁止复用']:['忙时权重 80%','忙时权重 40%','忙时权重 60%'],condition,steps,start:mode?0:2,calculation:!mode,
+  return {modes:['ACS 评分','OBSS_PD 复用'],conditions:mode?['弱邻居','强邻居','禁止复用']:['忙时权重 80%','忙时权重 40%','忙时权重 60%'],condition,steps,calculation:!mode,
     scope:mode?'20 MHz · 本地网络与同信道邻居。':'固定两个候选的历史样本，只改权重。',
     figure:trailReadings(mode?[['本地 / 邻居','11 / 7'],['接收功率',level+' dBm'],['判断',allowed?'有机会':'等待']]:[['CH 36',scores[0].toFixed(3)],['CH 44',scores[1].toFixed(3)],['优先','CH '+win]]),
     result:mode?'异色本身不授予发射机会。复用效果还要看两侧交付和重试。':'当前选择只反映这组权重。选信道和在已经选定的信道上复用是两个判断。',

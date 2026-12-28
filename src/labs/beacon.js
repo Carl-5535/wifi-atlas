@@ -88,10 +88,11 @@ function beaconView(id) {
   if(id==='rnr') return table('2.4 / 5 GHz 信标',['不携带','携带'],pick('broadcast',1),[
     ['Reduced Neighbor Report · IE 201','无此元素','有此元素'],['Channel Number','—','37'],['Same SSID · 位 1','—',pick('ssid',0)]
   ],'Same SSID 位于邻居的 TBTT 信息内的 BSS Parameters 字段。这里假设该字段存在。“—”代表无字段可读，和位值 0 含义不同。');
-  if(id==='fd'||id==='upr') return table('带内帧与带外提示',['仅信标','FILS','UPR'],pick('mode',id==='fd'?1:2),[
+  if(id==='fd'||id==='upr') return table('接入信息从哪里来？',['仅信标','FD','UPR'],pick('mode',id==='fd'?1:2),[
     ['6 GHz Beacon 间隔','100 TU','100 TU','100 TU'],
     ['额外发送的帧','无','FILS Discovery','广播探测响应'],
-    ['另取低频段 RNR · BSS Parameters B5 示例','0','0','1']
+    ['本例从哪一帧读完整 RSN','信标','信标','探测响应'],
+    ['低频段 RNR · B5 示例','0','0','1']
   ],'位 5 指邻居 BSS Parameters 中的 Unsolicited Probe Responses Active。仅在低频段 RNR 包含该邻居和字段时才能读到。FILS Discovery 要看独立动作帧，不能通过此位判断。');
   if(['psc','band6','bw320'].includes(id)){
     const width=pick('width',id==='bw320'?3:1);

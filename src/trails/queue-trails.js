@@ -17,7 +17,7 @@ function erpTrail(mode,condition=0) {
       s('成员筛选','终端检查',reject?'不支持 HT':selector?'满足 HT':'仅核对基本速率',selector?'末尾的 0xff 不增加一种速率。终端还必须满足 HT 成员资格。':'没有附加的 HT 资格要求，需支持所有标为基本的速率。',packet,selector?'member':'extended3',reject)];
   if(mode&&protect)steps.push(s('预约','发送方 → 自己','CTS-to-self','本例选能被旧终端识别的速率，CTS 的 RA 为本机地址。其他终端据 Duration 推迟发送。保护开销受控制帧速率影响。',amendTrail(controlSample('rts',1),{ra:[exampleSta,'发送者使用自己的地址。'],duration:[[210,0],'示例为 SIFS 10 μs 加后续交换 200 μs，不包括 CTS 本身。']}),'duration'));
   steps.push(s('结果','终端记录',reject?'跳过候选':protect?'保护后发送':'通过本项检查',reject?'即使能收下基本速率，仍不满足该网络要求。':mode?'保护帮助旧站退让，数据仍可用 ERP-OFDM 发送。':'该检查通过后还要完成关联。实际发送速率另看 PHY 元数据。'));
-  return {modes:['成员资格','ERP 保护'],conditions:mode?['无传统邻居','本 BSS 有旧站','相邻 BSS 有旧站']:['未要求 HT','要求且支持 HT','要求但不支持'],condition,steps,start:1,
+  return {modes:['成员资格','ERP 保护'],conditions:mode?['无传统邻居','本 BSS 有旧站','相邻 BSS 有旧站']:['未要求 HT','要求且支持 HT','要求但不支持'],condition,steps,
     scope:'2.4 GHz · 只展示影响本次判断的基本速率、选择器或保护字段。',
     figure:trailReadings(mode?[['NonERP',flags&1],['Protection',flags>>1],['额外动作',protect?'CTS-to-self':'无']]:[['速率项','12 个'],['选择器',selector?'HT':'无'],['本项判断',reject?'跳过':'通过']]),
     result:mode?'成员状态和保护要求分别看 B0、B1。一个占用信道的低速数据帧和一次额外的保护交换也要分别计时。':'速率表中先辨别成员资格，再换算普通速率。基本位描述准入要求。',
@@ -35,7 +35,7 @@ function queueTrail(mode,condition=0) {
     else steps.push(s('允许','AP → A',nav+' μs','B 能听到 CTS，按剩余时间设置 NAV。CTS 自己已经结束，不再计入剩余预约。',amendTrail(controlSample('rts',1),{duration:[wireLE(nav,2),`${request} − 16 − ${cts} = ${nav} μs。`]}),'duration'),
       s('数据','A → AP','200 μs','SIFS 之后发送。此处是一条持续时间记录，不从 MAC 长度反推实际波形。'),
       s('收尾','AP → A','剩余 0 μs','末尾 ACK 用 28 μs。三次 SIFS 都为 16 μs。B 还要检查物理信道和退避。',controlSample('rts',2),'duration'));
-    return {modes,conditions:['CTS 用 28 μs','CTS 用 44 μs','A 未收到 CTS'],condition,steps,start:lost?1:0,
+    return {modes,conditions:['CTS 用 28 μs','CTS 用 44 μs','A 未收到 CTS'],condition,steps,
       scope:'5 GHz · 对照不同控制帧时间预算。数据与 ACK 时长固定。',
       figure:trailReadings([['RTS 预约',request+' μs'],['A 收到 CTS',lost?'未见':cts+' μs'],['数据',lost?'未发':'已确认']]),
       result:lost?'没有匹配 CTS，不能将计划中的 200 μs 记为已发数据。':`从 RTS 结束到 ACK 结束共 ${request} μs。CTS 后仍为 16 + 200 + 16 + 28 = 260 μs。`,
@@ -52,7 +52,7 @@ function queueTrail(mode,condition=0) {
     s('倒计时','本地计时器',same?'同刻归零':'先后归零',`VO = 16 + (2 + 2) × 9 = ${vo.time} μs。BE = 16 + (3 + ${be.backoff}) × 9 = ${be.time} μs。期间信道持续空闲。`,packet,'ac0'),
     s('内部仲裁','终端选择',same?'VO 获胜':vo.time<be.time?'VO 先发':'BE 先发',same?'同一台终端只发出 VO。BE 发生内部虚拟碰撞，竞争窗从 15 增至 31，重新抽取退避值。空口没有两份帧相撞。':'后归零的队列冻结，待信道重新空闲并满足 AIFS 再继续。',null,'',same)
   ];
-  return {modes,conditions:tx?['每轮 440 μs','每轮 740 μs','每轮 1510 μs']:['同刻归零','下载先发','语音先发'],condition,steps,start:tx?0:1,
+  return {modes,conditions:tx?['每轮 440 μs','每轮 740 μs','每轮 1510 μs']:['同刻归零','下载先发','语音先发'],condition,steps,
     scope:'固定 WMM 通告。区分同一终端的两条队列和主实验中的两台终端。',
     figure:trailReadings(tx?[['预算',vo.txop+' μs'],['完整交换',count+' 轮'],['已用',used+' μs']]:[['语音 VO',vo.time+' μs'],['下载 BE',be.time+' μs'],['内部碰撞',same?'有':'无']]),
     result:tx?'把 ACK 和帧间隔计入 TXOP。只计算数据发送时间会多装一轮或高估余量。':'语音有更有利的竞争参数，也可能因抽到较长的退避而晚于普通下载。',
@@ -110,7 +110,7 @@ function wakeTrail(mode,condition=0) {
     else if(group)steps.push(s('组地址交付','AP → 组','DTIM 后发送','本例接收记录包含一个组地址帧。它不依赖本机 AID 的 PS-Poll。'));
     else steps.push(s('取回数据','AP → STA','More Data = 0','本例 AP 直接送出缓存的最后一份。终端确认后可继续省电。',powerData(0,false,false),'fc'));
   }
-  return {modes,conditions:scheduled?['按时唤醒',mode===3?'请求被拒':'未加入','错过窗口']:apsd?['仍有缓存','队列清空','触发后超时']:['正常取回','无缓存','未收到数据'],condition,steps,start:miss?steps.length-1:apsd?3:mode===3?1:!mode&&!empty?1:0,
+  return {modes,conditions:scheduled?['按时唤醒',mode===3?'请求被拒':'未加入','错过窗口']:apsd?['仍有缓存','队列清空','触发后超时']:['正常取回','无缓存','未收到数据'],condition,steps,
     scope:'AID 3 · 对照 AP 通告、终端动作和交付记录。',figure:trailReadings([['方式',modes[mode]],['依据',['TIM','DTIM','EOSP','应答','参与状态'][mode]],['本轮结果',steps.at(-1).value]]),
     result:scheduled?'TWT 安排何时醒来，实际是否有数据需要另查。':apsd?'EOSP 看当前服务期是否结束，More Data 看后面是否还可能有数据。':'组播看 DTIM 与组地址位，传统单播按 AID 定位。实际送达要看后续记录。',
     limit:'各选项是独立的短例。省略争用、确认、保护封装和真实耗电。广播 TWT 只展示调度参数集。',

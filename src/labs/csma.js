@@ -321,8 +321,7 @@ function csmaLab(rtsPage=false) {
   const model=throughputModel(labState);
   const {race,app,phy,back}=model;
   const {stations,seed,events}=race;
-  const index=rtsPage?events.findIndex(e=>['collision','send','cts'].includes(e.kind)):0;
-  csmaPlayer={model,index,timer:null,speed:1,rtsPage,intro:rtsPage,watch:0};
+  csmaPlayer={model,index:0,timer:null,speed:1,rtsPage,watch:0};
   if (rtsPage) csmaPlayer.pair=rtsPair(model,labState);
   const collision=events.findIndex(e=>e.kind==='collision');
   const freeze=events.findIndex(e=>['collision','send','retry','cts'].includes(e.kind)&&e.lanes.some((l,i)=>!l.done&&l.left>0&&i!==e.blind));
@@ -430,7 +429,6 @@ function mountCsma() {
   const root=player.root=app.querySelector('.lab');
   root.querySelector('input').addEventListener('input',event=>{
     pauseCsma();
-    player.intro=false;
     player.index=Number(event.target.value);
     paintCsma();
   });
@@ -464,8 +462,7 @@ function controlCsma(button,keyboard) {
   }
   pauseCsma();
   if (control==='play' && !playing) {
-    if (player.index===last||player.intro) player.index=0;
-    player.intro=false;
+    if (player.index===last) player.index=0;
     return advanceCsma();
   }
   if (control==='speed') {
@@ -476,7 +473,6 @@ function controlCsma(button,keyboard) {
   if (control==='prev') player.index=Math.max(0,player.index-1);
   if (step!==undefined || jump!==undefined) player.index=Number(step??jump);
   if (control || step!==undefined || jump!==undefined) {
-    if (control!=='speed') player.intro=false;
     paintCsma();
     if (keyboard && step!==undefined) player.root.querySelector('[aria-current=step]')?.focus({preventScroll:true});
     return;
@@ -509,7 +505,6 @@ function controlCsma(button,keyboard) {
   if (view!==undefined) {
     const e=player.model.race.events[player.index];
     csmaPlayer.index=rtsAtTime(csmaPlayer.model.race,e.start+e.duration);
-    csmaPlayer.intro=false;
     focus=`[data-view="${view}"]`;
   }
   mountCsma();

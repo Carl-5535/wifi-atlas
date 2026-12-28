@@ -42,7 +42,11 @@ function discoverySchedule(id,s) {
   const ticks=Array.from({length:100/step+1},(_,i)=>i*step);
   const arrival=s.arrival??37, next=Math.ceil(arrival/step)*step;
   const tick=ticks.includes(s.inspectTick)?s.inspectTick:next;
-  return {mode,step,ticks,arrival,next,tick,kind:tick%100?(mode===1?'fd':'upr'):'beacon'};
+  // In this passive example FD lacks the full RSN. The selected byte sample
+  // is independent of the first frame the station can actually hear.
+  const kindAt=t=>t%100?(mode===1?'fd':'upr'):'beacon';
+  const first=kindAt(next),ready=first==='fd'?100:next;
+  return {mode,step,ticks,arrival,next,first,ready,tick,kind:kindAt(tick)};
 }
 function discoveryFrame(kind,tick,s={}) {
   const fd=kind==='fd',beacon=kind==='beacon',shortName=[83,116,117,100,105,111];
@@ -198,19 +202,19 @@ function discoveryReader(id,s) {
   const next=frame.fields.find(f=>f.key==='fcs')?.offset??frame.bytes.length;
   const hint=s.hint??(mode===2?2:1);
   const check=(key,name,on)=>`<button data-wire-option="${key}" aria-pressed="${!!on}">${name} · ${on?'有':'无'}</button>`;
-  return `<header><h3>${icon('field',21)}${tick} TU · ${fd?'FILS Discovery':beacon?'Beacon':'UPR · Probe Response'}</h3><strong>合成片段 · ${frame.bytes.length} B</strong></header>
-    <p>${fd?'从公共动作类别 4 和动作码 34 确认帧类型。顺着控制位读取后续子字段。':beacon?'这是时间轴上的信标。点选两次信标之间的橙色帧，可对照额外发现帧。':'主动广播和应请求发送的 Probe Response 共用格式。要判断 UPR，需检查同一 BSSID 的发送节奏、此前是否收到 Probe Request，以及监听是否漏帧。'}</p>
+  return `<header><h3>${icon('field',21)}${tick} TU · ${fd?'FILS Discovery':beacon?'Beacon':'UPR · Probe Response'}</h3><strong>时间轴片段 · ${frame.bytes.length} B</strong></header>
+    <p>${fd?'从公共动作类别 4 和动作码 34 确认帧类型。顺着控制位读取后续子字段。':beacon?'这是时间轴上的信标。核对名称、能力和安全要求，注意 Beacon Interval 描述的是信标间隔。':'在同一份 Probe Response 中找 SSID、BSSID 和 RSN。发送原因可在下方对照连续记录。'}</p>
     <div class="wire-flags">${fd?fdFlags.map(([bit,name,,note])=>`<button data-bit="${bit}" aria-pressed="${!!(flags&(1<<bit))}" title="${note}">${bit===6?(short?'短标识':'完整名称'):name+' · '+(flags&(1<<bit)?'有':'无')}</button>`).join(''):check('omitRsn','RSN 元素',!s.omitRsn)}${check('includeFcs','FCS',s.includeFcs)}</div>
     ${fd?`<details class="wire-note fd-layout"><summary>控制字与偏移</summary>FD 控制字 <b>0x${frame.control.toString(16).padStart(4,'0')}</b> · B0–4 = ${frame.control&31} · B14–15 保留为 0。下一个独立元素若存在，从偏移 ${next} 开始。切换位仅演示字段解析，组合未做部署合规校验。</details>`:''}
     ${wireInspector(frame,active,s.selectedOctet,s.wirePart)}
     <div class="case-takeaway">${icon('info',19)}${fd?(rsn?'摘要的 AKM 选择值为 0，仍要查完整 RSN。':'省略安全摘要不代表开放接入。')+'FD Capability 的 Privacy 在 B1，普通能力信息在 B4。':s.omitRsn?'省略 RSN 后只能看到 Privacy 提示，不能据此确定认证方式。':'本例 SSID 为 Studio。RSN 的 AKM 类型 8 指向 SAE，MFPR 与 MFPC 均为 1。通告无法证明某台终端已成功协商。'}</div>
-    <p class="wire-note">示例省略其他信息元素和采集头，不用于估计完整帧空口时间。改变名称形式、控制位或删减字段时，偏移按实际字节重新计算。</p>
+    <p class="wire-note">这里截取参数实验中选定的帧，省略部分信息元素。开关只改变解析片段和字段偏移，不改变实验的等待时间。</p>
     ${kind==='upr'?probeEvidence(step,tick,s.trace):''}
-    ${id==='upr'?`<section class="wire-hint"><h4>${icon('info',17)}另一个频段 · 5 GHz 信标中的 RNR</h4>
+    ${mode===2?`<section class="wire-hint"><details><summary>${icon('info',17)}5 GHz 信标里的邻居提示（RNR）</summary>
       <div class="wire-flags">${['缺少字段','未提示 UPR','提示 UPR'].map((name,i)=>`<button data-hint="${i}" aria-pressed="${hint===i}">${name}</button>`).join('')}</div>
-      <p>${['没有该邻居的 BSS Parameters，不能把缺失当成 0。','有邻居参数，但未提示该邻居主动发送广播探测响应。','报告方提示邻居会主动发送广播探测响应。'][hint]}无论哪种提示，都要看到广播响应本身才能确认 UPR，判断还要结合发送节奏与请求方向。</p><details><summary>查看 RNR 原始位</summary><p>${['未携带 BSS Parameters，无字节可查。','0x00 与掩码 0x20 按位与为 0，B5 未置位。','0x20 与掩码 0x20 按位与为 0x20，B5 置位。'][hint]}</p></details></section>`
-      :`<p class="wire-note">低频段的 RNR 只提示邻居和信道。它的 UPR 提示位（B5）无论取值如何都说明不了 FILS Discovery——确认发现帧要在目标信道核对 Public Action 帧。</p>`}
-    <p class="wire-note">FD 格式参见 IEEE 802.11-2020 第 9.6.7.36 节，图号据所列实现注释。UPR 的周期发送另见 <a href="https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/tags/android-16.0.0_r4/hostapd/hostapd.conf#1029" target="_blank" rel="noopener noreferrer">hostapd 所引 P802.11ax/D8.0 第 26.17.2.3.2 节 ${icon('external',13)}</a>，草案编号不作为正式版的强制条件。<a href="docs/6ghz-discovery.md">离线逐字段说明</a></p>
+      <p>${['没有该邻居的 BSS Parameters，不能把缺失当成 0。','有邻居参数，但未提示该邻居主动发送广播探测响应。','报告方提示邻居会主动发送广播探测响应。'][hint]}判断发送原因还要看目标信道上的收发记录。</p><p>${['未携带 BSS Parameters，无字节可查。','0x00 与掩码 0x20 按位与为 0，B5 未置位。','0x20 与掩码 0x20 按位与为 0x20，B5 置位。'][hint]}</p></details></section>`
+      :''}
+    <p class="wire-note">${mode===1?'FD 格式参见 IEEE 802.11-2020 第 9.6.7.36 节。':mode===2?`UPR 的周期发送见 <a href="https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/tags/android-16.0.0_r4/hostapd/hostapd.conf#1029" target="_blank" rel="noopener noreferrer">hostapd 所引 P802.11ax/D8.0 第 26.17.2.3.2 节 ${icon('external',13)}</a>，草案编号仅供定位。`:''}<a href="docs/6ghz-discovery.md">离线逐字段说明</a></p>
     ${caseSources(wireSources)}`;
 }
 function mountDiscovery(root,compare=false) {

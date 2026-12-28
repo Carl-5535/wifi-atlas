@@ -1,11 +1,12 @@
 function caseJump(id) {
   const study=caseIndex[id];
-  const packet=packetExamples[id]||['fd','upr','csma'].includes(id);
+  const discovery=id==='fd'||id==='upr';
+  const packet=packetExamples[id]||discovery||id==='csma';
   if(!study&&!packet&&!trailIndex[id]) return '';
   return `<div class="case-jumps">
-    ${trailIndex[id]?`<button class="case-jump" data-jump-trail>${icon('timeline',17)} ${trailIndex[id][0]} ${icon('down',14)}</button>`:''}
+    ${trailIndex[id]?`<button class="case-jump" data-jump-trail>${icon('timeline',17)} ${discovery?'固定流程':trailIndex[id][0]} ${icon('down',14)}</button>`:''}
     ${study?`<button class="case-jump" data-jump-case>${icon('chart',16)} ${study[1]} ${icon('down',14)}</button>`:''}
-    ${packet?`<button class="case-jump" data-jump-wire>${icon('field',16)} ${id==='csma'?'WMM ':''}报文解析 ${icon('down',14)}</button>`:''}
+    ${packet?`<button class="case-jump" data-jump-wire>${icon('field',16)} ${discovery?'参数实验的':id==='csma'?'WMM ':''}报文解析 ${icon('down',14)}</button>`:''}
   </div>`;
 }
 function caseStudyView(id,state) {

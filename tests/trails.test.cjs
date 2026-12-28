@@ -4,14 +4,40 @@ const {trailIndex,trailView,trailModel,trailOffers,accessFrame,eapolPacket,prote
 const field=(frame,key)=>frame.fields.find(f=>f.key===key);
 const raw=(frame,key)=>Buffer.from(field(frame,key).octets);
 const le=(frame,key)=>raw(frame,key).readUInt16LE();
+test('a single 6 GHz UPR supplies the same access details as the later Beacon in the FD example',()=>{
+  const upr=trailModel('upr');
+  const response=upr.steps[2].frame;
+  assert.equal(response.bytes[0],0x50);
+  assert.equal(raw(response,'tsf').readBigUInt64LE(),40n*1024n);
+  assert.ok(upr.steps.slice(2).every(s=>s.frame===response));
+  assert.equal(trailModel('upr',{condition:0}).steps.slice(2).every(s=>s.frame.bytes[0]===0x50),true);
+  for(const condition of [0,1]){
+    const fd=trailModel('fd',{condition}),summary=fd.steps[2].frame,beacon=fd.steps.at(-1).frame;
+    assert.equal(raw(summary,'action')[0],34);
+    assert.equal(field(summary,'akm'),undefined);
+    assert.equal(beacon.bytes[0],0x80);
+    assert.equal(raw(beacon,'tsf').readBigUInt64LE(),100n*1024n);
+    assert.deepEqual(raw(summary,'bssid'),raw(beacon,'bssid'));
+    for(const key of ['identifier','bssid','akm','pmf','primary','heWidth']){
+      assert.deepEqual(raw(beacon,key),raw(response,key),key);
+    }
+    assert.match(fd.result,/Authentication.*Association/);
+  }
+  assert.match(upr.result,/Authentication.*Association/);
+  for(const id of ['upr','fd']){
+    assert.doesNotMatch(trailModel(id,{condition:2}).result,/Authentication/);
+  }
+});
 test('walkthrough branches render all field offsets including partial frames and missing replies',()=>{
   assert.equal(Object.keys(trailIndex).length,72);
   for(const [id,[,build]] of Object.entries(trailIndex)){
     const initial=trailModel(id);
-    assert.ok(initial.active.frame||initial.calculation,id);
+    assert.equal(initial.active,initial.steps[0],id);
+    assert.ok(initial.steps.some(s=>s.frame)||initial.calculation,id);
     for(let mode=0;mode<initial.modes.length;mode++) for(let condition=0;condition<build(mode).conditions.length;condition++){
       const t=trailModel(id,{mode,condition});
-      assert.ok(t.active);
+      assert.equal(t.index,0,id+'/'+mode+'/'+condition);
+      assert.equal(t.active,t.steps[0],id);
       for(const [index,step] of t.steps.entries()){
         const html=trailView(id,{mode,condition,index,inspect:true}),frame=step.frame;
         assert.doesNotMatch(html,/undefined|NaN|\[object Object\]/);
@@ -47,9 +73,9 @@ test('scan list reads the primary channel back from HE Operation and leaves UPR 
   assert.equal(labels(0),'列出 PSC,监听 CH 5,读主信道,完整通告');
   assert.equal(labels(1),'列出 PSC,监听 CH 5,低频段线索,定向监听,读主信道,完整通告');
   assert.equal(labels(2),'列出 PSC,监听 CH 5,未捕获');
-  // The step that explains the result is selected first; the scan list itself carries no frame.
-  assert.equal(trailModel('psc').active.label,'读主信道');
-  assert.equal(trailModel('psc',{condition:1}).active.label,'读主信道');
+  // Stay on the first step even when it has no packet.
+  assert.equal(trailModel('psc').active.label,'列出 PSC');
+  assert.equal(trailModel('psc',{condition:1}).active.label,'列出 PSC');
   assert.equal(trailModel('psc').steps[0].frame,null);
   for (const [condition,ch] of [[0,5],[1,9]]) {
     const t=trailModel('psc',{condition}),read=t.steps.find(s=>s.label==='读主信道'),beacon=read.frame;
@@ -62,8 +88,8 @@ test('scan list reads the primary channel back from HE Operation and leaves UPR 
     assert.match(t.result,ch===5?/1\.54 s.*6\.04 s/:/RNR 读到 CH 9/);
   }
   const miss=trailModel('psc',{condition:2});
-  assert.equal(miss.active.label,'未捕获');
-  assert.equal(miss.active.frame,null);
+  assert.equal(miss.steps.at(-1).label,'未捕获');
+  assert.equal(miss.steps.at(-1).frame,null);
   const clue=trailModel('psc',{condition:1}).steps.find(s=>s.label==='低频段线索').frame;
   assert.equal(raw(clue,'operating')[1],9);
   assert.equal(raw(clue,'params')[0]&32,0);
@@ -161,7 +187,7 @@ test('SAE commits and confirms pair two directions before association and EAPOL'
   }
   assert.notDeepEqual(raw(auth[0],'element'),raw(auth[1],'element'));
   assert.notDeepEqual(raw(auth[2],'confirm'),raw(auth[3],'confirm'));
-  assert.equal(trailModel('wpa3',{condition:1}).active.label,'等待超时');
+  assert.equal(trailModel('wpa3',{condition:1}).steps.at(-1).label,'等待超时');
 });
 test('deaggregation preserves 4-byte boundaries, separate checks, retry IDs and cost',()=>{
   assert.equal(delimiterCrc(0),0x14);
@@ -191,12 +217,12 @@ test('deaggregation preserves 4-byte boundaries, separate checks, retry IDs and 
   }
 });
 test('compressed BA window at bit 70 and Multi-TID are different formats',()=>{
-  const t=trailModel('blockack',{mode:1});
+  const t=trailModel('blockack',{mode:1,index:2});
   assert.equal(le(t.active.frame,'ssn0')&15,4);
   assert.equal(raw(t.active.frame,'map0').length,32);
   assert.equal(t.active.frame.bytes[t.active.byte],191);
-  assert.match(trailView('blockack',{mode:1,inspect:true}),/data-byte="28" aria-current="true"/);
-  const multi=trailModel('blockack',{mode:2}).active.frame;
+  assert.match(trailView('blockack',{mode:1,index:2,inspect:true}),/data-byte="28" aria-current="true"/);
+  const multi=trailModel('blockack',{mode:2}).steps[2].frame;
   assert.equal(le(multi,'control'),0x1006);
   assert.equal(le(multi,'id1')>>12,6);
   assert.equal(le(multi,'ssn1')>>4,700);
@@ -210,8 +236,8 @@ test('triggered uplink pairs addresses, AIDs and SSNs and distinguishes no respo
     assert.equal(le(ba,'id'+i),3+i);
   }
   const missing=trailModel('ofdma',{condition:1}),bad=trailModel('ofdma',{condition:2});
-  assert.equal(missing.active.frame,null);
-  assert.ok(bad.active.frame);
+  assert.equal(missing.steps[3].frame,null);
+  assert.ok(bad.steps[3].frame);
   assert.deepEqual(bad.steps.at(-1).frame.bytes,missing.steps.at(-1).frame.bytes);
   const report=feedbackReport();
   assert.equal(raw(report,'mimo').readUIntLE(0,5)/2**30|0,12);

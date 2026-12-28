@@ -45,6 +45,22 @@ test('presence flags update every field offset, length, control word and FCS for
   assert.equal(omitted.bytes.length,45);
   assert.equal(get(omitted,'length').octets[0],2);
 });
+test('only the passive FD example needs a second wait after an early discovery frame',()=>{
+  for(const [id,arrival,next,ready] of [
+    ['fd',37,40,100],['upr',37,40,40],['fd',0,0,0],['upr',0,0,0],
+    ['fd',20,20,100],['upr',20,20,20],['fd',80,80,100],['upr',80,80,80],
+    ['fd',81,100,100],['upr',81,100,100],['fd',99,100,100],['upr',99,100,100]
+  ]) {
+    const s=discoverySchedule(id,{arrival,inspectTick:60});
+    assert.equal(s.tick,60);
+    assert.equal(s.next,next);
+    assert.equal(s.ready,ready);
+    assert.equal(s.first,next%100?id:'beacon');
+  }
+  assert.equal(discoverySchedule('upr',{arrival:81,interval:0}).ready,90);
+  assert.equal(discoverySchedule('fd',{arrival:81,interval:0}).ready,100);
+  assert.equal(discoverySchedule('upr',{mode:0}).ready,100);
+});
 test('beacon interval remains distinct from extra discovery spacing and user-selected tick',()=>{
   for (const id of ['upr','fd']) for(const mode of [0,1,2]) for(const interval of [0,1]) {
     const schedule=discoverySchedule(id,{mode,interval});

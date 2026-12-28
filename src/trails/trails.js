@@ -3,7 +3,7 @@
 // as a fourth entry when a shared model has modes without a page of their own.
 const trailIndex={
   psc:['只扫 PSC 找到网络',scanTrail,0],band6:['从低频段找到 6 GHz',bandTrail,0],
-  upr:['识别周期广播',scanTrail,1],fd:['从摘要核对完整通告',scanTrail,2],
+  upr:['一份响应里能读到什么？',scanTrail,1],fd:['短提示还缺什么？',scanTrail,2],
   ftm:['从四个时刻算距离',rangeTrail,0],
   csa:['切换公告与新信道',switchTrail,0],dfs:['雷达事件与信道回退',switchTrail,1],band5:['换频后的工作带宽',switchTrail,2],
   dual:['同名网络的接入选择',identityTrail,0],mbssid:['跨两个周期还原配置',identityTrail,1],
@@ -55,7 +55,8 @@ function trailModel(id,state={}) {
   const mode=state.mode??initial;
   const result=build(mode,state.condition);
   const title=mode===initial?heading:result.modes[mode]+(result.calculation?' · 计算过程':' · 收发过程');
-  const index=state.index??result.start??0;
+  // A new sequence always starts at its first step, even before a frame is sent.
+  const index=state.index??0;
   return {...result,mode,title,index,active:result.steps[index]};
 }
 // Owner of a mode for the heading icon: the lesson that starts on it.

@@ -206,7 +206,7 @@ document.addEventListener('click',event=>{
     labState.primary=slot;
   } else if (d.choice) {
     if (d.choice==='uplink') labState.stage=0;
-    if (d.choice==='anytime' && pick('anytime',0)!==Number(d.value)) labState.phase=1;
+    if (d.choice==='anytime' && pick('anytime',0)!==Number(d.value)) delete labState.phase;
     labState[d.choice]=Number(d.value);
     if(d.choice==='width') {
       labState.offset=0;

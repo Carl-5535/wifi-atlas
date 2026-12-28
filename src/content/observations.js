@@ -36,13 +36,13 @@ const observationNotes={
     'Fast Initial Link Setup Discovery',
     '802.11ai 引入快速初始链路建立机制。这里用简短公共动作帧帮助终端在 6 GHz 选出候选网络。',
     '在 40 TU 选中动作字节 0x22，即十进制 34。控制字 63 18 按小端合为 0x1863，指示短标识和安全摘要。清除 B11 后 Length 从 7 变为 2，总片段从 50 B 变为 45 B。',
-    '短标识仅用于筛选。错过一帧会多等一个间隔。若需完整安全信息，应继续读取 Beacon 或 Probe Response。',
+    '短标识只用于筛选。即使切换为完整网名，本例的安全摘要仍未说明采用哪种认证方式。需查看 Beacon 或 Probe Response 中的 RSN。',
     'fdControl'
   ],
   upr:[
     'Unsolicited Broadcast Probe Response',
     '6 GHz 上，AP 可在信标之间主动广播探测响应。终端被动监听，无须先发请求。',
-    '在第 37 TU 开始监听，第 40 TU 收到示例响应，等待 3 × 1.024 = 3.072 ms。信标周期字段 64 00 表示 100 TU，和额外帧间隔是两个量。',
+    '在第 37 TU 开始监听，第 40 TU 就能从响应核对接入条件，共等 3 × 1.024 = 3.072 ms。字段 64 00 表示信标间隔 100 TU。',
     '检查同一 BSSID 多帧的时间差、Probe Request 和丢帧可能性。单帧目的地址为广播不能证明它是主动发送。',
     'uprFrame'
   ],

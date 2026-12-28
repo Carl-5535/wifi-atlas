@@ -165,7 +165,7 @@ function accessTrail(mode,condition=0) {
         s('数据','接收端记录','首份数据通过','教学日志显示首份受保护数据已通过接收端校验并交付。只看握手头部不能得出这一结论。'));
     }
   }
-  return {modes:authNames,conditions:pmf?['单播','组地址','终端不支持']:['正常完成','未收到 M4'],condition,steps,start:pmf||failed?steps.length-1:mode===1?1:steps.findIndex(x=>x.label==='M1'),
+  return {modes:authNames,conditions:pmf?['单播','组地址','终端不支持']:['正常完成','未收到 M4'],condition,steps,
     scope:mode===1?'5 GHz · SAE 使用 IEEE P802.11-REVmd/D2.1 附录 J.10 的公开测试消息和地址。关联及后续握手为合成示例。':'5 GHz · 展开一个步骤，比较帧头与下一步。认证与关联只保留相关元素。',
     figure:pmf?trailReadings([['AP 要求','必需'],['终端支持',failed?'否':'是'],['后续处理',failed?'拒绝':group?'验证 MMIE':'单播解密']]):
       trailStrips([['AP 发送',[['M1 · 1',1,'yes'],['',1,'skip'],['M3 · 2',1,'yes'],['',1,'skip']]],['终端回应',[['',1,'skip'],['M2 · 1',1,'yes'],['',1,'skip'],[failed?'超时':'M4 · 2',1,failed?'no':'yes']]]]),

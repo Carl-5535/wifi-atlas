@@ -1,4 +1,5 @@
 .protocol-trail{scroll-margin-top:90px}
+.protocol-trail .case-takeaway a{text-decoration:underline;text-underline-offset:3px}
 .protocol-trail:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
 .trail-reset,.trail-nav button{min-height:36px;border:1px solid var(--line);border-radius:7px;padding:6px 10px;font-size:13px;gap:5px;background:var(--card)}
 .trail-options{margin:15px 0}

@@ -6,7 +6,20 @@
 
 ## 1. 终端在哪一刻能听到什么
 
-把信标周期设为 100 TU，终端从第 37 TU 开始监听。额外发现帧的间隔取 20 TU。图鉴的教学模型假设发送均匀、无冲突、无丢帧，且终端能从帧起点开始接收。1 TU 等于 1024 μs。[Linux 的 TU 换算][tu]
+**听到第一帧时，手机能否确认连接要求？** 用同一个 `Studio` 网络做两次独立对照。手机（STA）只被动监听，不发探测请求，没有可用的完整缓存。两次都在第 37 TU 开始监听 6 GHz，信标间隔取 100 TU（102.4 ms），额外广播间隔取 20 TU（20.48 ms）。1 TU 等于 1024 μs。[Linux 的 TU 换算][tu] · [Cisco 的带内发现说明][inband]
+
+| 手机的判断 | FILS Discovery（FD） | UPR |
+| --- | --- | --- |
+| 第 40 TU，接入点发了什么？ | 精简的公共动作帧 | 主动广播的完整探测响应（Probe Response） |
+| 是要找的网络吗？ | 对照短标识（Short SSID）和 BSSID，先筛选候选网络 | 核对完整网名（SSID）和 BSSID |
+| 可以确认接入条件吗？ | 安全摘要没有指明认证套件。再等 60 TU，从第 100 TU 的信标读完整网名、RSN、能力和工作参数 | 同一份响应已经提供本例所需的 RSN、能力和工作参数，无需再等信标 |
+| 从开始监听到信息齐全 | 3 + 60 = 63 TU（64.512 ms） | 3 + 0 = 3 TU（3.072 ms） |
+
+条件匹配后，两条路径都进入[认证（Authentication）和关联（Association）](../index.html#features/bss)。[连接顺序参考][join] 本例只计算等到相关帧起点的时间。发送均匀、无争用、无丢帧，忽略收帧、处理和后续连接的耗时。
+
+FD 即使带完整 SSID，本例的安全摘要仍需从完整 RSN 确认 AKM。若终端已有有效信息，或更早收到合适的探测响应，就不必专门等信标。反过来，响应缺少必要信息时，终端也需继续收集。信标仍按自身周期发送。
+
+### 对照参数实验的时间轴
 
 | 三次独立实验 | 0 TU | 20 TU | 40 TU | 60 TU | 80 TU | 100 TU | 等到下一帧起点 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -14,7 +27,7 @@
 | 加 UPR | Beacon | UPR | UPR | UPR | UPR | Beacon | 3 TU，即 3.072 ms |
 | 加 FILS Discovery | Beacon | FD | FD | FD | FD | Beacon | 3 TU，即 3.072 ms |
 
-第 40 TU 的两种帧都写着 `Beacon Interval = 100 TU`。它描述相邻信标的目标间隔。表中的 20 TU 是额外发现帧的安排，需要从配置或连续多帧的时间差核对。若终端错过第 40 TU 的帧，下一次机会在第 60 TU，等待时间就变为 23 TU。以上时间都不包括接收完整帧、认证和关联。
+第 40 TU 的两种帧都写着 `Beacon Interval = 100 TU`。它描述相邻信标的目标间隔。表中的 20 TU 是额外发现帧的安排，需要从配置或连续多帧的时间差核对。若终端错过第 40 TU 的帧，等到第一帧的时间就变为 23 TU。若第 81 TU 才开始听，三组都会先收到第 100 TU 的信标。点选帧只改变下方的解析片段，拖动滑块才会改变监听起点。
 
 ## 2. 先读两种帧共用的 MAC 头
 
@@ -157,6 +170,8 @@ FD Information 结束后，仍可能跟有独立的 RNR、FILS Indication 或 Tr
 
 过滤字段按 [Wireshark 的 802.11 字段参考][fields] 列出。具体版本能否解析相应字段，需查看该字段的支持版本范围。本文用公开实现核对格式和取值，未使用现场抓包。图鉴在这两份片段之外提供可选的合成 FCS，按当前所示的 MAC 头和帧体计算。可通过[独立解码脚本](../tests/check_frames.py)复核。Scapy 2.6.1 只把 FD 解到 Public Action，后续布局由脚本逐字段核对。涉及某字段在特定部署下是否强制出现，应回到相应版本的 [IEEE 802.11 标准与修订][ieee] 核实。
 
+[inband]: https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9166-series-access-points/220526-configure-and-verify-wi-fi-6e-band-opera.html
+[join]: https://www.cisco.com/c/en/us/support/docs/wireless-mobility/80211/200527-Fundamentals-of-802-11-Wireless-Sniffing.pdf#page=39
 [cisco]: https://blogs.cisco.com/networking/something-new-ap-discovery-methods-for-6ghz-wi-fi-part-2
 [tu]: https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h#L4638-L4641
 [mgmt]: https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h#988

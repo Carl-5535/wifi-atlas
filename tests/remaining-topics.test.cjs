@@ -26,19 +26,19 @@ test('scan evidence ties the neighbour record to another BSSID, and timeouts sta
   const band=model('band6',0,0).steps[0].frame;
   assert.notDeepEqual(raw(band,'sa'),raw(band,'neighbor'));
   assert.equal(raw(band,'short').readUInt32LE(),0x4d870280);
-  assert.equal(model('fd',2,2).active.frame,null);
-  assert.equal(raw(model('fd',2,0).active.frame,'control').readUInt16LE()&0x840,0x840);
-  assert.equal(raw(model('fd',2,1).active.frame,'control').readUInt16LE()&0x840,0x800);
-  assert.equal(model('fd',2,1).active.frame.bytes.length-model('fd',2,0).active.frame.bytes.length,2);
+  assert.equal(model('fd',2,2).steps.at(-1).frame,null);
+  assert.equal(raw(model('fd',2,0).steps[2].frame,'control').readUInt16LE()&0x840,0x840);
+  assert.equal(raw(model('fd',2,1).steps[2].frame,'control').readUInt16LE()&0x840,0x800);
+  assert.equal(model('fd',2,1).steps[2].frame.bytes.length-model('fd',2,0).steps[2].frame.bytes.length,2);
   assert.match(model('ftm',0,0).steps.at(-1).value,/6.00 m/);
   assert.match(model('ftm',0,1).steps.at(-1).value,/5.40 m/);
-  assert.equal(model('ftm',0,2).active.frame,null);
+  assert.equal(model('ftm',0,2).steps.at(-1).frame,null);
   assert.match(model('ftm',1,1).steps.at(-1).value,/6.00 m/);
 });
 test('channel actions, ECSA, primary and whole block widths agree across steps',()=>{
   const simple=model('csa',0,0),wide=model('csa',2,0);
-  assert.deepEqual(list(raw(simple.active.frame,'ecsa')),[60,4,1,115,44,2]);
-  assert.deepEqual(list(raw(wide.active.frame,'width')),[194,3,1,42,0]);
+  assert.deepEqual(list(raw(simple.steps[1].frame,'ecsa')),[60,4,1,115,44,2]);
+  assert.deepEqual(list(raw(wide.steps[1].frame,'width')),[194,3,1,42,0]);
   assert.deepEqual(list(wide.steps[2].frame.bytes.slice(24,31)),[0,4,37,3,1,44,1]);
   assert.equal(raw(wide.steps.at(-1).frame,'primary')[0],44);
   assert.equal(model('dfs',1,2).steps.at(-1).frame,null);
@@ -53,29 +53,29 @@ test('channel actions, ECSA, primary and whole block widths agree across steps',
   assert.equal(model('mru',3,1).steps[2].value,'25 个符号');
 });
 test('EMA, ERP and spatial reuse separate absent, allowed and restricted fields',()=>{
-  const ema=model('mbssid',1,1).active.frame;
+  const ema=model('mbssid',1,1).steps[1].frame;
   assert.deepEqual(list(raw(ema,'exclude')),[255,4,56,1,11,0]);
   assert.deepEqual(list(raw(ema,'period')),[255,3,55,3,2]);
-  assert.equal(model('mbssid',1,2).active.frame,null);
-  assert.equal(raw(model('legacy',0,1).active.frame,'member')[0],255);
-  assert.deepEqual([0,1,2].map(c=>raw(model('compat',1,c).active.frame,'erp')[0]),[0,3,2]);
-  assert.match(model('acs',0,0).active.value,/36/);
-  assert.match(model('acs',0,1).active.value,/44/);
+  assert.equal(model('mbssid',1,2).steps.at(-1).frame,null);
+  assert.equal(raw(model('legacy',0,1).steps[1].frame,'member')[0],255);
+  assert.deepEqual([0,1,2].map(c=>raw(model('compat',1,c).steps[1].frame,'erp')[0]),[0,3,2]);
+  assert.match(model('acs',0,0).steps[2].value,/36/);
+  assert.match(model('acs',0,1).steps[2].value,/44/);
   assert.equal(raw(model('acs',1,0).active.frame,'maxOffset')[0],10);
   assert.equal(model('acs',1,2).active.frame.fields.some(f=>f.key==='maxOffset'),false);
 });
 test('EDCA internal arbitration, TXOP boundaries, NAV and service periods',()=>{
-  assert.match(model('csma',0,0).active.note,/52 μs/);
+  assert.match(model('csma',0,0).steps[1].note,/52 μs/);
   assert.match(model('csma',0,0).steps[2].note,/31/);
   assert.deepEqual([0,1,2].map(c=>model('csma',1,c).steps[1].value),['3 轮','2 轮','0 轮']);
   assert.deepEqual([0,1].map(c=>raw(model('rts',2,c).active.frame,'duration').readUInt16LE()),[304,320]);
-  assert.equal(model('rts',2,2).active.frame,null);
-  assert.equal(raw(model('twt',0,0).active.frame,'aid').readUInt16LE(),0xc003);
+  assert.equal(model('rts',2,2).steps.at(-1).frame,null);
+  assert.equal(raw(model('twt',0,0).steps[1].frame,'aid').readUInt16LE(),0xc003);
   const a=model('twt',2,0),b=model('twt',2,1);
   assert.equal(a.steps[2].frame.bytes[0],200);
-  for(const x of [a,b])assert.equal(raw(x.active.frame,'qos')[0],22);
-  assert.equal(raw(a.active.frame,'fc')[1]^raw(b.active.frame,'fc')[1],32);
-  assert.equal(model('twt',2,2).active.frame,null);
+  for(const x of [a,b])assert.equal(raw(x.steps[3].frame,'qos')[0],22);
+  assert.equal(raw(a.steps[3].frame,'fc')[1]^raw(b.steps[3].frame,'fc')[1],32);
+  assert.equal(model('twt',2,2).steps.at(-1).frame,null);
   assert.equal(raw(model('twt',4,0).active.frame,'info').readUInt16LE(),520);
 });
 test('DBPSK correlation, CCK phase mapping, odd symbol rotation and distinct words',()=>{

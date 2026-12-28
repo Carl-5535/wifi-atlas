@@ -78,9 +78,8 @@ function lessonProcess(p,condition=p.start??1) {
   const m=p.run(condition,p.setting);
   const sequence=m.trace.map(([label,role,value,note,frame,key,warn])=>trailStep(label,role,value,note,
     frame?lessonPacket(...frame):null,key,warn));
-  const reading=sequence.findIndex(s=>s.frame);
   return {modes:[p.heading],conditions:p.options,condition,scope:p.scope,
-    ledger:true,figure:m.result,steps:sequence,start:reading<0?0:reading,calculation:reading<0,
+    ledger:true,figure:m.result,steps:sequence,calculation:!sequence.some(s=>s.frame),
     result:m.math+' '+m.reason,limit:p.limit,basis:p.basis,refs:Object.fromEntries(p.refs.map(ref=>extraRefs[ref]))};
 }
 // Signed decimals are formatted only for display. Never use rounded text in the model.

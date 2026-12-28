@@ -120,7 +120,7 @@ test('block ack uses the sent window, including wraparound and bit 70, and does 
   assert.equal(part.parts[part.prefer].sequence,102);
   assert.equal(row(packetModel('blockack',2),'bitmap').parts[4].sequence,0);
   assert.equal(packetModel('blockack',3),null);
-  const {frame}=trailModel('blockack',{mode:1,condition:1}).active;
+  const {frame}=trailModel('blockack',{mode:1,condition:1}).steps[2];
   const map=row(frame,'map0');
   assert.equal(map.parts.length,72);
   assert.equal(map.parts[70].sequence,66);
@@ -150,7 +150,7 @@ test('optional fields, Trigger, TWT and receiver metadata expose decoded values 
   assert.equal(row(full,'control').parts[0].value,'No');
 });
 test('all HE matrices and MU deltas map to matching subcarriers and original octets',()=>{
-  const {frame}=trailModel('mu').active,model=wireTreeModel(frame);
+  const {frame}=trailModel('mu').steps[2],model=wireTreeModel(frame);
   const get=k=>model.rows.find(r=>r.f.key===k);
   assert.equal(frame.bytes.length,164);
   assert.equal(get('mimo').parts.at(-1).display.value,'12');

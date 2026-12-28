@@ -67,6 +67,41 @@ async function checkTrailPosition(page,touch=false) {
   assert.equal(page.url(),url+'#features/fd');
 }
 
+// CSA has two independent sequences. Start both before the announcement.
+async function checkCsaStart(page,touch=false){
+  await page.goto(url+'#features/csa');
+  const press=selector=>touch?page.locator(selector).tap():page.locator(selector).click();
+  const selected=()=>page.locator('.trail-route [aria-pressed=true]').innerText();
+  const phase=()=>page.locator('.csa-stages [aria-pressed=true]').getAttribute('data-value');
+  await press('.evidence-level>summary');
+  assert.match(await selected(),/01\s*原信道/);
+  assert.equal(await page.locator('.trail-nav span').innerText(),'1 / 4');
+  assert.ok(await page.locator('[data-trail-move="-1"]').isDisabled());
+  await press('[data-trail-move="1"]');
+  assert.match(await selected(),/02\s*宣布切换/);
+  await press('.evidence-level>summary');
+  await press('.evidence-level>summary');
+  assert.match(await selected(),/02\s*宣布切换/);
+  await press('[data-trail-condition="2"]');
+  assert.match(await selected(),/01\s*原信道/);
+  await press('.trail-route [data-trail-step="3"]');
+  await press('[data-trail-reset]');
+  assert.match(await selected(),/01\s*原信道/);
+  await press('.experiment-level>summary');
+  assert.equal(await phase(),'0');
+  assert.match(await page.locator('.csa-bytes').innerText(),/无此元素/);
+  await press('.csa-next');
+  assert.equal(await phase(),'1');
+  assert.match(await page.locator('.csa-bytes').innerText(),/5 字节/);
+  await press('.lab [data-choice=anytime][data-value="1"]');
+  assert.equal(await phase(),'0');
+  await press('.csa-next');
+  assert.equal(await page.locator('.csa-stages [aria-pressed=true] b').innerText(),'0');
+  await press('.lab [data-reset]');
+  assert.equal(await phase(),'0');
+  assert.equal(page.url(),url+'#features/csa');
+}
+
 async function check() {
   const browser=await chromium.launch({headless:true,channel:process.env.PW_CHANNEL||undefined});
   try {
@@ -88,6 +123,7 @@ async function check() {
       }
       await ready(selector);
     };
+    await checkCsaStart(page);
     await checkTrailPosition(page);
     await open('','.catalog');
     const keys=await page.evaluate(()=>courseOrder);
@@ -131,6 +167,20 @@ async function check() {
           document.querySelectorAll('.lesson-level').forEach(e=>e.open=true);
           // The RNR lesson hosts its walkthrough inside the main lab instead of a protocol trail.
           if(document.querySelector('[data-jump-trail]')&&!document.querySelector('.protocol-trail .trail-detail'))failed.push([id,'walkthrough missing']);
+          const trail=document.querySelector('.protocol-trail');
+          if(trail){
+            if(trail.querySelector('.trail-route [aria-pressed=true]')?.dataset.trailStep!=='0')failed.push([id,'initial step']);
+            // A local action like listing PSCs has a highlighted row but no frame chip.
+            const firstRow=trail.querySelector('.trail-seq .seq-row');
+            if(firstRow&&!firstRow.classList.contains('on'))failed.push([id,'initial sequence row']);
+            if(!trail.querySelector('[data-trail-move="-1"]:disabled')||
+              trail.querySelector('.trail-detail p').textContent!==trailModel(id).steps[0].note)failed.push([id,'initial detail']);
+          }
+          for(const group of document.querySelectorAll('.csa-stages,.lab .steps,.lab .trail-seq,.radio-steps')){
+            if(group.querySelector('[aria-pressed=true]')?.dataset.value!=='0')failed.push([id,'initial lab step',group.className]);
+          }
+          if(['csa','ampdu','bss','roam','twt'].includes(id)&&document.querySelector('.extra-wire [data-variant][aria-pressed=true]')?.dataset.variant!=='0')failed.push([id,'initial packet']);
+          if(['csma','rts'].includes(id)&&document.querySelector('.csma-play input').value!=='0')failed.push([id,'initial playback']);
           const drawing=selector=>document.querySelector(selector+' svg[aria-hidden=true]')?.innerHTML;
           if(!drawing('.lesson-title'))failed.push([id,'lesson icon']);
           const trailIcon=drawing('.protocol-trail h3');
@@ -316,6 +366,7 @@ async function check() {
       await page.keyboard.press('Enter');
       await ready('[data-lesson=dpp]');
       await expand('.evidence-level');
+      await click('.trail-route [data-trail-step="1"]');
       await find('[data-trail-inspect]').press('Enter');
       assert.equal(await find('.trail-reader select').inputValue(),'dppType');
       await open('/ofdm','.milestones');
@@ -455,12 +506,28 @@ async function check() {
       await click('.sample-wire .wire-raw>summary');
       await ready('.sample-wire[open] .wire-hex');
       await open('/fd','.discovery-reader');
+      const waits=()=>page.locator('.lab .readings dd').allTextContents();
+      assert.equal(await page.locator('.discovery-path li').count(),5);
+      assert.deepEqual(await waits(),['3 TU','60 TU','64.512 ms']);
+      await click('[data-brief="1"]');
+      assert.equal(await page.locator('.discovery-path li').count(),4);
+      assert.deepEqual(await waits(),['3 TU','60 TU','64.512 ms']);
+      await click('[data-brief="0"]');
+      await click('.lab [data-choice=mode][data-value="2"]');
+      assert.deepEqual(await waits(),['3 TU','0 TU','3.072 ms']);
+      assert.match(await find('.discovery-reader h3').innerText(),/40 TU.*UPR/);
+      await find('.lab [data-adjust=arrival]').fill('81');
+      assert.deepEqual(await waits(),['19 TU','0 TU','19.456 ms']);
+      assert.match(await find('.discovery-reader h3').innerText(),/100 TU.*Beacon/);
+      await click('.lab [data-reset]');
+      assert.deepEqual(await waits(),['3 TU','60 TU','64.512 ms']);
       await click('[data-jump-wire]');
       await click('.discovery-reader .wire-raw>summary');
       await click('[data-byte="27"]');
       assert.equal((await page.locator('.wire-bits b').allTextContents()).join(''),'00011000');
       await click('[data-tick="60"]');
       assert.match(await find('.discovery-reader h3').innerText(),/60 TU/);
+      assert.deepEqual(await waits(),['3 TU','60 TU','64.512 ms']);
       await click('[data-bit="11"]');
       assert.equal(await find('.wire-explain code').innerText(),'63 10');
       await click('[data-bit="6"]');
@@ -471,9 +538,20 @@ async function check() {
       await click('[data-reset]');
       assert.equal(await page.locator('[data-byte]').count(),50);
       await open('/upr','.discovery-reader');
+      assert.equal(await page.locator('.discovery-path li').count(),4);
+      assert.deepEqual(await waits(),['3 TU','0 TU','3.072 ms']);
+      assert.equal(await page.locator('.trail-seq .seq-row.msg').count(),2);
+      await click('.trail-route [data-trail-step="4"]');
+      assert.match(await find('.trail-detail').innerText(),/不必等下一次信标/);
+      await click('[data-trail-condition="0"]');
+      assert.equal(await page.locator('.trail-seq .seq-row.msg').count(),4);
+      await click('[data-trail-condition="1"]');
       await click('.discovery-reader .wire-raw>summary');
       await click('[data-byte="63"]');
       assert.equal(await find('.wire-explain code').innerText(),'00 0f ac 08');
+      await click('.wire-hint summary');
+      await click('[data-hint="0"]');
+      assert.match(await find('.wire-hint details[open]').innerText(),/无字节可查/);
       await click('[data-trace="1"]');
       assert.match(await find('.probe-evidence strong').innerText(),/20 TU → 40 TU → 60 TU → 80 TU/);
       await click('[data-trace="2"]');
@@ -493,10 +571,13 @@ async function check() {
         await click('[data-jump-trail]');
         await ready('.protocol-trail .trail-detail');
       };
+      // Inspect the relevant event explicitly, independently of the initial step.
+      const step=label=>page.locator('.trail-route [data-trail-step]').filter({hasText:label}).click();
       const selected=()=>find('.trail-reader select').inputValue();
       const detail=()=>find('.trail-detail').innerText();
       const takeaway=()=>find('.protocol-trail .case-takeaway').innerText();
       await enterTrail('rsn');
+      await step('M1');
       const roleIcons=()=>page.locator('.trail-stamp b svg').evaluateAll(nodes=>nodes.map(svg=>svg.innerHTML));
       const downlink=await roleIcons();
       assert.equal(downlink.length,2);
@@ -515,6 +596,7 @@ async function check() {
         return cell.top>=b.top&&cell.bottom<=b.bottom;
       }));
       await click('[data-trail-condition="1"]');
+      await step('等待超时');
       assert.match(await detail(),/未见 M4/);
       assert.equal(await page.locator('.interrupted[aria-pressed=true][aria-label*="异常"] svg').count(),1);
       assert.equal(await page.locator('.protocol-trail .field-position').count(),0);
@@ -523,6 +605,7 @@ async function check() {
       assert.equal((await page.locator('[data-trail-mode]').allInnerTexts()).join(','),'企业 802.1X,公共 OWE');
       await enterTrail('pmf');
       await click('[data-trail-condition="1"]');
+      await step('解除认证');
       await click('[data-trail-inspect]');
       assert.equal(await selected(),'mmie');
       await click('[data-trail-reset]');
@@ -530,24 +613,31 @@ async function check() {
       assert.equal(page.url(),url+'#features/pmf');
       await enterTrail('ampdu');
       await click('[data-trail-condition="2"]');
+      await step('找边界');
       await click('[data-trail-inspect]');
       assert.equal(await selected(),'crc1');
       assert.match(await detail(),/偏移 80/);
       await click('[data-trail-mode="2"]');
+      assert.equal(await find('.trail-route [aria-pressed=true]').getAttribute('data-trail-step'),'0');
+      await step('找边界');
       assert.equal(await selected(),'crc0');
       assert.match(await takeaway(),/补发 71 B/);
       await enterTrail('blockack');
       await click('[data-trail-mode="1"]');
+      await step('找位');
       await click('[data-trail-inspect]');
       assert.equal(await find('.trail-reader [aria-current=true]').getAttribute('data-byte'),'28');
       assert.equal(await page.locator('.trail-reader [data-branch^="seq-map0-"][open]').count(),1);
       assert.equal(await find('.trail-reader [data-pick][aria-pressed=true]').getAttribute('data-pick'),'map0-70');
       await enterTrail('ofdma');
       await click('[data-trail-condition="1"]');
+      await step('B 未发送');
       assert.match(await detail(),/未收到 Trigger/);
       await click('[data-trail-condition="2"]');
+      await step('HE TB · B');
       assert.match(await detail(),/FCS 错误/);
       await enterTrail('wpa3');
+      await step('终端提交');
       await click('[data-trail-inspect]');
       assert.equal(await selected(),'saeGroup');
       assert.match(await find('.trail-reader .decode-tree').innerText(),/SAE Message Type: Commit \(1\)/);
@@ -559,6 +649,7 @@ async function check() {
       assert.equal(await selected(),'confirm');
       assert.match(await find('.trail-reader .decode-note:visible').innerText(),/32 字节/);
       await enterTrail('mu');
+      await step('压缩反馈');
       assert.match(await detail(),/25 dB/);
       await click('[data-trail-inspect]');
       await click('.trail-reader [data-pick="angles-1"]');
@@ -579,6 +670,7 @@ async function check() {
       assert.match(await takeaway(),/数据经链路 0/);
       await enterTrail('bss');
       await click('[data-trail-condition="2"]');
+      await step('提交能力');
       assert.match(await detail(),/缺基本速率/);
       await click('[data-trail-move="1"]');
       assert.match(await detail(),/状态 18/);
@@ -590,6 +682,7 @@ async function check() {
       await expand('.evidence-level');
       await click('[data-jump-trail]');
       await click('[data-trail-mode="1"]');
+      await step('FT 请求');
       assert.match(await detail(),/经 DS/);
       await click('[data-trail-condition="2"]');
       assert.match(await takeaway(),/79 ms/);
@@ -603,16 +696,20 @@ async function check() {
       }
       await enterTrail('twt');
       await click('[data-trail-mode="2"]');
+      await step('下行');
       await click('[data-trail-inspect]');
       assert.equal(await selected(),'qos');
       assert.match(await detail(),/More Data 为 1/);
       await click('[data-trail-condition="2"]');
+      await step('超时');
       assert.equal(await page.locator('.trail-reader').count(),0);
       await click('[data-trail-mode="4"]');
       assert.equal(await selected(),'info');
       // RNR: the discovery sequence lives in the main lab and follows the element toggle.
       await open('/rnr','.trail-seq');
       assert.equal(await page.locator('.trail-seq .seq-row').count(),3);
+      assert.match(await page.locator('.trail-seq [data-choice=cue][aria-pressed=true]').innerText(),/5 GHz 信标/);
+      await click('.trail-seq [data-choice=cue][data-value="1"]');
       assert.match(await page.locator('.trail-seq [data-choice=cue][aria-pressed=true]').innerText(),/RNR 提示/);
       assert.match(await page.locator('.trail-seq .seq-row.note').innerText(),/不同名/);
       await click('.lab [data-choice=ssid][data-value="1"]');
@@ -624,6 +721,7 @@ async function check() {
       await enterTrail('csa');
       assert.equal(await page.locator('[data-trail-mode]').count(),0);
       await enterTrail('band5');
+      await step('宣布切换');
       await click('[data-trail-inspect]');
       assert.equal(await selected(),'width');
       await enterTrail('csma');
@@ -643,6 +741,7 @@ async function check() {
       assert.match(await detail(),/3.2 μs/);
       await enterTrail('throughput');
       await click('[data-trail-condition="2"]');
+      await step('累积队列');
       assert.match(await detail(),/1625000 B/);
       await enterTrail('mapc');
       assert.equal((await page.locator('[data-trail-mode]').allInnerTexts()).join(','),'协调分时,协调复用');
@@ -653,7 +752,22 @@ async function check() {
     const mobile=await browser.newPage({offline:true,isMobile:true,hasTouch:true,reducedMotion:'reduce',viewport:{width:390,height:844}});
     mobile.on('pageerror',e=>errors.push(e.message));
     mobile.setDefaultTimeout(6500);
+    await checkCsaStart(mobile,true);
     await checkTrailPosition(mobile,true);
+    await mobile.goto(url+'#features/upr');
+    await mobile.locator('[data-brief="0"]').tap();
+    assert.equal(await mobile.locator('.discovery-path li').count(),5);
+    await mobile.locator('[data-brief="1"]').tap();
+    assert.equal(await mobile.locator('.discovery-path li').count(),4);
+    await mobile.locator('.experiment-level>summary').tap();
+    await mobile.locator('.lab [data-choice=mode][data-value="1"]').tap();
+    assert.deepEqual(await mobile.locator('.lab .readings dd').allTextContents(),['3 TU','60 TU','64.512 ms']);
+    await mobile.locator('.lab [data-choice=mode][data-value="2"]').tap();
+    assert.deepEqual(await mobile.locator('.lab .readings dd').allTextContents(),['3 TU','0 TU','3.072 ms']);
+    await mobile.locator('.evidence-level>summary').tap();
+    await mobile.locator('.trail-route [data-trail-step="4"]').tap();
+    await mobile.locator('.protocol-trail .case-takeaway a[href="#features/bss"]').tap();
+    await mobile.locator('[data-lesson=bss]').waitFor();
     await mobile.goto(url+'#features');
     await mobile.locator('.search-btn').tap();
     await mobile.locator('.search-field input').fill('网速慢');
@@ -696,6 +810,7 @@ async function check() {
     await mobile.locator('[data-lesson=mesh] [data-brief="2"]').tap();
     assert.match(await mobile.locator('.brief-feedback').innerText(),/4 毫秒/);
     await mobile.locator('.evidence-level>summary').tap();
+    await mobile.locator('.trail-route [data-trail-step="1"]').tap();
     await mobile.locator('[data-trail-inspect]').tap();
     assert.equal(await mobile.locator('.trail-reader select').inputValue(),'ra');
     await mobile.locator('.lesson-nav a').last().tap();

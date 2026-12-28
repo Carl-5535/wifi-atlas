@@ -3,7 +3,7 @@ function matrixTrail(mode,condition=0) {
   const refs={'MIMO · 空间复用与分集':'https://www.mathworks.com/help/comm/ug/what-is-mimo.html','Linux 6.12 · MCS 表':wlanSource+'#L1979-L2029'};
   if(mode===2){
     const limited=condition===1,actual=condition===0?2:1;
-    return {modes,conditions:['双流发送','接收只支持一流','双流能力但降流'],condition,start:1,
+    return {modes,conditions:['双流发送','接收只支持一流','双流能力但降流'],condition,
       scope:'5 GHz · VHT 单用户。用下行观察流数，假定不使用 STBC。',
       figure:trailReadings([['AP 发送上限','2 流'],['终端接收上限',limited?'1 流':'2 流'],['本包',actual+' 流']]),
       steps:[s('发送能力','AP → 终端','Tx Map · fa ff','每流两位，最低两组均为 2，AP 可发两流。',capabilityFrame(1,0),'tx'),
@@ -28,7 +28,7 @@ function matrixTrail(mode,condition=0) {
     s('输入','两路同时发送','x₁ = 1 · x₂ = −1','实数窄带示例。第一行信道为 [1, 1]，第二行为 [1, '+h+']。两行各给出一个观测方程。'),
     s('叠加','两条接收链','y = '+readings,`y₁ = 1 − 1 = 0。y₂ = 1 − (${h}) + ${noise} = ${f(y2)}。两行系数行列式为 ${f(det)}。`),
     s('分离','解线性方程',value,det?`先算 x₂ = (y₂ − y₁) / ${f(det)}，再算 x₁ = y₁ − x₂。${noise?'第二路仅加 0.2 的扰动，恢复的幅度就发生明显偏差。':'恢复出发送的两个值。'}`:'两个方程完全相同。多组输入都能得到同一观测，不能硬拆成两流。',null,'',weak)];
-  return {modes,conditions:single?['单天线','深衰落','接收分集']:['方向可分','两行相同','近似相关加噪'],condition,steps,refs,start:1,calculation:true,
+  return {modes,conditions:single?['单天线','深衰落','接收分集']:['方向可分','两行相同','近似相关加噪'],condition,steps,refs,calculation:true,
     scope:'在一个子载波上观察一次收发。幅度为无量纲示例值。',det,x1,x2,
     figure:trailReadings([['发送',single?'1':'1 / −1'],['收到',readings],['接收结果',value]]),
     result:single?'再多一条接收链也不一定增加独立流数。':'系数相同会丢失独立方程。系数接近时，解出来的幅度更容易受噪声影响。',
@@ -53,7 +53,7 @@ function rateTrail(mode,condition=0) {
     const fast=phyRate({...config,mcs:7}).mbps,slow=phyRate(config).mbps;
     const successes=[19,12,8][condition],rssi=[-53,-66,-74][condition];
     const score=fast*successes/20,backup=slow*19/20,useFast=score>backup;
-    return {...base,conditions:['高信噪比','开始重试','信号较弱'],calculation:true,start:1,score,backup,
+    return {...base,conditions:['高信噪比','开始重试','信号较弱'],calculation:true,score,backup,
       scope:'20 MHz · 单流 · GI 0.8 μs。两档各试 20 次。成功次数和功率为设定的观测值。',
       figure:trailReadings([['SNR',rssi+92+' dB'],['MCS 7 评分',score.toFixed(1)+' Mbps'],['MCS 4 评分',backup.toFixed(1)+' Mbps']]),
       steps:[s('读功率','终端日志',rssi+' dBm',`噪声底 −92 dBm。SNR = ${rssi} − (−92) = ${rssi+92} dB。仅记录背景，不按固定阈值决定档位。`),
@@ -66,7 +66,7 @@ function rateTrail(mode,condition=0) {
   if(mode===3){
     const wired=[1000,100,100][condition],wireless=320,offered=240,cap=Math.min(wired,wireless),good=Math.min(offered,cap);
     const buffer=condition===2?125000:2000000,excess=(offered-good)*100000/8,queue=Math.min(buffer,excess),discard=excess-queue,delay=queue*8/(cap*1000);
-    return {...base,conditions:['千兆上联','百兆上联','百兆小缓存'],calculation:true,start:1,queue,delay,discard,
+    return {...base,conditions:['千兆上联','百兆上联','百兆小缓存'],calculation:true,queue,delay,discard,
       scope:'独立下载模型。起始空队列，持续 100 ms，以应用层等效速率计。1 MB = 10⁶ B。',
       figure:trailReadings([['送达速率',good+' Mbps'],['末尾积压',queue/1e6+' MB'],['排队等待',delay+' ms']]),
       steps:[s('比较上限','下载路径','上联 '+wired+' Mbps',`发送需求 240 Mbps，无线可交付 320 Mbps。端到端速率取 min(240, 320, ${wired}) = ${good} Mbps。`),
@@ -79,7 +79,7 @@ function rateTrail(mode,condition=0) {
   const giIndex=mode?0:condition,gi=guardTimes[giIndex],rate=phyRate({...config,gi}),size=mode?[85,86,1500][condition]:1500;
   const bits=16+size*8+6,count=Math.ceil(bits/rate.data),unused=count*rate.data-bits,time=count*rate.symbol;
   const packet=heMetadata(giIndex);
-  return {...base,conditions:mode?['85 B','86 B','1500 B']:['0.8 μs · 2×','1.6 μs · 2×','3.2 μs · 4×'],count,unused,time,start:0,
+  return {...base,conditions:mode?['85 B','86 B','1500 B']:['0.8 μs · 2×','1.6 μs · 2×','3.2 μs · 4×'],count,unused,time,
     scope:'HE SU · 20 MHz · 单流 MCS 4。先读接收元数据，再算符号预算。',
     figure:trailReadings([['每符号',rate.data+' bit'],['理论 PHY',rate.mbps.toFixed(2)+' Mbps'],['整符号预算',time.toFixed(1)+' μs']]),
     steps:[s('读元数据','Radiotap · HE',gi+' μs GI','先查 Known，再读 Data 5。LTF 倍数用于训练，数据符号时长单独计算。此处展示接收端的描述格式。',packet,mode?'mcs':'timing'),
@@ -90,7 +90,7 @@ function rateTrail(mode,condition=0) {
     limit:'只算单编码器的整符号预算，不拆分前后 FEC 填充，不含前导、包扩展、争用与确认。元数据为合成片段。'};
 }
 function coordinationTrail(mode,condition=0) {
-  const s=trailStep,base={modes:['协调分时','协调复用','尾时延'],condition,calculation:true,start:1,
+  const s=trailStep,base={modes:['协调分时','协调复用','尾时延'],condition,calculation:true,
     refs:{'IEEE TGbn · 工作组进展':'https://www.ieee802.org/11/Reports/tgbn_update.htm','Co-TDMA 讨论':'https://www.ieee802.org/11/email/stds-802-11-tgbn/msg00735.html','项目范围':'https://www.ieee802.org/11/PARs/P802.11bn_PAR.pdf'}};
   if(mode===2) {
     const lost=condition===2?3:0,q=tailModel(condition!==0,lost),failed=lost+q.late;

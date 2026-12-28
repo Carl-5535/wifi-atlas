@@ -168,6 +168,7 @@
 .psc-chips button[aria-pressed=true]{background:#22766a;border-color:#1d6a5f;color:white}
 .psc-chips button:disabled{opacity:.45;border-style:dashed;cursor:not-allowed}
 .psc-index .studio-hint{margin:7px 0 0}
+.listen-marker.wait-beacon{background:#e9772221;border-left:0}
 .listen-marker{position:absolute;bottom:0;height:100%;border-left:2px dashed #20766a;background:#20816d1c;pointer-events:none}
 .switch-bands{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}
 .switch-bands>div{padding:12px 8px;border:1px dashed #cbd0c6;border-radius:7px;display:grid;gap:4px;color:#626761;background:#fafaf8;font-size:13px}

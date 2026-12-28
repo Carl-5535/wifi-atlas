@@ -8,7 +8,7 @@ function cckSymbol(bits,odd) {
 }
 function spreadTrail(mode,condition=0) {
   const s=trailStep,modes=['DSSS 解扩','5.5 Mbps CCK','11 Mbps CCK'];
-  const common={modes,condition,calculation:true,refs:modulationRefs,start:1};
+  const common={modes,condition,calculation:true,refs:modulationRefs};
   if(!mode) {
     const ref=[1,-1,1,1,-1,1,1,1,-1,-1,-1],sign=condition===1?1:-1;
     const received=ref.map((_,i)=>sign*(ref[i-(condition===2?1:0)]||0));
@@ -53,7 +53,7 @@ function leakageTrail(mode,condition=1) {
     return `<div><span>${v.toFixed(1)}</span><div><i style="height:${v}%"></i></div><b>${k>0?'+':''}${k}</b></div>`;
   }).join('');
   const s=trailStep;
-  return {modes:['矩形观察窗','周期 Hann 窗'],conditions:['无频偏','偏 1/4 格','偏半格'],condition,calculation:true,power,start:1,
+  return {modes:['矩形观察窗','周期 Hann 窗'],conditions:['无频偏','偏 1/4 格','偏半格'],condition,calculation:true,power,
     scope:'20 MHz · 64 点单音实验，横轴为相对频格，纵轴为各格功率占比（%）。',
     figure:`<div class="trail-bins">${bars}</div>`,
     steps:[s('定频格','单个有效符号','312.5 kHz','采样率 20 MHz 除以 64。有效时长为 3.2 μs。相对频格 0 指选中的数据载波，并非实际直流载波。'),
@@ -80,7 +80,7 @@ function evmTrail(mode,condition=1) {
     ${dots}<circle cx="211" cy="94" r="7" fill="none" stroke="#127462" stroke-width="2"/>
     <path d="M211 94L${rx} ${ry}" stroke="#b43c0c" stroke-width="2"/><circle cx="${rx}" cy="${ry}" r="4" fill="#b43c0c"/>
     <text x="9" y="39" fill="#127462">○ 参考点</text><text x="9" y="62" fill="#b43c0c">● 接收点</text><text x="9" y="85" fill="#626461">┄ 边界</text></svg>`;
-  return {modes:levels.map(v=>v+'-QAM'),conditions:['无偏转','偏转 2°','偏转 5°'],condition,calculation:true,margin,evm,wrong,start:1,
+  return {modes:levels.map(v=>v+'-QAM'),conditions:['无偏转','偏转 2°','偏转 5°'],condition,calculation:true,margin,evm,wrong,
     scope:'比较同一相位误差。图放大右上角 4 × 4 个参考点，各图按自身格距放大。',
     figure:chart+trailReadings([['半格距离',f(margin)],['整图 RMS EVM',evm.toFixed(2)+'%'],['角点判决',wrong?'越界':'正确']]),
     steps:[s('归一化','等概率方形星座',Math.log2(m)+' bit / 点',`每轴取奇数 ±1 到 ±${edge}，平均功率为 2 × (${m} − 1) / 3。各坐标除以其平方根 ${f(scale)}，半格距离变为 ${f(margin)}。`),

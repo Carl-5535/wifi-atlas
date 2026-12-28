@@ -4,8 +4,8 @@ let labState = {};
 function choices(key,label,items,initial=0) {
   return `<div class="choice-row" role="group" aria-label="${label}"><b>${label}</b><div>${items.map((v,i)=>`<button type="button" data-choice="${key}" data-value="${i}" aria-pressed="${pick(key,initial)===i}">${v}</button>`).join('')}</div></div>`;
 }
-function flow(items,active) {
-  return `<div class="steps">${items.map((item,i)=>`${i?icon('right',16):''}<span class="${i===active?'on':''}">${item}</span>`).join('')}</div>`;
+function flow(items) {
+  return `<div class="steps">${items.map((item,i)=>`${i?icon('right',16):''}<span>${item}</span>`).join('')}</div>`;
 }
 function metrics(...list) {
   return `<dl class="readings">${list.map(([label,v])=>`<div><dt>${label}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
@@ -73,13 +73,16 @@ function discoveryLab(id) {
       enabled?`同一台路由器的 5 GHz BSS 在信标里通告自己的 6 GHz BSS，终端从中读到主信道 37。${same?'Same SSID 位为 1。':'两网名称不同，Same SSID 位为 0，仍然可以通告。'}这条提示还不代表已经关联。`:'这帧没有携带目标信道。终端仍可能通过 PSC 扫描或带内帧发现目标，单帧缺失也不能证明所有信标都没有 RNR。');
   }
   const start = id==='fd'?1:2;
-  const {mode,step,ticks:entries}=discoverySchedule(id,labState);
-  const label = ['Beacon','FILS Discovery','UPR'][mode];
-  const plot = `<div class="time-diagram"><div class="scope-line"><span>${mode?label+' + Beacon':'仅 Beacon'}</span><span>1 TU = 1.024 ms</span></div><div class="time-strip">${entries.map(t=>`<i style="left:calc((100% - 26px) * ${t/100})" class="${t%100?'pulse p'+mode:'beacon'}"><small>${t}</small><button data-tick="${t}" aria-label="查看 ${t} TU 的 ${t%100?label:'Beacon'}"></button></i>`).join('')}</div><p>点选帧查看下方字节 · 信标周期 100 TU</p></div>`;
-  return experiment('观察两次信标之间的发现帧',
-    choices('mode','带内辅助',['仅信标','FILS Discovery','UPR'],start)+(mode?choices('interval','示意间隔',['10 TU','20 TU'],1):''),
-    plot+metrics(['额外帧数',entries.length-2],['图中最大间隔',(step*1.024).toFixed(2)+' ms']),
-    ['仅按图中的信标节奏发送，没有额外发现帧。能否这样配置要结合部署条件判断。','橙色短线代表精简的发现帧。缩短间隔会增加发送次数，缩短理想情况下等待下一帧的时间。','橙色高线代表主动广播的探测响应。相同间隔下，携带更多信息通常也需要更多空口时间。'][mode]+' 此处假设均匀排布，实际发送受争用与实现影响。');
+  const {mode,step,ticks:entries,arrival,next,ready,first}=discoverySchedule(id,labState);
+  const label = ['Beacon','FD','UPR'][mode];
+  const plot = `<div class="time-diagram"><div class="scope-line"><span>${mode?label+' 每 '+step+' TU':'仅信标'}</span><span>信标每 100 TU</span></div><div class="time-strip">${entries.map(t=>`<i style="left:calc((100% - 26px) * ${t/100})" class="${t%100?'pulse p'+mode:'beacon'}"><small>${t}</small><button data-tick="${t}" aria-label="查看 ${t} TU 的 ${t%100?label:'Beacon'}"></button></i>`).join('')}</div><p>点选帧查看字段，不改变等待时间。</p></div>`;
+  const result=first==='fd'?`${next} TU 先听到短提示。还缺完整安全信息，再等 ${ready-next} TU，从 ${ready} TU 的信标补齐。`
+    :first==='upr'?`${next} TU 的广播探测响应已带齐接入信息，无需等到 100 TU 的信标。`
+    :`${next} TU 先听到的就是信标，直接用这份信息核对接入条件。`;
+  return experiment('等多久才能开始认证？',
+    choices('mode','广播方式',['仅信标','FILS Discovery','UPR'],start)+(mode?choices('interval','示意间隔',['10 TU','20 TU'],1):''),
+    plot+metrics(['等到第一帧',(next-arrival)+' TU'],['再等信标',(ready-next)+' TU'],['合计等待',((ready-arrival)*1.024).toFixed(3)+' ms']),
+    result+' 只计算等到帧起点的时间，不含收帧、认证和关联。');
 }
 function channelScenario() {
   const loads = [[71,22,48],[15,81,36],[40,62,16]][pick('busy',0)];
@@ -111,7 +114,7 @@ function networkLab(id) {
     return experiment('宽信道也要检查 DFS',
       choices('plan','主信道与带宽',['36 · 80 MHz','36 · 160 MHz','52 · 80 MHz'],1)+(dfs?choices('radar','示例情境',['检查通过','发现雷达']):''),
       cells(range,i=>range[i]>=52)+`<p class="figure-note">橙色为示例监管域中需要 DFS 的子信道</p>`+
-      flow(dfs?['检查频块','CAC',radar?'停止使用':'允许发射',radar?'重新选频':'持续监测']:['检查频块','无需 DFS 等待','按规则启动'],dfs?2:1),
+      flow(dfs?['检查频块','CAC',radar?'停止使用':'允许发射',radar?'重新选频':'持续监测']:['检查频块','无需 DFS 等待','按规则启动']),
       dfs?'此例中 52 至 64 涉及 DFS。即使主信道为 36，160 MHz 频块也覆盖这些频率。'+(radar?'相关频率需遵循禁用期要求。':'CAC 通过后仍要监测雷达。'):'在此例中 36 至 48 不涉及 DFS。不同地区的可用频率与约束不同，请以本地监管域为准。');
   }
   const policy=pick('policy',2);
@@ -127,7 +130,7 @@ function securityLab(id) {
     const ap=pick('ap',2), client=pick('client',1);
     const blocked=ap===2&&!client;
     return experiment('管理帧保护与终端兼容性',choices('ap','接入点策略',['关闭','可选','必需'],2)+choices('client','终端支持 PMF',['否','是'],1),
-      flow(['终端 '+(client?'支持':'不支持'),'MFPC = '+Number(ap>0),'MFPR = '+Number(ap===2),blocked?'拒绝接入':client&&ap?'启用 PMF':'不启用 PMF'],3),
+      flow(['终端 '+(client?'支持':'不支持'),'MFPC = '+Number(ap>0),'MFPR = '+Number(ap===2),blocked?'拒绝接入':client&&ap?'启用 PMF':'不启用 PMF']),
       blocked?'接入点要求 PMF。旧终端缺少这项能力，即使凭据正确也不能满足该条件。':'这里只看 PMF 的影响。'+(ap===2?'双方满足必需保护的条件。':'以 2.4 或 5 GHz 上的 WPA2 网络为例。6 GHz 必须启用 PMF。'));
   }
   if(id==='rsn') {
@@ -144,7 +147,7 @@ function securityLab(id) {
   const valid=!band||method===1;
   return experiment('比较个人网络的接入流程',
     choices('band','工作频段',['2.4 / 5 GHz','6 GHz'],start)+choices('auth','认证方式',['WPA2-PSK','WPA3-SAE','过渡模式'],start),
-    flow(method===1?['SAE Commit','SAE Confirm','关联','四次握手']:['开放系统认证','关联','四次握手'],method===1?0:2)+
+    flow(method===1?['SAE Commit','SAE Confirm','关联','四次握手']:['开放系统认证','关联','四次握手'])+
     metrics(['示例 AKM',method===1?'SAE':method===2?'PSK / SAE':'PSK'],['频段检查',valid?'匹配':'不适用']),
     valid?(method===1?'SAE 在关联前完成，随后仍需四次握手。使用 6 GHz 时需支持 H2E，并要求 PMF。':'图中展示 PSK 路径。开放系统认证是早期管理帧步骤，数据依然由协商出的套件保护。'):'上图展示所选模式的 PSK 路径。6 GHz 个人口令网络不能使用 WPA2-PSK 或 WPA2/WPA3 过渡模式，请选择 WPA3-SAE。');
 }
@@ -163,7 +166,7 @@ function streamsLab(id) {
   const n=mode===0||!limit?1:2;
   const targets=mode===2&&limit?2:1;
   return experiment('区分天线、空间流和用户',choices('streams','传输方式',['SISO','SU-MIMO','MU-MIMO'],initial)+choices('limit','可分离空间维度',['1','2'],1),
-    flow([mode?'两根发射天线':'单根发射天线',n+' 条空间流',targets===2?'终端 A + B':'终端 A'],1)+metrics(['并行空间流',n],['同时服务终端',targets]),
+    flow([mode?'两根发射天线':'单根发射天线',n+' 条空间流',targets===2?'终端 A + B':'终端 A'])+metrics(['并行空间流',n],['同时服务终端',targets]),
     mode===0?'单天线只使用一条流。':!limit?'本例只有一个可用空间维度，两根天线也无法分离两条独立数据流。':mode===1?'同一个终端同时接收两条流。两端都要具备所需的天线与处理能力。':'两台终端各接收一条流，在相同的时频资源中复用空间。');
 }
 function modulationLab(id) {
@@ -204,7 +207,7 @@ function schedulingLab(id) {
   }
   const sync=pick('sync',0);
   return experiment('相邻接入点共用信道',choices('sync','调度',['独立安排','协调时隙']),
-    bars([['AP A',50,'时隙 1',true],['AP B',50,sync?'时隙 2':'时隙 1',!sync]])+flow(sync?['时隙 1 · A','时隙 2 · B']:['时隙 1 · A + B','时隙 2 · 空闲'],0),
+    bars([['AP A',50,'时隙 1',true],['AP B',50,sync?'时隙 2':'时隙 1',!sync]])+flow(sync?['时隙 1 · A','时隙 2 · B']:['时隙 1 · A + B','时隙 2 · 空闲']),
     sync?'两个接入点错开示意发送时隙，减少边缘终端同时受到两路信号影响的机会。':'两个接入点的发送时刻可能重叠。这里仅说明协调思路，不代表最终标准的调度算法。');
 }
 function contextLab(id) {
@@ -252,7 +255,7 @@ function ftmLab() {
 }
 // The last Beacon is already on the new channel. Count 0 is a separate announcement.
 function csaState() {
-  const phase=pick('phase',1), mode=pick('mode',1);
+  const phase=pick('phase',0), mode=pick('mode',1);
   const target=[44,48][pick('target',0)], anytime=pick('anytime',0);
   const counts=anytime?[null,0,null]:[null,3,2,1,null];
   const count=counts[phase], last=counts.length-1;
