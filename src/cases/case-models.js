@@ -1,19 +1,22 @@
 // Each case returns a complete worked example. Controls are local to the
 // lesson. The numeric models can be verified without DOM or network access.
 const caseIndex={
-  roam:['漫游断音','802.11k/v/r 切换时序','Neighbor Report BTM FT 漫游断音 802.11k 802.11v 802.11r'],
+  roam:['漫游断音','漫游中断会耗尽语音缓冲吗？','Neighbor Report BTM FT 漫游断音 802.11k 802.11v 802.11r'],
   csma:['业务优先级','WMM、EDCA 与 TXOP','WMM EDCA TXOP AC_VO AC_VI AC_BE AC_BK 访问类别 语音优先'],
   bss:['发现与接入','扫描、认证与关联','主动扫描 被动扫描 关联 能力协商 探测请求 Probe Request Association'],
   acs:['密集部署','BSS 着色与空间复用','BSS Color Coloring OBSS_PD OBSS PD 同频干扰 空间复用'],
-  mcs:['信号与速率','RSSI、信噪比与速率自适应','RSSI SNR SINR 速率自适应 信噪比 噪声'],
-  mu:['空间复用','波束成形与信道探测','Beamforming sounding NDP NDPA 信道探测 波束成形'],
+  mcs:['信号与速率','按信噪比选起点，按重试回退','RSSI SNR SINR 速率自适应 信噪比 噪声'],
+  mu:['空间复用','多发几帧能抵消探测开销？','Beamforming sounding NDP NDPA 信道探测 波束成形'],
   ofdma:['上行调度','触发帧与上行传输','Trigger Frame HE TB PPDU 触发帧 上行调度'],
   wide:['频率选择','信道打孔与可用带宽','Preamble Puncturing 打孔 前导码穿孔 Disabled Subchannel Bitmap'],
   twt:['待机耗电','省电方式对照 · TIM、DTIM 与 U-APSD','传统省电模式 TIM DTIM PS-Poll U-APSD UAPSD 待机耗电 缓存'],
-  rsn:['接入方式','802.1X、EAP、OWE 与四次握手','企业网 公共网络 802.1X EAP EAPOL OWE 四次握手 4-way handshake'],
+  rsn:['接入方式','四种网络的身份与加密条件','企业网 公共网络 802.1X EAP EAPOL OWE 四次握手 4-way handshake'],
   mlo:['双频并发','STR、NSTR 与 EMLSR','STR NSTR EMLSR 多链路选择 链路切换'],
   uhr:['尾部时延','P95、P99 与丢包','P95 P99 尾部时延 长尾 丢包 视频卡顿']
 };
+function separateCase(id){
+  return ['bss','ofdma','uhr'].includes(id)?null:caseIndex[id];
+}
 const acSettings=[
   ['BE',3,4,10,0,'普通数据'],['BK',7,4,10,0,'后台'],['VI',2,3,4,94,'视频'],['VO',2,2,3,47,'语音']
 ];
@@ -190,7 +193,7 @@ function makeCase(id,s,controls) {
     const response=choose('feedback','探测反馈',['完整','缺少 B','反馈已过期']);
     const batch=[1,4,10][choose('frames','每轮数据帧数',['1','4','10'],1)];
     const concurrent=!response,cost=200+batch*(concurrent?300:500),base=batch*500;
-    return {intro:'下行显式波束成形利用终端测得的信道状态调整发射权重。这个例子比较向 A、B 发送同一批数据时，信道探测开销能否被后续并发节省的时间抵消。',
+    return {intro:'假设两台手机的信道可分，且探测要花 200 μs。比较向 A、B 发送同一批数据时，信道探测开销能否被后续并发节省的时间抵消。',
       stages:[['NDPA','通知','AP 通过空数据包公告列出参与探测的终端。先核对双方通告的波束成形与反馈能力。'],
         ['NDP','训练','空数据包只提供物理层训练，不承载用户数据。接收端根据训练字段估计信道。'],
         ['反馈',response===1?'B 缺失':response?'已过期':'可用','终端回传压缩的波束成形信息。根据信道和时序，AP 还可能需要轮询其他终端。'],
@@ -240,7 +243,7 @@ function makeCase(id,s,controls) {
       ['消息 3','AP → STA','AP 确认协商，交付受保护的组密钥等信息。终端检查消息后处理密钥。'],
       ['消息 4',failure?'未收到':'STA → AP',failure?'假设 AP 等不到最后确认。可能重试或断开，单侧抓包缺一帧也可能是漏收。':'终端确认收到。还需查看后续受保护数据，才能确认业务已通。']);
     else stages.push(['数据',failure?'未见响应':'可收发','未启用 802.11 数据加密。应用层仍可独立使用加密连接。']);
-    return {intro:'开放系统认证、身份认证和四次握手承担不同任务。切换场景，点选步骤检查哪些消息会出现。',stages,
+    return {intro:'用同一个 5 GHz 场景对比四种接入要求。上方的收发过程单独核对企业和 OWE 报文。',stages,
       stats:[['链路层加密',protectedLink?'协商启用':'无'],['四次握手',!protectedLink?'不使用':failure?'待确认':'完成'],['接入结果',failure?'未证实':'示例连通']],
       formula:before,
       note:'企业示例选择支持密钥派生的 EAP 方法。OWE 能给无线链路加密，无法单独证明热点身份。只看到 SSID、EAP 成功或关联成功，都不能推断后续数据已经成功交付。',

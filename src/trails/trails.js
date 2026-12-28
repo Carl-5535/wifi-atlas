@@ -5,7 +5,7 @@ const trailIndex={
   psc:['从扫描清单到目标信标',scanTrail,0],band6:['从低频段找到 6 GHz',bandTrail,0],
   upr:['一份响应里能读到什么？',scanTrail,1],fd:['短提示还缺什么？',scanTrail,2],
   ftm:['从四个时刻算距离',rangeTrail,0],
-  csa:['切换公告与新信道',switchTrail,0],dfs:['雷达事件与信道回退',switchTrail,1],band5:['换频后的工作带宽',switchTrail,2],
+  csa:['切换公告与新信道',switchTrail,0],dfs:['从雷达检测记录到换台信标',switchTrail,1],band5:['换频后的工作带宽',switchTrail,2],
   dual:['同名网络的接入选择',identityTrail,0],mbssid:['跨两个周期还原配置',identityTrail,1],
   bond:['辅助信道忙时怎样发送',widthTrail,0],wide:['宽度变化与实际发送',widthTrail,1],
   bw320:['从位图数可用频块',widthTrail,2],mru:['分配索引与用户归属',widthTrail,3],
@@ -27,7 +27,7 @@ const trailIndex={
   blockack:['窗口与多 TID 确认',ackTrail,0],
   ofdma:['上行触发与确认',scheduleTrail,0,[0,2]],mu:['探测反馈与用户分流',scheduleTrail,3,[1,3]],
   mlo:['从建链到链路切换',multiLinkTrail,0],
-  bss:['双方能力如何取交集',associationTrail,0],roam:['从邻居建议到 FT',handoffTrail,0],
+  bss:['扫描、关联与能力协商',associationTrail,0],roam:['从邻居建议到 FT',handoffTrail,0],
   ...Object.fromEntries(Object.entries(extraLessons).map(([id,p])=>[id,[p.heading,(_,c)=>lessonProcess(p,c),0]]))
 };
 const trailKeywords={
@@ -75,7 +75,7 @@ function trailChoices(name,items,picked,id) {
   const indices=[...items.keys()];
   const shown=name==='mode'?(trailIndex[id][3]??indices.filter(i=>trailOffers(id,i))):indices;
   if(shown.length<2)return '';
-  return `<div class="wire-flags" role="group" aria-label="${name==='mode'?'过程选择':'对照条件'}">${shown.map(i=>`<button data-trail-${name}="${i}" aria-pressed="${i===picked}">${items[i]}</button>`).join('')}</div>`;
+  return `<div class="wire-flags" role="group" aria-label="${name==='mode'?'过程选择':name==='budget'?'计算参数':'对照条件'}">${shown.map(i=>`<button data-trail-${name}="${i}" aria-pressed="${i===picked}">${items[i]}</button>`).join('')}</div>`;
 }
 // Only named radio endpoints get device graphics. Arrows also occur in
 // calculations (for example c0 → c7), where the whole label stays intact.
@@ -138,6 +138,19 @@ function trailButton(step,i,trail) {
   return `<button data-trail-step="${i}" aria-pressed="${trail.index===i}" ${warning}>
     <span>${icon(trailStepIcon(step,trail.calculation),15)}${number}</span>${step.label}</button>`;
 }
+// Extend the same walkthrough with a timing budget. No second scenario selector.
+function trailBudget(id,t,state){
+  const scan=id==='bss';
+  if(!scan&&!(id==='ofdma'&&t.mode===0))return '';
+  const example=studyCase(id,scan?{scan:1-t.mode,station:t.condition,silent:state.budget}:
+    {miss:t.condition,payload:state.budget});
+  const {label,labels,value}=example.controls.at(-1);
+  const note=scan?example.stages[0][2]+' 下方从成功收到的发现帧所在轮次开始核对。':
+    '每台各用一个 106-tone RU，单流 MCS 1。载荷用于估算时长，报文仍使用短样例。';
+  const summary=scan?example.stats.slice(0,2):example.stats.slice(1);
+  return '<div class="trail-budget"><b>'+label+'</b>'+trailChoices('budget',labels,value)+
+    trailReadings(summary)+'<p>'+note+'</p><details><summary>展开时间计算和假设</summary><p>'+example.formula+' '+example.note+'</p>'+caseSources(example.sources)+'</details></div>';
+}
 function trailView(id,state) {
   const t=trailModel(id,state),{active:a,index,steps,mode}=t;
   const frame=a.frame,show=state.inspect&&frame;
@@ -148,6 +161,7 @@ function trailView(id,state) {
     <p class="wire-note">独立合成示例 · ${t.scope}</p>
     ${t.story?`<p class="wire-story"><b>主线</b>${t.story}</p>`:''}
     <div class="trail-options">${trailChoices('mode',t.modes,mode,id)}${trailChoices('condition',t.conditions,t.condition)}</div>
+    ${trailBudget(id,t,state)}
     <div class="trail-canvas">
       ${t.seq?trailSequence(t):''}
       ${t.ledger?`<div class="ledger-title"><b>${t.figure}</b><small>点选步骤${steps.some(s=>s.frame)?' · '+icon('field',14)+' 可查报文':''}</small></div>`:t.figure}
@@ -171,6 +185,7 @@ function trailView(id,state) {
     <p class="wire-note">${t.limit}</p>${t.basis?`<p class="wire-note"><b>查阅依据</b>　${t.basis}</p>`:''}${caseSources(t.refs)}`;
 }
 function handleTrail(root,el,keyboard) {
+  const expanded=root.querySelector('.trail-budget details[open]');
   const host=root.querySelector('.protocol-trail'),d=el.dataset,id=root.dataset.lesson;
   if ('jumpTrail' in d) {
     host.focus({preventScroll:true});
@@ -188,6 +203,9 @@ function handleTrail(root,el,keyboard) {
   else if ('trailInspect' in d) {
     s.inspect=!s.inspect;
     target='[data-trail-inspect]';
+  } else if('trailBudget' in d){
+    s.budget=Number(d.trailBudget);
+    target='[data-trail-budget][aria-pressed=true]';
   } else {
     delete s.field;delete s.selectedOctet;delete s.wirePart;
     if('trailReset' in d) {
@@ -218,6 +236,7 @@ function handleTrail(root,el,keyboard) {
     } else return;
   }
   host.innerHTML=trailView(id,root.trail);
+  if(expanded&&!('trailReset' in d))host.querySelector('.trail-budget details')?.setAttribute('open','');
   restoreWire(host,view,'trailCondition' in d);
   // Navigation stays above the variable-height explanation. At either end
   // keep focus on the other arrow without scrolling to a different control.

@@ -130,7 +130,7 @@ async function checkScenarioTables(page,touch=false){
   for(const id of ['psc','rnr','dfs','csa','roam','multicast','uhr','privacy','mesh','macaddr','uora']){
     const href=url+'#features/'+id;
     await page.goto(href);
-    const table=page.locator('[data-lesson="'+id+'"] .scenario-table');
+    const table=page.locator('[data-lesson="'+id+'"] .brief .scenario-table');
     await table.waitFor();
     const buttons=page.locator('.brief [data-brief]');
     const snapshot=async()=>table.evaluate(t=>Array.from(t.rows,r=>Array.from(r.cells,c=>[c.innerText,c.offsetLeft,c.offsetWidth,c.offsetHeight])));
@@ -175,7 +175,7 @@ async function checkScenarioTables(page,touch=false){
   }
 }
 
-// Replay the same six branches with both pointer and touch input.
+// Replay the guided branches with both pointer and touch input.
 async function checkGuidedLessons(page,touch=false){
   const at=s=>page.locator(s).first();
   const press=s=>touch?at(s).tap():at(s).click();
@@ -190,6 +190,58 @@ async function checkGuidedLessons(page,touch=false){
     await press('.experiment-level>summary');
     if(id!=='rnr')await press('.evidence-level>summary');
   };
+  await open('bss');
+  assert.equal(await page.locator('.worked-example,[data-jump-case]').count(),0);
+  await press('[data-trail-mode="1"]');
+  await condition(2);
+  await press('[data-trail-budget="1"]');
+  assert.match(await at('.trail-budget').innerText(),/165\.4 ms/);
+  assert.match(await at('.trail-budget').innerText(),/拒绝关联/);
+  await open('ofdma');
+  assert.equal(await page.locator('.worked-example,[data-jump-case]').count(),0);
+  await condition(1);
+  await press('.trail-route [data-trail-step="1"]');
+  await press('[data-trail-budget="2"]');
+  assert.match(await at('.trail-budget .trail-readings').innerText(),/1024 B/);
+  assert.equal(await at('.trail-route [aria-pressed=true]').getAttribute('data-trail-step'),'1');
+  await condition(0);
+  assert.match(await at('.trail-budget .trail-readings').innerText(),/2048 B/);
+  await press('[data-trail-mode="2"]');
+  assert.equal(await page.locator('.trail-budget').count(),0);
+  await open('uhr');
+  assert.equal(await page.locator('.worked-example,[data-jump-case]').count(),0);
+  await choose('drop',3);
+  assert.match(await at('.lab-compare [aria-current]').innerText(),/\b8 ms/);
+  await open('dcm');
+  await press('.lab [data-tone="2"]');
+  await press('.lab [data-tone="3"]');
+  assert.match(await at('.lab .conclusion').innerText(),/保留 0 \/ 2/);
+  assert.ok(page.url().endsWith('/dcm/1-15'));
+  await press('[data-studio=pin]');
+  await choose('setting',2);
+  await press('[data-studio=restore]');
+  assert.equal(await page.locator('[data-tone][aria-pressed=true]').count(),4);
+  await open('fec');
+  assert.equal(await page.locator('.protocol-trail [data-trail-condition]').count(),0);
+  assert.match(await at('.trail-route').innerText(),/BCC[\s\S]*LDPC/);
+  await open('wpa3');
+  await choose('auth',2);
+  assert.match(await at('.lab .readings').innerText(),/不适用/);
+  await choose('band',0);
+  assert.match(await at('.lab .readings').innerText(),/SAE/);
+  await choose('phone',0);
+  assert.match(await at('.lab .readings').innerText(),/PSK/);
+  await open('rsn');
+  await choose('profile',2);
+  assert.match(await at('.lab .conclusion').innerText(),/不支持/);
+  await choose('device',2);
+  assert.match(await at('.lab .conclusion').innerText(),/都有交集/);
+  await open('mru');
+  await choose('need',0);
+  assert.match(await at('.lab-compare [aria-current]').innerText(),/3 份/);
+  await open('mapc');
+  await choose('overhead',1);
+  assert.match(await at('.lab .meters').innerText(),/11\.4 Mbps/);
   await open('twt');
   const received=()=>page.locator('.wake-compare td.green').evaluateAll(cells=>cells.map(cell=>cell.cellIndex));
   assert.deepEqual(await received(),[2,3,5]);
@@ -212,6 +264,7 @@ async function checkGuidedLessons(page,touch=false){
   const voiceSlots=()=>page.locator('.voice-compare td.voice').evaluateAll(cells=>cells.map(cell=>cell.cellIndex));
   assert.deepEqual(await voiceSlots(),[5,3,4]);
   assert.equal(await page.locator('.voice-compare .on-time').count(),1);
+  assert.ok(await at('.voice-budget b').evaluate(el=>el.getBoundingClientRect().width>5));
   assert.equal(await at('.voice-compare tbody td:nth-child(4)').evaluate(el=>getComputedStyle(el,'::after').borderRightStyle),'dashed');
   await press('.brief [data-brief="0"]');
   assert.deepEqual(await voiceSlots(),[5,2,3]);
@@ -231,20 +284,35 @@ async function checkGuidedLessons(page,touch=false){
   await condition(3);
   assert.equal(await page.locator('.protocol-trail [data-trail-inspect]').count(),0);
   await open('rnr');
-  await choose('cue',2);
   await choose('broadcast',0);
-  assert.match(await at('.trail-seq .on').innerText(),/5 GHz 信标/);
-  assert.match(await at('.trail-seq').innerText(),/5 → 21 → 37/);
-  assert.match(await at('.readings').innerText(),/307.2 ms/);
+  assert.match(await at('.readings').innerText(),/缺失/);
   await choose('broadcast',1);
-  assert.match(await at('.readings').innerText(),/102.4 ms/);
+  assert.deepEqual(await page.locator('.lab .readings dd').allTextContents(),['37 号','0','Studio-6']);
+  await choose('ssid',1);
+  assert.deepEqual(await page.locator('.lab .readings dd').allTextContents(),['37 号','1','Studio']);
   await open('dfs');
-  await choose('radar',1);
-  assert.doesNotMatch(await at('.lab .steps').innerText(),/开始服务/);
+  assert.equal(await page.locator('.lab .steps,.lab [data-choice=radar]').count(),0);
+  const dfsSelection=async(index,readout)=>{
+    assert.equal(await at('.dfs-grid [aria-current=true]').evaluate(el=>el.sectionRowIndex),index);
+    assert.equal(await at('.beacon-box [data-choice=plan][aria-pressed=true]').getAttribute('data-value'),String(index));
+    assert.equal(await at('.lab .readings div:nth-child(2) dd').innerText(),readout);
+  };
+  await dfsSelection(1,'4 / 8 格');
+  await press('[data-studio=pin]');
   await choose('plan',0);
-  assert.ok(await at('[data-choice=radar]').isDisabled());
-  await choose('plan',1);
-  assert.ok(await at('[data-choice=radar][data-value="1"]').isEnabled());
+  await dfsSelection(0,'0 / 4 格');
+  await condition(1);
+  assert.equal(await page.locator('.protocol-trail [data-trail-inspect]').count(),0);
+  await press('.beacon-box [data-choice=plan][data-value="2"]');
+  await dfsSelection(2,'4 / 4 格');
+  assert.equal(await at('[data-trail-condition][aria-pressed=true]').getAttribute('data-trail-condition'),'1');
+  await press('[data-studio=restore]');
+  await dfsSelection(1,'4 / 8 格');
+  await condition(0);
+  await press('.trail-route [data-trail-step="3"]');
+  await press('.protocol-trail [data-trail-inspect]');
+  assert.equal(await at('.trail-reader select').inputValue(),'next');
+  await dfsSelection(1,'4 / 8 格');
   await open('csa');
   for(const i of [1,2,3,0]){
     await condition(i);
@@ -322,7 +390,7 @@ async function check() {
           panel.close();
           quick.querySelector('details').open=true;
           document.querySelectorAll('.lesson-level').forEach(e=>e.open=true);
-          // The RNR lesson hosts its walkthrough inside the main lab instead of a protocol trail.
+          // RNR verifies the target from the two beacons, without a second search timeline.
           if(document.querySelector('[data-jump-trail]')&&!document.querySelector('.protocol-trail .trail-detail'))failed.push([id,'walkthrough missing']);
           const trail=document.querySelector('.protocol-trail');
           if(trail){
@@ -379,13 +447,16 @@ async function check() {
                   slider.value=j;
                   slider.dispatchEvent(new Event('input',{bubbles:true}));
                   if(!slider.isConnected)failed.push([id,'lost slider']);
+                }else if(id==='dcm'&&j>=3){
+                  for(let k=0;k<4;k++)if((dcmMasks[pick('setting',0)]^dcmMasks[j])&(1<<k))use('.lab [data-tone="'+k+'"]');
+                  if(labState.setting!==j)failed.push([id,'mask',j]);
                 }else use('.lab [data-choice=setting][data-value="'+j+'"]');
                 probe(i,'.lab');
                 const m=item.run(i,Number(j));
                 if(!advanced('.conclusion').innerText.includes(m.result))failed.push([id,'result',i,j]);
               }
               const saved=JSON.stringify(labState);
-              use('[data-trail-condition="'+i+'"]');
+              if(id!=='fec')use('[data-trail-condition="'+i+'"]');
               const t=trailModel(id,{condition:i});
               for(const [n,step] of t.steps.entries()){
                 use('[data-trail-step="'+n+'"]');
@@ -862,19 +933,11 @@ async function check() {
       assert.equal(await page.locator('.trail-reader').count(),0);
       await click('[data-trail-mode="4"]');
       assert.equal(await selected(),'info');
-      // RNR: the discovery sequence lives in the main lab and follows the element toggle.
-      await open('/rnr','.trail-seq');
-      assert.equal(await page.locator('.trail-seq .seq-row').count(),3);
-      assert.match(await page.locator('.trail-seq [data-choice=cue][aria-pressed=true]').innerText(),/5 GHz 信标/);
-      await click('.trail-seq [data-choice=cue][data-value="1"]');
-      assert.match(await page.locator('.trail-seq [data-choice=cue][aria-pressed=true]').innerText(),/RNR 提示/);
-      assert.match(await page.locator('.trail-seq .seq-row.note').innerText(),/不同名/);
+      await open('/rnr','.lab-compare');
       await click('.lab [data-choice=ssid][data-value="1"]');
-      assert.match(await page.locator('.trail-seq .seq-row.note').innerText(),/同名/);
-      await click('.trail-seq [data-choice=cue][data-value="2"]');
-      assert.match(await find('.studio-focus').innerText(),/接入条件/);
+      assert.match(await find('.lab .conclusion').innerText(),/地址不同/);
       await click('.lab [data-choice=broadcast][data-value="0"]');
-      assert.match(await page.locator('.trail-seq').innerText(),/自主扫描/);
+      assert.match(await find('.lab .readings').innerText(),/缺失/);
       await enterTrail('csa');
       assert.equal(await page.locator('[data-trail-mode]').count(),0);
       await enterTrail('band5');

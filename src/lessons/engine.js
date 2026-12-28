@@ -64,24 +64,123 @@ function saveLessonSettings(id){
   const hash='#features/'+id+suffix;
   if(location.hash!==hash)history.replaceState(history.state,'',hash);
 }
+// Only compare observations that use the same inputs. The primer keeps its fixed illustration.
+function trialFigure(p,i,v,m){
+  const table=(headers,rows,current=i)=>labTable(headers,rows,current);
+  const modes=fn=>p.options.map((name,j)=>fn(p.run(j,v),name,j));
+  const settings=fn=>p.values.map((name,j)=>fn(p.run(i,j),name,j));
+  const stat=(x,k)=>x.stats[k][1];
+  const note=text=>'<p class="trial-note">'+text+'</p>';
+  if(p===airLessons.retry){
+    return table(['首次交换','发送','去重','交付'],modes((x,name)=>[name,stat(x,0),stat(x,2),x.result.replace('交付 ','')]))+
+      note('数据没到和回话没到，发送方看到的都是超时。假定若有第二次机会就能成功。');
+  }
+  if(p===airLessons.fairness){
+    return table(['分配','快端','慢端','总速率'],modes((x,name)=>[name,stat(x,0),stat(x,1),stat(x,2)]))+
+      note('同样的 24 ms，按时间给两台设备分段。每段对应一份 1500 字节的数据。')+m.diagram;
+  }
+  if(p===airLessons.interference){
+    return table(['邻居位置','路由器','手机'],settings((x,name)=>[name,stat(x,0)==='2 格'?'先等候':'直接发',x.trace[2][2]]),v)+
+      note('路由器先判断能不能发，手机再判断听不听得清。两端的位置不同，看到的干扰也不同。');
+  }
+  if(p===airLessons.macaddr){
+    return table(['方向','方向位','手机位置','帧头'],modes((x,name,j)=>{
+      const {route,phone}=frameAddresses(j,v);
+      return [name,stat(x,0),'地址 '+(route.indexOf(phone)+1),stat(x,2)];
+    }))+note('方向位依次为 To DS 和 From DS。每格是一个 6 字节地址。桥接时多出一块，位于序列控制之后。')+
+      strip([['地址',frameAddresses(i,v).route.map((x,j)=>[x,j===3?'orange':'green'])]]);
+  }
+  if(p===airLessons.overlap){
+    return m.diagram+table(['邻居','中心频率','重叠比例'],modes((x,name)=>[name,stat(x,1),stat(x,2)]));
+  }
+  if(p===signalLessons.equalizer){
+    return table(['增益','直接读','校正后','校正误差'],settings((x,name,j)=>{
+      const corrected=p.run(1,j);
+      return [name,stat(p.run(0,j),1),stat(corrected,1),stat(corrected,2)];
+    }),v)+note('原值是 4，接收时都多了 0.1。增益越小，除回去时连这 0.1 也会被放大。');
+  }
+  if(p===signalLessons.evm){
+    return m.diagram+table(['偏移情形','EVM','越界点'],modes((x,name)=>[name,x.result.replace('误差 ',''),stat(x,2)]))+
+      note('空心圈是目标，实心点是收到的位置。误差非零时，点也可能仍在正确区域。');
+  }
+  if(p===signalLessons.stbc){
+    return table(['接收条件','时刻 1','时刻 2','恢复'],settings((x,name,j)=>{
+      const observed=(a,b)=>[a+'、'+b,a,b][j];
+      return [name,observed('1','2'),i?observed('−2','1'):'—',stat(x,2)];
+    }),v)+note('取实数 A = 1、B = 2。两路都在时按甲、乙顺序读。'+(i?'只剩甲时，第二个时刻的 −2 取反就能得到 B。':'只发一个时刻，缺一路就会少一份。'));
+  }
+  if(p===signalLessons.fec){
+    return table(['发几次','收到的位','判决','冗余'],[1,3,5].map(n=>{
+      const errors=Math.min(i,n),bits=Array.from({length:n},(_,j)=>j<errors?1-v:v);
+      const right=errors*2<n;
+      return [n+' 次',bits.join(''),(right?v:1-v)+(right?' ✓':' ×'),(n-1)+' bit'];
+    }),1)+note((i?'从左往右翻错前 '+i+' 位，只有一位时最多翻错一位。':'三种发法都能读对。')+'重复五次能容忍两位错，代价是多发四位。');
+  }
+  if(p===signalLessons.dcm){
+    const mask=dcmMasks[v];
+    const buttons=[0,1,2,3].map(j=>{
+      const lost=!!(mask&(1<<j));
+      return '<button type="button" data-tone="'+j+'" aria-pressed="'+lost+'">'+(j+1)+' · '+(i?'ABAB':'ABCD')[j]+'<br>'+(lost?'遮挡':'可读')+'</button>';
+    }).join('');
+    return '<div class="tone-toggles" role="group" aria-label="逐格切换遮挡">'+buttons+'</div>'+
+      table(['放法','还能读到','保留比例'],modes((x,name,j)=>[name,[...dcmObservation(j,v).ok].join('、')||'无',stat(x,2)]))+
+      note('每格标有编号和发送的字母。配对时，两个副本都被遮住才会失去这个字母。');
+  }
+  if(p===serviceLessons.rtwt){
+    const unit=[.5,1,2][v];
+    return table(['信道安排','等候','发完用时','2 ms 内'],modes((x,name)=>[name,stat(x,0),stat(x,1),stat(x,2)]))+
+      note('每份语音占 '+unit+' ms。横条从语音到达时算起，虚线是 2 ms 期限。')+
+      '<div class="voice-budget">'+modes((x,name)=>'<div><span>'+name+'</span><div><i style="width:'+x.wait/8*100+'%"></i><b style="width:'+unit/8*100+'%"></b></div></div>').join('')+'</div>'+note('浅色是等候，深色是发送。');
+  }
+  if(p===serviceLessons.dpp){
+    return table(['目标网络','交付配置','接入结果'],settings((x,name)=>[name,stat(x,1),stat(x,1)==='完成'?stat(x,2):'未开始']),v)+
+      note('手机负责交付设置，灯泡拿到设置后才自己连接路由器。没有接入记录时，不能只凭扫码结果判断。');
+  }
+  if(p===serviceLessons.passpoint){
+    return table(['认证条件','候选','实际接入'],settings((x,name,j)=>[j?'凭据被拒':'凭据有效',stat(x,1),i===1?stat(x,2):'未尝试']),v)+
+      note('先看有没有候选。只有乙回复匹配的服务域名时，才比较同一个热点的两种认证结果。');
+  }
+  if(p===serviceLessons.privacy){
+    return table(['回家时间','第一次','再回家','不同地址'],settings((x,name,j)=>{
+      const ids=addressVisits(i,j);
+      return [name,'A','ABC'[ids[2]],stat(x,1)];
+    }),v)+note('中间还去过一次公司。按网络固定时，换期不会改变家里的地址。');
+  }
+  if(p===serviceLessons.sensing){
+    const levels=v<=3?[v,6,9]:v>=7?[1,6,v]:[1,v,9];
+    return table(['反射幅度','有效报告','平均变化'],levels.map(level=>{
+      const x=p.run(i,level);
+      return [level+' 成',stat(x,1),stat(x,2)];
+    }),levels.indexOf(v))+note('同一组五个频点按顺序配对，比较幅度差的绝对值。')+m.detail;
+  }
+  return '';
+}
 function extraLab(p) {
   const i=pick('variant',p.start??1),v=pick('setting',p.setting);
   const m=p.run(i,v,p.second?pick('secondary',p.second[2]):undefined),knob=p.range;
   const why=p.inactive?.(i);
-  const adjust=knob?studioSlider('setting',p.adjust,knob[0],knob[1],v,v+' '+knob[2]):choices('setting',p.adjust,p.values,p.setting);
+  const adjust=knob?studioSlider('setting',p.adjust,knob[0],knob[1],v,v+' '+knob[2]):choices('setting',p.adjust,p===signalLessons.dcm?p.values.slice(0,3):p.values,p.setting);
   const setting=why?`<fieldset class="lesson-inactive" disabled aria-label="${p.adjust}">${adjust}<p role="status">${why}</p></fieldset>`:adjust;
   const control=choices('variant',p.variable,p.options,p.start??1)+(p.second?choices('secondary',...p.second):'')+(knob?'':setting);
   const slider=knob?setting:'';
+  const trial=trialFigure(p,i,v,m);
+  if(trial){
+    const calculation=[serviceLessons.dpp,serviceLessons.passpoint,serviceLessons.privacy].includes(p)?'':
+      '<details class="lab-derivation"><summary>查看计算依据</summary><p>'+m.math+'</p></details>';
+    const prefix=p===signalLessons.fec?'三次表决 · ':'';
+    return experiment(p.ask,control,slider+trial+calculation,'<b>'+prefix+m.result+'</b>　'+m.reason);
+  }
   return experiment(p.ask,control,slider+lessonFigure(m)+(m.detail||'')+metrics(...m.stats)+
     `<div class="lesson-math"><b>${icon('calculate',16)}怎么算</b><p>${m.math}</p></div>`,`<b>${m.result}</b>　${m.reason}`);
 }
 function lessonProcess(p,condition=p.start??1) {
   const m=p.run(condition,p.setting);
+  const coding=p===signalLessons.fec;
   const sequence=m.trace.map(([label,role,value,note,frame,key,warn])=>trailStep(label,role,value,note,
     frame?lessonPacket(...frame):null,key,warn));
-  return {modes:[p.heading],conditions:p.options,condition,scope:p.scope,
-    ledger:true,figure:m.result,steps:sequence,calculation:!sequence.some(s=>s.frame),
-    result:m.math+' '+m.reason,limit:p.limit,basis:p.basis,refs:Object.fromEntries(p.refs.map(ref=>extraRefs[ref]))};
+  return {modes:[p.heading],conditions:coding?[]:p.options,condition,scope:p.scope,
+    ledger:true,figure:coding?'两份独立的 HE 接收记录':m.result,steps:sequence,calculation:!sequence.some(s=>s.frame),
+    result:p.check??(m.math+' '+m.reason),limit:p.limit,basis:p.basis,refs:Object.fromEntries(p.refs.map(ref=>extraRefs[ref]))};
 }
 // Signed decimals are formatted only for display. Never use rounded text in the model.
 const concise=(n,digits=2)=>String(Number(n.toFixed(digits)));
@@ -97,6 +196,6 @@ function plotLabel(x,y,text,color='#343833',anchor='middle') {
 function plotDot(x,y,color='#146e60',r=4) {
   return `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`;
 }
-function lessonTable(headers,rows) {
-  return `<table class="lesson-values"><thead><tr>${headers.map(name=>`<th>${name}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+function lessonTable(headers,rows,current=-1) {
+  return `<table class="lesson-values"><thead><tr>${headers.map(name=>`<th>${name}</th>`).join('')}</tr></thead><tbody>${rows.map((row,i)=>`<tr${i===current?' aria-current="true"':''}>${row.map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }

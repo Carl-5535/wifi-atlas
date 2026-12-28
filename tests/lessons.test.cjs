@@ -6,8 +6,8 @@ const {trailModel,wireTreeModel,wifiCrc}=require('./trail-samples.cjs');
 const source=readScripts('site/icons','content/data',...lessonFiles,'content/topics',
   'labs/labs','labs/rate','labs/aggregation','labs/throughput','labs/multiuser',
   'labs/beacon','content/observations','pages/explore','pages/catalog','pages/primer','content/primers','pages/search');
-const {lessonSettings,extraLessons,courseOrder,primers,studyPaths,searchIndex,searchMatches,catalogIds,beaconTopics,topicComparisons}=
-  runInNewContext(source+'\n({lessonSettings,extraLessons,courseOrder,primers,studyPaths,searchIndex,searchMatches,catalogIds,beaconTopics,topicComparisons})',
+const {lessonSettings,extraLessons,trialFigure,dcmObservation,dcmMasks,allocationTrial,courseOrder,primers,studyPaths,searchIndex,searchMatches,catalogIds,beaconTopics,topicComparisons}=
+  runInNewContext(source+'\n({lessonSettings,extraLessons,trialFigure,dcmObservation,dcmMasks,allocationTrial,courseOrder,primers,studyPaths,searchIndex,searchMatches,catalogIds,beaconTopics,topicComparisons})',
     {document:{addEventListener(){}},caseIndex:{},trailKeywords:{}});
 const groups=[
   'overlap budget pathloss interference fairness mesh retry macaddr multicast tsf',
@@ -38,7 +38,8 @@ test('all three stages have distinct pages, visible experiment results, process 
       assert.equal(t.condition,i);
       assert.ok(t.basis.length>30&&t.basis!==p.limit,id);
       assert.ok(t.steps.length>=2&&Object.keys(t.refs).length>=2,id);
-      assert.equal(t.figure,run(id,i).result,id);
+      if(id==='fec')assert.deepEqual(Array.from(t.steps,s=>s.label),['看 BCC','看 LDPC']);
+      else assert.equal(t.figure,run(id,i).result,id);
       const intro=primers[id];
       if(id==='rtwt'){
         // All three rows in the initial comparison must reproduce their own trace.
@@ -52,8 +53,11 @@ test('all three stages have distinct pages, visible experiment results, process 
           const row=intro.show(pattern).diagram.split('<th scope="row">')[i+1].split('</tr>')[0];
           assert.ok(row.includes(run(id,i,pattern).result.replace('保留 ','')));
         }
-      }else assert.equal(intro.show(i).result,t.figure,id);
-      assert.ok(t.result.includes(run(id,i).math),id);
+      }else if(id!=='fec')assert.equal(intro.show(i).result,t.figure,id);
+      if(p.check){
+        assert.equal(t.result,p.check);
+        assert.ok(!t.result.includes(run(id,i).math),id);
+      }else assert.ok(t.result.includes(run(id,i).math),id);
       for(const step of t.steps){
         if(!step.frame)continue;
         packet=true;
@@ -97,6 +101,40 @@ test('search recognizes all new names, aliases, everyday questions and technical
   }))assert.equal(best(phrase),'#features/path/'+key,phrase);
   for(const [term,id] of Object.entries({'扫码配网':'dpp','BCC':'fec','LDPC':'fec','R-TWT':'rtwt','OBO':'uora','Hotspot 2.0':'passpoint','Wi-Fi Sensing':'sensing','802.11bf':'sensing','802.11bh':'privacy'})){
     assert.equal(best(term),'#features/'+id,term);
+  }
+});
+
+test('comparison labs replace repeated primer diagrams and leave evidence to the trace',()=>{
+  for(const id of 'retry dpp dcm fec rtwt privacy passpoint macaddr stbc interference fairness overlap evm equalizer sensing'.split(' ')){
+    const p=extraLessons[id];
+    for(const i of p.options.keys()){
+      const v=p.setting,m=p.run(i,v),lab=trialFigure(p,i,v,m);
+      assert.match(lab,/lab-compare/,id);
+      assert.notEqual(lab,primers[id].show(i).diagram,id);
+      assert.doesNotMatch(lab,/undefined|NaN|Infinity/,id);
+      assert.notEqual(trailModel(id,{condition:i}).result,m.math+' '+m.reason,id);
+    }
+  }
+});
+test('DCM keeps three legacy settings and round trips every editable mask',()=>{
+  assert.deepEqual(Array.from(dcmMasks.slice(0,3)),[3,5,0]);
+  assert.equal(new Set(dcmMasks).size,16);
+  for(const [j,mask] of dcmMasks.entries()){
+    const paired=dcmObservation(1,j),plain=dcmObservation(0,j);
+    assert.equal(plain.ok.size,4-paired.lost.length);
+    assert.equal(paired.ok.has('A'),(mask&5)!==5);
+    assert.equal(paired.ok.has('B'),(mask&10)!==10);
+    assert.equal(lessonSettings(extraLessons.dcm,'1-'+j).setting,j);
+  }
+  assert.deepEqual({...lessonSettings(extraLessons.dcm,'1-16')},{});
+});
+test('four capacity units never deliver more than the requested amount',()=>{
+  for(const n of [1,2,4]){
+    const [single,ofdma,multi]=[0,1,2].map(mode=>allocationTrial(mode,n));
+    assert.equal(single.total,n);
+    assert.equal(ofdma.total,3);
+    assert.equal(multi.total,Math.min(n+2,4));
+    assert.equal(multi.left+multi.total,4);
   }
 });
 test('parameter links round trip both knobs and discard incomplete or out-of-range inputs',()=>{
@@ -176,7 +214,7 @@ test('known inputs recover amplitudes, characterize error energy and keep missin
   assert.equal(vals('sensing',1)[2],String(+((2*(Math.sqrt(1.36)-0.4)+2*(Math.sqrt(1.36+1.2/Math.sqrt(2))-Math.sqrt(1.36)))/5).toFixed(3)));
 });
 test('HE known flags distinguish coding, time-space and carrier diversity from toy examples',()=>{
-  for(const [id,index,bit] of [['fec',2,0],['fec',3,32],['stbc',2,128],['dcm',0,16]]){
+  for(const [id,index,bit] of [['fec',0,0],['fec',1,32],['stbc',2,128],['dcm',0,16]]){
     const p=bytes(id,1,index);
     assert.equal(p.length,12);assert.equal(p.readUInt16LE(0),0x42e0);
     assert.equal(p[5],bit);

@@ -26,7 +26,7 @@
 [桌面首屏](preview/intro-ofdma.png) · [手机首屏](preview/intro-ofdma-mobile.png) · [信号变弱与降档](preview/intro-mcs-mobile.png) · [概念对照](preview/concepts-mobile.png) · [按问题搜索](preview/search-mobile.png)
 
 - 展开「参数实验」可修改主实验、保存对照或切换关联技术。简明演示使用独立的教学条件。直接打开带参数的旧链接会定位到实验。
-- 展开「收发过程与报文」或「过程与依据」可查看逐步过程、配套计算、字段、原理与出处。原有实验预览对应这些展开后的内容。
+- 展开「收发过程与报文」或「过程与依据」可查看逐步过程、配套计算、字段、原理与出处。部分时长计算与收发过程共用同一组条件，点「展开时间计算和假设」查看。
 - 在搜索框输入「隔墙网速慢」「走动掉线」「手机耗电」等日常说法，可以先找场景，再看相关技术。也可直接输入 OFDMA、802.11mc 或具体字段名。
 
 按代际打开 [Wi-Fi 4](index.html#features/gen/n)、[Wi-Fi 5](index.html#features/gen/ac)、[Wi-Fi 6](index.html#features/gen/ax)、[Wi-Fi 6E](index.html#features/gen/axe)、[Wi-Fi 7](index.html#features/gen/be)、[Wi-Fi 8 草案](index.html#features/gen/bn)。目录先列变化，再列沿用和通用机制。筛选 [Wi-Fi 6 的 Beacon 对照](index.html#features/gen/ax/beacon/compact) 后，可进入详情再用面包屑或浏览器后退返回。[查看代际目录](preview/generation.png)
@@ -60,6 +60,13 @@
 
 新增 24 项中，13 项附合成报文或接收元数据，另 11 项用频谱、波形、计算或教学日志说明。感知示例比较两次报告中的五个频点。报告缺失时不计算变化，测量设置和实例编号只在日志中配对。
 
+### 先看现象，再改条件，最后查证据
+
+- [ACK](index.html#features/retry) 从丢失位置入手，比较[补发次数与最终交付](preview/retry-delivery-mobile.png)。[DCM](index.html#features/dcm) 可[逐格遮挡](preview/dcm-mask-mobile.png)，对比剩下几个不同的字母。
+- [WPA3](index.html#features/wpa3) 先查[手机和网络的兼容性](preview/wpa3-compat-mobile.png)，再展开 SAE 和四次握手。[BSS](index.html#features/bss) 把[扫描等待和关联](preview/bss-association.png)放在同一条流程上。
+- [OFDMA](index.html#features/ofdma) 把[上行载荷与确认结果](preview/ofdma-uplink.png)放在一起。切换漏收或校验失败，对照 B 有没有发出数据。[MU-MIMO](index.html#features/mu) 比较[探测是否划算](preview/mu-overhead.png)。
+- [UHR](index.html#features/uhr) 调整播放期限，观察[慢包丢失后 P99 下降](preview/uhr-loss.png)时还有几份消息赶不上播放。[R-TWT](index.html#features/rtwt) 可在[同一截止线](preview/rtwt-deadline-mobile.png)前比较等待和发送用时。
+
 ### 逐步核对一次收发或计算
 
 72 个技术页在过程层开头提供逐步讲解。首次展开、重置过程和切换过程模式或条件后，从第 01 步开始。手动选择步骤后，收起再展开会保留进度。以 [CSA](index.html#features/csa) 为例，先看「原信道」，再进入「宣布切换」。[桌面预览](preview/trail-csa.png) · [手机预览](preview/trail-csa-mobile.png)
@@ -67,8 +74,8 @@
 | 对照问题 | 本地演示 |
 | --- | --- |
 | 手机什么时候醒，语音什么时候发？ | [TWT](index.html#features/twt) 把三种唤醒周期排在[同一张时间图](preview/intro-twt.png)上。切换消息在[第 2 格](preview/intro-twt-mobile.png)或[第 4 格](preview/intro-twt-tie-mobile.png)到达，比较哪一格能收。参数实验可以试[第 8 格到达](preview/wake-slots-mobile.png)，收发过程从[请求和应答](preview/twt-agreement-mobile.png)讲起。[R-TWT](index.html#features/rtwt) 把[普通竞争、约好时段和外来干扰](preview/intro-rtwt.png)放在同一条时间轴上。切换预约起点，对照[手机上的截止线](preview/intro-rtwt-mobile.png)看语音能否按时发完。 |
-| 手机先听哪里，怎样少走弯路？ | [PSC](index.html#features/psc) 看[哪一行跳过了 9 号](preview/intro-psc-mobile.png)。[RNR](index.html#features/rnr) 比较[逐个听和直接去 37 号](preview/intro-rnr.png)，再查[逐帧记录](preview/rnr-search.png)。 |
-| 路由器为什么换信道，手机能跟上吗？ | [DFS](index.html#features/dfs) 看[雷达何时出现](preview/intro-dfs.png)，再查[启用前检查](preview/dfs-before-mobile.png)。[CSA](index.html#features/csa) 对照[四种情况下手机能否跟上](preview/csa-early.png)。 |
+| 手机先听哪里，怎样少走弯路？ | [PSC](index.html#features/psc) 看[哪一行跳过了 9 号](preview/intro-psc-mobile.png)。[RNR](index.html#features/rnr) 比较[逐个听和直接去 37 号](preview/intro-rnr.png)，再查[同名位与目标网名](preview/rnr-search.png)。 |
+| 路由器为什么换信道，手机能跟上吗？ | [DFS](index.html#features/dfs) 看[雷达何时出现](preview/intro-dfs.png)，再对比[三种带宽与主信道组合](preview/dfs-spectrum.png)（[手机版](preview/dfs-spectrum-mobile.png)），查看[启用前检查未通过的记录](preview/dfs-before-mobile.png)。[CSA](index.html#features/csa) 对照[四种情况下手机能否跟上](preview/csa-early.png)。 |
 | 为什么通话会短暂中断？ | [漫游](index.html#features/roam) 看[邻居名单省下的扫描时间](preview/intro-roam.png)。[UHR](index.html#features/uhr) 看[平均用时相同的两组消息](preview/intro-uhr-mobile.png)，哪一份错过播放时间。 |
 | 发一次总比发三次快吗？ | [组播](index.html#features/multicast) 把[广播、组播和逐个单播](preview/intro-multicast.png)放在同一条时间轴上，逐份计入发送和确认开销。 |
 | 同一部手机回到家，地址会变吗？ | [随机 MAC](index.html#features/privacy) 按[家、公司、下一周期回家](preview/intro-privacy-mobile.png)的顺序比较三种地址策略。 |
@@ -78,7 +85,7 @@
 | 有空位为什么还不能发？ | [UORA](index.html#features/uora) 让[乙从 5 开始倒数](preview/intro-uora-mobile.png)，对照计数归零、选块和碰撞。 |
 | 消息经过谁，什么时候送到？ | [MAC 地址](index.html#features/macaddr) 对照[无线这一跳与两端地址](preview/intro-macaddr-mobile.png)。[Mesh](index.html#features/mesh) 在一张时间表里查看[四种连接方式](preview/intro-mesh.png)，再切到[有线回程](preview/intro-mesh-mobile.png)。 |
 
-在 RNR 页的参数实验中，点选信标和扫描步骤查看手机的判断。例如在 [MLO 详情页](preview/lesson-mlo.png)点「从建链到链路切换」，可直接查看[每一步的收发方向和判断依据](preview/trail-mlo.png)。附有报文时，点「报文解析」展开本步的关键字段。可以切换条件，也可单独重置，主实验参数保持不变。
+RNR 的参数实验对照两个频段的网名和信道提示，信标表区分同名位为 0 与没有该字段。在 [MLO 详情页](preview/lesson-mlo.png)点「从建链到链路切换」，可直接查看[每一步的收发方向和判断依据](preview/trail-mlo.png)。附有报文时，点「报文解析」展开本步的关键字段。可以切换条件，也可单独重置，主实验参数保持不变。
 
 在 [FILS Discovery](index.html#features/fd) 和 [UPR](index.html#features/upr) 的首屏切换两种广播，比较手机收到消息后要不要等信标。默认示例中，手机从第 37 TU 开始听，第 40 TU 收到第一帧。FD 还要等 60 TU 才能从信标读到完整的安全要求，UPR 在同一份响应里就能查到。[FD 手机预览](preview/intro-fd-mobile.png) · [UPR 手机预览](preview/intro-upr-mobile.png) · [等待时间对照](docs/6ghz-discovery.md)
 
@@ -132,7 +139,7 @@
 
 ### 场景配套实验
 
-| 打开原页 | 页首可跳到的实验 |
+| 打开原页 | 可对照的过程与实验 |
 | --- | --- |
 | [BSS](index.html#features/bss) · [RSN](index.html#features/rsn) | 扫描、认证、能力交集和关联失败。对照家庭、企业 802.1X/EAP、公共 OWE 与开放网络的接入步骤 |
 | [CSMA/CA](index.html#features/csma) · [ACS](index.html#features/acs) | [WMM / EDCA 起发时间和 TXOP](preview/edca.png)，BSS 颜色与 OBSS_PD 判断 |

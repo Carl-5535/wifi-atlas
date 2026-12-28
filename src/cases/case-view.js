@@ -1,5 +1,5 @@
 function caseJump(id) {
-  const study=caseIndex[id];
+  const study=separateCase(id);
   const discovery=id==='fd'||id==='upr';
   const packet=packetExamples[id]||discovery||id==='csma';
   if(!study&&!packet&&!trailIndex[id]) return '';
@@ -20,18 +20,30 @@ function caseStudyView(id,state) {
     return x;
   });
   const max=unit?Math.max(...stages.map(([,v],i)=>v+left[i])):1;
+  const simplified=['rsn','mu','mcs'].includes(id);
+  let comparison='';
+  if(id==='mu'||id==='rsn'){
+    const security=id==='rsn',key=security?'network':'frames';
+    const {labels,value}=controls.find(c=>c.key===key);
+    const rows=labels.map((name,i)=>{
+      const run=studyCase(id,{...state.values,[key]:i});
+      return [name,...(security?[run.stages[1][1],run.stats[0][1],run.stats[1][1]]:run.stats.map(r=>r[1]))];
+    });
+    comparison=lessonTable(security?['网络','接入条件','链路加密','四次握手']:['数据帧数','探测','总用时','比分时'],rows,value);
+  }
   return `<header><h3>${icon('chart',21)}${caseIndex[id][1]}</h3><button data-example-reset>${icon('reset',15)}重置示例</button></header>
     <p>${intro}</p>
     <div class="example-controls">${controls.map(({key,label,labels,value})=>`<div><b>${label}</b>
       <div class="wire-flags" role="group" aria-label="${label}">${labels.map((name,i)=>`<button data-example="${key}" data-value="${i}" aria-pressed="${i===value}">${name}</button>`).join('')}</div></div>`).join('')}</div>
-    <section class="example-plot">
+    ${simplified?comparison:`<section class="example-plot">
       <div class="scope-line"><span>教学模拟 · 点选${parallel?'各行':'步骤'}查看依据</span><span>${unit?`${parallel?'时间轴上限':'合计'} · ${Number(max.toFixed(2))} ${unit}`:'按过程排列'}</span></div>
       <div class="example-stages ${unit?'with-axis':''}">${stages.map(([title,v],i)=>`<button data-example-stage="${i}" aria-pressed="${i===active}">
         <span>${title}</span>${unit?`<i><em style="left:${100*left[i]/max}%;width:${100*v/max}%"></em></i>`:''}<b>${v}${unit?' '+unit:''}</b></button>`).join('')}</div>
       <div class="case-takeaway" role="status">${icon('info',19)}<b>${stages[active][0]}　</b>${stages[active][2]}</div>
-    </section>
-    <dl class="example-stats">${stats.map(([key,v])=>`<div><dt>${key}</dt><dd>${v}</dd></div>`).join('')}</dl>
-    <p>${formula}</p><p class="wire-note">${note}</p>
+    </section>`}
+    ${comparison?'':`<dl class="example-stats">${stats.map(([key,v])=>`<div><dt>${key}</dt><dd>${v}</dd></div>`).join('')}</dl>`}
+    ${id==='mcs'?`<p>本例按门限选档，从 ${stages[1][1]} 调到 ${stages[2][1]}。起点按 8、18、30 dB 分为 MCS 0、2、5、9。最近十次有三次或更多未确认就降两档，最低为 0。上面的试发示例按交付评分选档。</p>`:''}
+    <p>${formula}</p><p class="wire-note">${note}</p>${id==='rsn'?`<p>当前接入结果 · ${stats[2][1]}</p>`:''}
     ${packet?`<details class="sample-wire"><summary>报文解析 · 合成 Beacon · ${packet.bytes.length} B</summary>
       <p class="wire-note">保留 MAC 头、固定参数、SSID 和本例元素。省略其他 IE，FCS 按本片段重新生成。</p>
       ${wireInspector(packet,state.field||field,state.selectedOctet,state.wirePart)}</details>`:''}

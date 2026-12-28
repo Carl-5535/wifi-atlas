@@ -84,7 +84,7 @@ function handoffTrail(mode,condition=0) {
   return {modes:['空口 FT','经分布系统 FT'],conditions:['切换成功','移动域无效','超时后回退'],condition,steps,
     scope:'5 GHz · 已知两端采用同一 FT-PSK 配置。保留同一候选，比较 FT 前置交换的路径。',
     figure:trailReadings([['FT 交换对象',ds?'原 AP A':'目标 AP B'],['重关联',reject?'未进行':'目标 AP B'],['中断预算',reject?'未恢复':times.total+' ms']]),
-    result:reject?'只有 BTM 接受记录，缺少有效的重关联和数据交付。无法给出已恢复的中断时间。':`扫描 ${times.scan} + 决策 ${times.decision} + 接入 ${times.reauth} + 恢复 4 = ${times.total} ms。两种路径采用同一预算，实际差异需对齐两端时间戳。`,
+    result:reject?'只有 BTM 接受记录，缺少有效的重关联和数据交付。无法给出已恢复的中断时间。':`从首次扫描到恢复共 ${times.total} ms。用移动域、重关联响应和首份数据核对是否恢复。`,
     limit:'FT 元素使用固定占位数据。未模拟 DS 内部交换、完整密钥分发及完整性验证。更下方的独立报文可切换 BTM 拒绝。',
     refs:{'Cisco · 两种切换路径':'https://www.cisco.com/c/en/us/products/collateral/wireless/catalyst-9800-series-wireless-controllers/cat9800-ser-primer-enterprise-wlan-guide.html','FT 动作字段':dissector+'#L13614-L13634','状态码':hostFields+'#170','FTIE 布局':'https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/wpa_common.h#400'}};
 }

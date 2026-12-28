@@ -85,7 +85,7 @@ test('R-TWT consistently sends downlink voice and counts both waiting and sendin
     if(condition)assert.equal(raw(t.active.frame,'dlMap')[0],64);
     assert.equal(t.steps.at(-2).role,'AP → 终端');
     assert.equal(t.steps.at(-1).warn,elapsed>2);
-    assert.ok(t.result.includes('= '+elapsed+' ms'));
+    assert.equal(t.steps.at(-1).value,elapsed+' ms 用时');
   }
 });
 test('DFS before startup, monitoring and an actual migration have different evidence',()=>{

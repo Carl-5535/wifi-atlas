@@ -81,12 +81,12 @@ function discoveryLab(id) {
     const enabled = pick('broadcast',1);
     const same = pick('ssid',0);
     const high = same?'Studio':'Studio-6';
-    const {count,ms}=neighborSearch(enabled);
-    return experiment('从收到 5 GHz 信标到找到 6 GHz 网络',
+    return experiment('看到邻居记录，能确定是想找的网络吗？',
       choices('broadcast','RNR 元素',['不携带','携带'],1)+choices('ssid','网络名称',['不同名','同名']),
-      metrics(['6 GHz 监听',count+' 个信道'],['每次预算','100 TU'],['等到目标信标',ms+' ms']),
-      `假定手机刚错过目标信标，每隔 100 TU（102.4 ms）再发一次。每个信道听一个周期，找到 ${high} 就停止。忽略换台和处理时间。`+
-      (enabled?'同名与否不改变提示的信道。':'这里按优先信道编号从小到大扫描。'));
+      labTable(['核对项','5 GHz 来源','6 GHz 目标'],[['网名','Studio',high],['接入点','AP A','AP B'],['角色',enabled?'提供线索':'没有线索','核对目标']])+
+      metrics(['信道提示',enabled?'37 号':'无'],['Same SSID',enabled?same:'缺失'],['目标网名',high]),
+      (enabled?(same?'同名位为 1，但两台接入点的地址不同。':'同名位为 0，仍能获知目标信道。'):'没有邻居记录就没有同名位。手机得自行扫描，才能核对右栏信息。')+
+      '手机要在目标信标里确认网名、地址和接入条件。');
   }
   const start = id==='fd'?1:2;
   const {mode,step,ticks:entries,arrival,next,ready,first}=discoverySchedule(id,labState);
@@ -105,34 +105,36 @@ function channelScenario() {
   const selections = [0, labState.draw??2, loads.indexOf(Math.min(...loads))];
   return {loads,selections,channels:[1,6,11]};
 }
-// plan 0 lies outside our example DFS range. Radar observations belong
-// to a specific phase so an unsuccessful CAC never emits a switch notice.
-function dfsScenario(plan=pick('plan',2),radar=pick('radar',2)) {
-  const start=plan===2?52:36;
-  const range=Array.from({length:plan===1?8:4},(_,i)=>start+4*i);
-  const affected=range.filter(n=>n>=52);
-  const steps=[['检查频块',`主信道 CH ${start}，带宽 ${range.length*20} MHz。逐个核对所占的 20 MHz 子信道。`]];
-  let result;
-  if(!affected.length){
-    steps.push(['无需 CAC','本例 CH 36～48 均不要求雷达检查。'],['启动','按当地信道和功率要求启动网络。']);
-    result='本例无需 DFS 等待。改选 36 · 160 MHz，看看新增的子信道。';
-  }else{
-    steps.push(['静默检查','启用前先做信道可用性检查（CAC），只听雷达，不在这里发信标。']);
-    if(radar===1){
-      steps.push(['发现雷达','检查没通过，网络尚未在这段频率上启动。'],['改选频块','标记受影响的频率并避开它们，重新检查候选频块。']);
-      result='启用前就发现雷达。原频块没有开始服务，无需通知手机切换。';
-    }else{
-      steps.push(['开始服务','CAC 通过。路由器开始发信标，手机可以接入。']);
-      if(radar===2){
-        steps.push(['发现雷达','工作中检测到雷达，按当地规定停止使用受影响的频率。'],['迁移','本例选择可用的 CH 44，切换前发出 CSA。手机要在新信道上重新确认。']);
-        result='已经有手机连上。路由器要避让雷达，手机能否跟上可看 <a href="#features/csa">CSA 通知</a>。';
-      }else{
-        steps.push(['继续监测','工作期间仍要留意雷达，发现后按规定避让。']);
-        result='检查通过，可以工作。保持相同带宽，改变雷达出现的时间再对比。';
-      }
-    }
-  }
-  return {range,affected,steps,result};
+// The lab compares occupied frequencies. Radar events belong to dfsTrail.
+const dfsChannels=[36,40,44,48,52,56,60,64];
+const dfsPlans=[[36,80],[36,160],[52,80]].map(([primary,width])=>{
+  const first=dfsChannels.indexOf(primary);
+  const range=dfsChannels.slice(first,first+width/20);
+  const affected=range.filter(ch=>ch>=52);
+  return {primary,width,range,affected};
+});
+function dfsLab(){
+  const index=pick('plan',1);
+  const {range,affected}=dfsPlans[index];
+  const labels=dfsPlans.map(({primary,width})=>primary+' · '+width+' MHz');
+  const rows=dfsPlans.map(({primary,width,range,affected})=>{
+    const cells=dfsChannels.map(ch=>!range.includes(ch)?['–','outside']:
+      affected.includes(ch)?['查','waiting']:['用','awake']);
+    return [primary+' 号',cells,width+' MHz'];
+  });
+  const grid=scenarioTable(index,'每列一条 20 MHz 子信道，查表示占用且涉及 DFS',
+    ['主信道',...dfsChannels],rows,'dfs-grid');
+  const key='<div class="dfs-key"><span>用 · 占用，无需 DFS</span><span>查 · 占用，需 DFS</span><span>– · 未占用</span></div>';
+  const result=[
+    '主信道是 36 号，80 MHz 只用到 36、40、44、48 号。这四条在本例中都无需 DFS。',
+    '主信道仍是 36 号。带宽加倍后，新占用的 52、56、60、64 号都涉及 DFS，所以启用前要检查雷达。',
+    '同样是 80 MHz，换到 52 号后，四条子信道全部落在需要检查雷达的范围内。'
+  ][index];
+  return experiment('哪些子信道需要查雷达？',
+    choices('plan','主信道与带宽',labels,1),
+    '<div class="studio-line"><b>5 GHz · 信道编号</b><span>每格 20 MHz</span></div>'+grid+key+
+    metrics(['占用范围',range[0]+'–'+range.at(-1)+' 号'],['涉及 DFS',affected.length+' / '+range.length+' 格'],['启用前检查',affected.length?'需要':'无需']),
+    result);
 }
 function networkLab(id) {
   if (id==='bss'||id==='mbssid') {
@@ -151,16 +153,6 @@ function networkLab(id) {
       bars(rates.map(r=>[r+' Mbps',100/r,(size*8/r).toFixed(0)+' μs',[1,2,5.5,11].includes(r)])),
       `图中选取部分速率，纯载荷时间 = 字节数 × 8 ÷ 速率。${mixed?'允许低速率会保留旧终端的接入机会，但慢帧占用时间更长。':'移除全部 11b 速率后，仅支持 11b 的终端无法接入。'}未计入前导、保护、竞争和重传。`);
   }
-  if (id==='dfs') {
-    const {range,affected,steps,result}=dfsScenario();
-    return experiment('检查哪段频率，什么时候要让开？',
-      choices('plan','主信道与带宽',['36 · 80 MHz','36 · 160 MHz','52 · 80 MHz'],2)+
-      `<fieldset class="lesson-inactive" ${affected.length?'':'disabled'}>`+
-      choices('radar','雷达出现时间',['未发现','检查时','工作中'],2)+
-      (affected.length?'':'<p>所选频块在示例中无需 DFS，雷达选项暂不生效。</p>')+'</fieldset>',
-      cells(range,i=>affected.includes(range[i]))+`<p class="figure-note">${affected.length?'需检查的子信道 · CH '+affected.join('、'):'本例没有需要雷达检查的子信道'}</p>`+
-      flow(steps.map(([label])=>label)),result+' 检查范围与禁用期依当地规定而定。');
-  }
   const policy=pick('policy',2);
   const {loads,selections,channels}=channelScenario();
   const best=selections[policy];
@@ -169,31 +161,94 @@ function networkLab(id) {
     ['固定使用 CH 1，调整环境对它没有影响。','从三个候选信道中等概率抽取。再次抽到同一个信道也正常。','示意算法只取忙碌比例最低者。改变环境，观察它如何重新选择。'][policy]+' 这些是 2.4 GHz 的教学样本。');
 }
 
-function securityLab(id) {
-  if(id==='pmf') {
-    const ap=pick('ap',2), client=pick('client',1);
-    const blocked=ap===2&&!client;
-    return experiment('管理帧保护与终端兼容性',choices('ap','接入点策略',['关闭','可选','必需'],2)+choices('client','终端支持 PMF',['否','是'],1),
-      flow(['终端 '+(client?'支持':'不支持'),'MFPC = '+Number(ap>0),'MFPR = '+Number(ap===2),blocked?'拒绝接入':client&&ap?'启用 PMF':'不启用 PMF']),
-      blocked?'接入点要求 PMF。旧终端缺少这项能力，即使凭据正确也不能满足该条件。':'这里只看 PMF 的影响。'+(ap===2?'双方满足必需保护的条件。':'以 2.4 或 5 GHz 上的 WPA2 网络为例。6 GHz 必须启用 PMF。'));
+// Keep the same units across rows, with an explicit marker for the selected case.
+function labTable(head,rows,current=-1){
+  return '<table class="lesson-values lab-compare"><thead><tr>'+head.map(x=>'<th scope="col">'+x+'</th>').join('')+
+    '</tr></thead><tbody>'+rows.map(([name,...values],i)=>'<tr'+(i===current?' aria-current="true"':'')+'><th scope="row">'+name+'</th>'+
+      values.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
+function securityLab(id){
+  if(id==='pmf'){
+    const ap=pick('ap',2),client=pick('client',1);
+    const policy=['关闭','可选','必需'];
+    const outcome=(p,c)=>!p?'不启用':c?'启用':p===2?'拒绝':'不启用';
+    return experiment('路由器的要求改变，哪类手机会被拒绝？',
+      choices('ap','路由器策略',policy,2)+choices('client','手机支持 PMF',['否','是'],1),
+      labTable(['策略','不支持','支持'],policy.map((s,p)=>[s,outcome(p,0),outcome(p,1)]),ap)+
+      metrics(['具备 MFPC',Number(ap>0)],['要求 MFPR',Number(ap===2)],['这台手机',outcome(ap,client)]),
+      (ap===2&&!client?'手机缺少必需的保护能力，无法关联。':ap&&client?'双方都支持，建立密钥后启用管理帧保护。':'本例允许手机在不启用 PMF 的情况下接入。')+
+      '只看 2.4 / 5 GHz 的 WPA2 示例。下方可查解除认证时如何验证保护。');
   }
-  if(id==='rsn') {
-    const profiles = [['PSK','CCMP-128','CCMP-128'],['SAE','CCMP-128','CCMP-128'],['SAE','GCMP-256','GCMP-256']];
-    const p=pick('profile',1), item=pick('item',0);
-    const labels=['AKM','Pairwise','Group'];
-    const detail=['认证与密钥管理','成对数据套件','组数据套件'];
-    return experiment('逐项读 RSN 元素',choices('profile','通告示例',['WPA2','WPA3 · A','WPA3 · B'],1),
-      `<div class="rsn"><p>RSN　·　Element ID 48</p><div>${labels.map((v,i)=>`<button data-choice="item" data-value="${i}" aria-pressed="${i===item}"><small>${v}</small><b>${profiles[p][i]}</b></button>`).join('')}</div><small>点击字段查看含义，图中省略了其他字段。</small></div>`,
-      detail[item]+'　'+['该字段说明使用哪种方式建立密钥。两个 WPA3 示例都用 SAE，但数据套件不同。','该列表描述接入点允许的单播保护方式。实际选择需看关联请求与协商结果。','该字段指示广播或组播数据使用的套件。和组管理帧保护套件应分开看。'][item]);
+  if(id==='rsn'){
+    const profile=pick('profile',1),device=pick('device',1);
+    const names=['WPA2','WPA3 · A','WPA3 · B'];
+    const clients=['仅 PSK','SAE + CCMP','SAE + 两种套件'];
+    const rows=names.map((name,j)=>{
+      const auth=!!j===!!device,cipher=j!==2||device===2;
+      return [name,auth?'匹配':'不匹配',cipher?'匹配':'不匹配',auth&&cipher?'可继续':'停止'];
+    });
+    return experiment('认证方式相同，为什么还可能连不上？',
+      choices('profile','路由器通告',names,1)+choices('device','手机能力',clients,1),
+      labTable(['通告','认证','数据套件','结果'],rows,profile),
+      (rows[profile][1]!=='匹配'?'手机和路由器没有共同的认证方式。':rows[profile][2]!=='匹配'?'双方都能用 SAE，但手机不支持 B 要求的 GCMP-256。':'认证与数据套件都有交集，还要完成实际认证和握手。')+
+      '前两款手机只支持 CCMP-128，第三款还支持 GCMP-256。下方信标表列出名称与编号。');
   }
-  const start=id==='wpa3'?1:0;
-  const method=pick('auth',start), band=pick('band',start);
-  const valid=!band||method===1;
-  return experiment('比较个人网络的接入流程',
-    choices('band','工作频段',['2.4 / 5 GHz','6 GHz'],start)+choices('auth','认证方式',['WPA2-PSK','WPA3-SAE','过渡模式'],start),
-    flow(method===1?['SAE Commit','SAE Confirm','关联','四次握手']:['开放系统认证','关联','四次握手'])+
-    metrics(['示例 AKM',method===1?'SAE':method===2?'PSK / SAE':'PSK'],['频段检查',valid?'匹配':'不适用']),
-    valid?(method===1?'SAE 在关联前完成，随后仍需四次握手。使用 6 GHz 时需支持 H2E，并要求 PMF。':'图中展示 PSK 路径。开放系统认证是早期管理帧步骤，数据依然由协商出的套件保护。'):'上图展示所选模式的 PSK 路径。6 GHz 个人口令网络不能使用 WPA2-PSK 或 WPA2/WPA3 过渡模式，请选择 WPA3-SAE。');
+  const start=id==='wpa3'?1:0,auth=pick('auth',start),band=pick('band',start),phone=pick('phone',start);
+  const modes=['WPA2-PSK','WPA3-SAE','过渡模式'];
+  const outcome=(m,p)=>band&&m!==1?'不适用':m===1&&!p?'不兼容':m&&p?'SAE':'PSK';
+  const method=outcome(auth,phone);
+  return experiment('换频段或换手机，双方能选哪种认证方式？',
+    choices('band','工作频段',['2.4 / 5 GHz','6 GHz'],start)+choices('auth','路由器模式',modes,start)+
+    choices('phone','手机能力',['仅 PSK','PSK 与 SAE'],start),
+    labTable(['路由器','仅 PSK','两者都支持'],modes.map((m,i)=>[m,outcome(i,0),outcome(i,1)]),auth)+
+    metrics(['可选认证',method],['频段检查',band&&auth!==1?'不适用':'匹配']),
+    ({'不适用':'6 GHz 个人口令网络在本例中只用 WPA3，另需 H2E 和 PMF。','不兼容':'网络要求 SAE，手机只支持 PSK。',PSK:'双方可选 PSK。共享凭据还要通过后续握手验证。',SAE:'本例支持两种方式的手机优先选 SAE。认证后还需要关联和四次握手。'})[method]+
+    '这里只比较认证条件，假定频段硬件可用，支持 SAE 的手机也具备 H2E 和 PMF。');
+}
+function allocationTrial(mode,need){
+  // One idealized unit per tile. A single-user transmission spans the whole channel.
+  const groups=[Array(4).fill('A'),['A','B','C','—'],['A','B','C',need>1?'A':'—']][mode];
+  const used=groups.map((x,j)=>mode===0&&j>=need?'—':x);
+  const total=used.filter(x=>x!=='—').length;
+  return {used,total,left:4-total};
+}
+function multiRuLab(){
+  const policies=['单用户','OFDMA','Multi-RU'],mode=pick('ru',2),need=[1,2,4][pick('need',1)];
+  const plans=policies.map((label,i)=>allocationTrial(i,need)),plan=plans[mode];
+  return experiment('多给 A 一块，能多送几份数据？',
+    choices('need','A 等待的数据',['1 份','2 份','4 份'],1)+choices('ru','查看分配',policies,2),
+    labTable(['方案','有效承载','送达','闲置'],plans.map((p,i)=>[policies[i],p.used.join(''),p.total+' 份',p.left+' 格']),mode)+
+    metrics(['A 收到',plan.used.filter(x=>x==='A').length+' 份'],['仍在排队',need+2-plan.total+' 份']),
+    'B、C 各等一份。每格能送一份，横线表示没有有效数据。'+(need===1?'A 只有一份需求，额外资源不会增加交付量。':'本例允许把第 1、4 格合给 A，最多多交付一份。')+
+    '单用户独占全带宽。格子只表示容量，实际组合受标准限制。');
+}
+function mapcLab(){
+  const close=pick('close',1),cost=[80,900][pick('overhead',0)];
+  const plans=[['直接并发',0,600,close?1:2],['协调错开',cost,1200,2],['协调并发',cost,600,close?1:2]];
+  const rates=plans.map(([,c,t,n])=>Number((12000*n/(c+t)).toFixed(1)));
+  return experiment('协调花掉的时间，能换来更多交付吗？',
+    choices('close','同时发送',['互不影响','一份受扰'],1)+choices('overhead','协调耗时',['80 μs','900 μs']),
+    labTable(['方案','总用时','送达'],plans.map(([name,c,t,n])=>[name,(c+t)+' μs',n+' 份']))+
+    bars(plans.map(([name],i)=>[name,rates[i]/40*100,rates[i]+' Mbps',i===1])),
+    '每台各发 1500 字节，用时 600 μs。实际速率按送达比特数除以总用时计算。'+
+    (close?'错开能保住两份，但需要两段发送时间。':'两份本来都能收到，协调只增加了等待。')+'本例只计一轮，未计重试。');
+}
+function deadlineLab(){
+  const drop=pick('drop',0),deadline=pick('deadline',40);
+  let onTime;
+  const rows=[0,1,2,3,4].map(n=>{
+    const sample=tailModel(true,n);
+    const late=sample.received.filter(x=>x>deadline).length;
+    if(n===drop)onTime=sample.received.length-late;
+    return [n+' 份',sample.p99+' ms',late+' 份',(late+n)+' / 200'];
+  });
+  return experiment('丢掉最慢的几份，P99 会变好吗？',
+    choices('drop','末尾丢失',['0 份','1 份','2 份','3 份','4 份']),
+    studioSlider('deadline','播放期限',5,120,deadline,deadline+' ms')+
+    labTable(['丢失','送达 P99','迟到','没赶上'],rows,drop)+
+    metrics(['送达样本',200-drop+' 份'],['按时到达',onTime+' 份']),
+    '前 196 份用 8 ms，末四份原本要 108 ms。P99 只统计已送达的消息，没赶上则包含迟到和丢失。'+
+    (deadline<8?'期限比最快的消息还短。':deadline<108?'最后四份无论迟到还是丢失，都赶不上播放。':'期限足够长，只有丢失的消息赶不上。'));
 }
 function streamsLab(id) {
   if (id==='mlo') {
@@ -241,13 +296,7 @@ function wakeSchedule(index,arrival) {
   return {period,wait,wake:arrival+wait+1};
 }
 function schedulingLab(id) {
-  if(id==='mru') {
-    const start=2, mode=pick('ru',start);
-    const groups=[['A','A','A','A'],['A','B','C','—'],['A','B','C','A']][mode];
-    return experiment('一次调度能服务几台设备',choices('ru','资源分配',['单用户','OFDMA','Multi-RU'],start),
-      cells(groups,i=>groups[i]==='A')+metrics(['同时服务',mode?3:1],['A 占示意频块',groups.filter(a=>a==='A').length]),
-      ['同一时刻把可用频率交给 A，其他用户等待。','为 A、B、C 分配不同资源单元，另有一块空闲。','A 在同一次分配中可拿到多个资源单元。'][mode]+' 色块只表示分配关系，真实 RU 大小和可组合位置有标准约束。');
-  }
+  if(id==='mru')return multiRuLab();
   if(id==='twt'){
     const arrival=pick('arrival',1);
     const {period,wait,wake}=wakeSchedule(pick('period',2),arrival);
@@ -258,29 +307,27 @@ function schedulingLab(id) {
       const attrs=i===8?'':`type="button" data-choice="arrival" data-value="${i}" aria-pressed="${i===arrival}" aria-label="第 ${i+1} 格到达，手机${state}"`;
       return `<${tag} ${attrs} class="${receive?'receive':''}"><small>${i+1}</small><b>${state}</b><span>${action}</span></${tag}>`;
     }).join('');
-    return experiment('手机睡着时，消息要等几格？',choices('period','唤醒周期',['每格','每 2 格','每 4 格'],2),
-      '<div class="studio-line"><b>点第 1～8 格，改变到达时间</b><span>虚线后是第 9 格</span></div>'+
+    const arrivals=[0,3,arrival];
+    const totals=[0,1,2].map(i=>{
+      const delays=arrivals.map(t=>wakeSchedule(i,t).wait);
+      return [['每格','每 2 格','每 4 格'][i],8/(2**i)+' 格',delays.join(' / '),Math.max(...delays)+' 格'];
+    });
+    return experiment('三条消息，睡得久要多等几格？',choices('period','查看唤醒计划',['每格','每 2 格','每 4 格'],2),
+      '<div class="studio-line"><b>点第 1～8 格移动第三条消息</b><span>虚线后是第 9 格</span></div>'+
       `<div class="wake-grid">${slots}</div>`+
-      metrics(['前 8 格清醒',8/period+' 格'],['前 8 格休眠',8-8/period+' 格'],['等待',wait+' 格']),
-      `第 ${arrival+1} 格，消息到达路由器。`+(wait?`手机还在睡，路由器先缓存，到第 ${wake} 格唤醒时再交付。`:'手机已经醒着，本例马上收取。')+
-      ' 假定每次醒一格，按格的起点计时，未计争用和发送耗时。');
+      '<p class="trial-note">前两条固定在第 1、4 格到达，第三条在第 '+(arrival+1)+' 格到达。下表按这三条消息的顺序列出等待时间。</p>'+
+      labTable(['周期','清醒','各等几格','最长'],totals,pick('period',2))+
+      metrics(['前 8 格休眠',8-8/period+' 格'],['第三条等待',wait+' 格'],['第三条收取','第 '+wake+' 格']),
+      `第 ${arrival+1} 格到达的消息`+(wait?`要等到第 ${wake} 格唤醒时才交付。`:'可以马上收取。')+
+      '每次醒一格，可取走多条消息。按格的起点计时，未计争用和发送耗时。');
   }
-  const sync=pick('sync',0);
-  return experiment('相邻接入点共用信道',choices('sync','调度',['独立安排','协调时隙']),
-    bars([['AP A',50,'时隙 1',true],['AP B',50,sync?'时隙 2':'时隙 1',!sync]])+flow(sync?['时隙 1 · A','时隙 2 · B']:['时隙 1 · A + B','时隙 2 · 空闲']),
-    sync?'两个接入点错开示意发送时隙，减少边缘终端同时受到两路信号影响的机会。':'两个接入点的发送时刻可能重叠。这里仅说明协调思路，不代表最终标准的调度算法。');
+  return mapcLab();
 }
 function callDelays(late) {
   return late?[5,5,5,5,5,5,5,5,5,65]:Array(10).fill(11);
 }
 function contextLab(id) {
-  if(id==='uhr') {
-    const tail = pick('tail',0);
-    const delays=callDelays(!tail);
-    return experiment('平均时延相同，体验相同吗',choices('tail','10 次传输',['偶发迟到','稳定到达']),
-      `<div class="delay-plot">${delays.map(v=>`<i style="height:${v*2}px">${v}</i>`).join('')}</div>`+metrics(['平均时延','11 ms'],['最大时延',Math.max(...delays)+' ms']),
-      '两组样本均值一致，实时业务却会受到少数迟到包的影响。这里用最大值直观演示长尾现象，不将它当作高分位数。');
-  }
+  if(id==='uhr')return deadlineLab();
   if(id==='roam'){
     const position=labState.position??[0,50,100][pick('pos',1)];
     const pos=position>55?2:position>45?1:0;
@@ -371,7 +418,8 @@ function labFor(id) {
   if (id==='csa') return csaLab();
   if (id==='ftm') return ftmLab();
   if (['psc','band6','bw320','wide','bond'].includes(id)) return spectrumLab(id);
-  if (['bss','mbssid','legacy','compat','dfs','acs'].includes(id)) return networkLab(id);
+  if(id==='dfs')return dfsLab();
+  if (['bss','mbssid','legacy','compat','acs'].includes(id)) return networkLab(id);
   if (['uhr','roam','dual','band5'].includes(id)) return contextLab(id);
   return ({discovery:discoveryLab,security:securityLab,spatial:streamsLab,resource:schedulingLab,modulation:modulationLab,access:schedulingLab})[chapters[id][0]](id);
 }

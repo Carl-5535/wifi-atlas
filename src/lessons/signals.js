@@ -39,9 +39,11 @@ function evmPlot(points) {
     }).join('')+plotLabel(49,45,'○ 目标','#146e60')+plotLabel(49,67,'● 实收','#b7491c')+plotLabel(286,78,'同相 →'),152);
 }
 // A letter names independent information. Either observation can survive.
+// Indices 0–2 are existing shared links. Every other mask has a unique index.
+const dcmMasks=[3,5,0,1,2,4,6,7,8,9,10,11,12,13,14,15];
 function dcmObservation(paired,pattern) {
   const data=Array.from(paired?'ABAB':'ABCD');
-  const lost=[[0,1],[0,2],[]][pattern];
+  const lost=data.flatMap((_,j)=>dcmMasks[pattern]&(1<<j)?[j]:[]);
   const ok=new Set(data.filter((_,j)=>!lost.includes(j)));
   return {data,lost,ok,count:new Set(data).size};
 }
@@ -78,6 +80,7 @@ const signalLessons={
     }
   },
   equalizer:{
+    check:'训练序列已知，才能由接收值反推信道增益。估计后若信道改变，原来的补偿量也会失准。',
     basis:'以 IEEE 802.11ax-2021 第 27.3.11.10 节的 HE-LTF 为训练字段示例。选择何种均衡器属于接收机实现。',
     application:'实际接收机用长训练序列估计信道，还可以借助数据中的导频跟踪相位变化。若估计与当前路径不再匹配，校正后的星座点也会偏离目标。',
     name:'信道估计',title:'估计与均衡',term:'Channel Estimation & Equalization',tags:'信道均衡 导频 LTF 除法 ZF 训练',
@@ -102,6 +105,7 @@ const signalLessons={
     }
   },
   fec:{
+    check:'先查 Coding Known，再比较 Coding 位。这里只能验证采用了哪种编码，无法从字段读出纠正了多少位。',
     basis:'HE 编码选项按 IEEE 802.11ax-2021 区分 BCC 与 LDPC。Radiotap HE 的已知位和编码位只描述接收记录，三票表决只用来解释冗余。',
     application:'比较两次 HE 接收记录时，先在 Data 1 中找 Coding Known，再看 Data 3 的 Coding 位。若已知位没置位，不能因为取值是零就推断使用 BCC。编码选择也不能告诉你实际纠正了多少位。',
     wire:true,name:'FEC',title:'前向纠错 · BCC / LDPC',term:'Forward Error Correction',tags:'卷积码 BCC Binary Convolutional Code LDPC Low Density Parity Check 纠错 编码冗余',
@@ -109,8 +113,8 @@ const signalLessons={
     question:'同一个数说三次，听错几次还能猜对？',options:['全对','错一位','错两位'],
     more:['Wi-Fi 真的把每个数发三遍吗？','三份表决只用来展示冗余。BCC 用相邻输入的关系产生校验位，LDPC 用多组稀疏校验关系反复修正估计。可用编码还取决于传输格式和档位。'],
     body:'先用重复码隔离纠错原理，再对比真实 PHY 选择。BCC 是二进制卷积码，接收机可比较多条状态路径。LDPC 是低密度奇偶校验码，接收机迭代更新各位可信度。FCS 在解码后检查帧，无法替代前向纠错。',
-    variable:'翻错的位数',ask:'换一个原始比特，三份表决的界限会变吗？',adjust:'原始比特',values:['发 0','发 1'],setting:1,
-    heading:'冗余表决与真实编码字段',scope:'用重复码发送一个 1。另给出两份独立的 HE 接收元数据，专门核对 BCC / LDPC。',refs:['coding','he','radiotap'],
+    variable:'翻错的位数',ask:'多发几位，能多纠正几位错误？',adjust:'原始比特',values:['发 0','发 1'],setting:1,
+    heading:'从接收记录区分 BCC 和 LDPC',scope:'对照两份独立的 HE 接收元数据，专门核对 BCC / LDPC。',refs:['coding','he','radiotap'],
     example:'三份表决时 111 收成 011，还能恢复为 1。若收到 001，则多数为 0。重复码码率 1/3，与两个真实编码样例分开。',
     limit:'示意重复码不等价于 BCC 或 LDPC，不能用它估计两者纠错极限。接收元数据省略外层捕获头，没有后续 MAC 字节。',
     run(i,v){
@@ -119,14 +123,13 @@ const signalLessons={
         '判为 '+out+(out===v?'，正确':'，出错'),'收到 '+ones+' 个 1 和 '+(3-ones)+' 个 0。'+(out===v?'正确的位占多数。':'错误的位超过一半，表决也救不回来。'),
         [['信息位','1 bit'],['发送位','3 bit'],['冗余','2 bit']],
         `示意码率 = 1 ÷ 3。收到 ${bits.join('')}，其中 1 的个数为 ${ones}，至少两票就判 1。`,[
-          ['编码','教学重复码','111','一位扩成三位，多用两位来换取纠错机会。'],
-          ['表决','接收方',bits.join('')+' → '+out,'数 1 的个数，至少两票判 1。',null,'',out!==v],
           ['看 BCC','独立 HE 记录','Coding = 0','Data 1 的 B7 标记编码已知。Data 3 的 B13 为 0。这里换到实际的元数据格式。',['he','bcc'],'mcs'],
           ['看 LDPC','另一份 HE 记录','Coding = 1','已知位仍置位，Data 3 的 B13 变成 1。它说明本次的编码选择，不给出纠错了几位。',['he','ldpc'],'mcs']
         ]);
     }
   },
   stbc:{
+    check:'用符号排列解释恢复过程，再用 HE 标志验证发送方式。接收记录不包含本例的路径遮挡状态。',
     basis:'空时分组编码见 IEEE 802.11n-2009 的 HT 物理层。图中用两发正交码讲原理，独立的 HE 示例按 Radiotap 读取实际标志。',
     application:'天线数量、独立数据流和时空流是三个不同读数。在本例的 HE 记录中，STBC 置位时两条时空流承载同一条独立流，计算速率时不能把它们直接乘成两份。',
     wire:true,name:'STBC',title:'空时分组编码',term:'Space-Time Block Coding',tags:'空时块码 分集 Alamouti 多天线 空间复用',
@@ -151,6 +154,7 @@ const signalLessons={
     }
   },
   dcm:{
+    check:'先核对 DCM 已知位，再读 DCM 的值。频点是否被干扰需要另外的接收记录。',
     basis:'按 IEEE 802.11ax-2021 的 HE 物理层选取允许 DCM 的单流 MCS 0，本例关闭 STBC。实际使用情况看接收元数据。',
     application:'单看某个 MCS 编号并不能确认双载波调制。先看接收记录是否知道 DCM，再看实际取值。这里固定 MCS 0、20 MHz 和一条流，和常规速率表的无 DCM 情形分开。',
     wire:true,name:'DCM',title:'双载波调制',term:'Dual Carrier Modulation',tags:'频率分集 双子载波 远距离 HE',gen:['ax','axe'],
@@ -178,16 +182,16 @@ const signalLessons={
     },
     more:['为什么不把所有数据都这样发？','相同频率资源能放的独立信息变少，而且两处也可能一起受干扰。HE 只在特定调制、流数和格式组合下支持 DCM。'],
     body:'以 HE 单用户、单空间流、MCS 0 的映射关系说明。相隔的子载波携带相关符号，接收端可合并观测。图中字母只标信息来源，未画出相位变换，也不模拟信道解码。',
-    ask:'改变干扰位置，两次观察能否互补？',variable:'四个频点',adjust:'干扰范围',values:['前两格','第 1、3 格','没有干扰'],setting:0,
+    ask:'点选任意频点遮挡，哪些信息还能读到？',variable:'四个频点',adjust:'快速选择',values:dcmMasks.map((mask,j)=>['前两格','第 1、3 格','没有干扰'][j]??'遮挡 '+[1,2,3,4].filter(k=>mask&(1<<(k-1))).join('、')),setting:0,
     heading:'数独立信息与可用副本',scope:'四格为调制位置，遮住前两格。只统计至少保留一个观测的不同字母。接收字段展示 HE SU MCS 0。',refs:['coding','he','radiotap'],
     example:'普通映射 ABCD 只剩 CD，保留 2/4。示意配对 ABAB 剩 AB，保留 2/2。同时容纳的信息也减半。',
     limit:'实际配对和变换由 PHY 规定。这里按擦除模型计数，未模拟误码。HE 接收记录从 Data 1 起算，不是空口帧。',
     run(i,v){
       const {data,lost,ok,count}=dcmObservation(i,v);
       return lessonResult('从低频到高频','同字母表示同一份',strip([['发送',data],['接收',data.map((s,j)=>lost.includes(j)?['×','orange']:s)]]),
-        '保留 '+ok.size+' / '+count+' 份',i?(ok.size===2?'A 和 B 都还有可用的位置，但四格只装了两份独立内容。':'A 的两处都受干扰，只有 B 留了下来。'):'每格装不同的内容。没有额外位置可以补上受干扰的格子。',
+        '保留 '+ok.size+' / '+count+' 份',i?(ok.size===2?'A 和 B 都还有可用的位置，但四格只装了两份独立内容。':ok.size?'只剩 '+[...ok][0]+' 能读到，另一个字母的两处都被遮住了。':'两个字母都没有可读的副本。'):'每格装不同的内容。没有额外位置可以补上受干扰的格子。',
         [['频率位置','4 个'],['不同信息',count+' 份'],['保留比例',ok.size/count*100+'%']],
-        `去掉受扰位置，剩余字母去重后是 ${[...ok].join('、')}。占 ${ok.size} ÷ ${count} = ${ok.size/count*100}%。`,[
+        `去掉受扰位置，剩余字母去重后剩 ${[...ok].join('、')||'零份'}。占 ${ok.size} ÷ ${count} = ${ok.size/count*100}%。`,[
           ['查配置','接收元数据','DCM = '+i,'Data 1 的 B6 为 1 才表示 DCM 已知。Data 3 的 B12 是本次取值。',['he',i?'dcm':'bcc'],'mcs'],
           ['找配对','频率位置',data.join(''),i?'示意第一格和第三格带 A，第二和第四格带 B。':'每格单独传一个字母。'],
           ['看剩余','接收端',[...ok].join('、'),'只统计有观测的字母，不据此断定整个 MAC 帧能通过校验。']
@@ -195,6 +199,7 @@ const signalLessons={
     }
   },
   evm:{
+    check:'归一化使用四个参考点的总能量。重算时先合计误差平方，再开方，越界点数要单独统计。',
     basis:'这里按参考信号的平均功率归一化。与 IEEE 802.11ax-2021 的发射调制精度要求比较时，还要核对格式、调制档位和测试条件。',
     inactive:i=>!i?'所有点都在目标上。选择一种偏移情形，再调节偏移量。':'',
     application:'比较不同星座前要先统一平均功率、参考点来源和测量窗口。均方根 EVM 反映整组点偏离多远，误码率还取决于点间距、具体错误分布和译码结果。',

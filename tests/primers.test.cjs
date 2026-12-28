@@ -6,7 +6,7 @@ const {readScripts,lessonFiles}=require('./site-files.cjs');
 const source=readScripts('site/icons','content/data',...lessonFiles,'content/topics','labs/labs','labs/rate',
   'labs/aggregation','labs/throughput','labs/multiuser','labs/beacon','content/observations','cases/case-models',
   'pages/explore','pages/catalog','pages/primer','content/primers','pages/search');
-const api=runInNewContext(source+'\n({wakeSchedule,neighborSearch,dfsScenario,primers,courseOrder,primerView,primerScene,comparisonFor,topicComparisons,studyPaths,pathSteps,scenarioIds,pathLink,searchIndex,searchMatches,searchText,readCatalog,catalogHash})',
+const api=runInNewContext(source+'\n({wakeSchedule,neighborSearch,dfsPlans,dfsLab,beaconView,primers,courseOrder,primerView,primerScene,comparisonFor,topicComparisons,studyPaths,pathSteps,scenarioIds,pathLink,searchIndex,searchMatches,searchText,readCatalog,catalogHash})',
   {document:{addEventListener(){}},trailKeywords:{},labState:Object.freeze({})});
 const {primers,courseOrder,primerView,primerScene,comparisonFor,topicComparisons,studyPaths,pathSteps,scenarioIds,pathLink}=api;
 
@@ -198,14 +198,18 @@ test('an RNR hint changes the search path and dwell time to the same target',()=
   assert.match(primers.rnr.show(0).result,/307.2/);
   assert.match(primers.rnr.show(1).result,/102.4/);
 });
-test('DFS checks the entire occupied range and a failed CAC never starts service',()=>{
-  assert.equal(api.dfsScenario(0,2).affected.length,0);
-  for(const plan of [1,2]){
-    const early=api.dfsScenario(plan,1),late=api.dfsScenario(plan,2);
-    assert.deepEqual(Array.from(early.affected),[52,56,60,64]);
-    assert.equal(early.steps.some(([label])=>label==='开始服务'),false);
-    assert.deepEqual(Array.from(late.steps,([label])=>label).slice(-3),['开始服务','发现雷达','迁移']);
-  }
+test('DFS compares fixed 20 MHz positions without replaying the radar walkthrough',()=>{
+  const html=api.dfsLab();
+  assert.doesNotMatch(html,/data-choice="radar"|class="steps"|静默检查|迁移/);
+  assert.deepEqual(Array.from(api.dfsPlans,p=>[p.primary,p.width,Array.from(p.affected)]),[
+    [36,80,[]],[36,160,[52,56,60,64]],[52,80,[52,56,60,64]]
+  ]);
+  assert.deepEqual(Array.from(html.matchAll(/<tr[^>]*><th scope="row">.*?<\/th>(.*?)<\/tr>/g),
+    row=>row[1].replace(/<[^>]+>/g,'')),['用用用用––––','用用用用查查查查','––––查查查查']);
+  assert.match(html,/4 \/ 8 格/);
+  const beacon=api.beaconView('dfs');
+  assert.deepEqual(Array.from(beacon.matchAll(/<td[^>]*>(\d+)<\/td>/g),m=>Number(m[1])),
+    [36,36,52,1,1,1,42,42,58,0,50,0]);
 });
 test('intro comparisons agree with the selected example and its units',()=>{
   const results=id=>Array.from(primers[id].choices,(_,i)=>primers[id].show(i).result);

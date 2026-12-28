@@ -12,6 +12,7 @@ function currentReference(root) {
   const lab=root.querySelector('.lab');
   const names=Array.from(lab.querySelectorAll('.choice-row button[aria-pressed=true]:enabled'),b=>b.innerText.trim());
   if(root.dataset.lesson==='twt')names.push('第 '+(pick('arrival',1)+1)+' 格到达');
+  if(root.dataset.lesson==='dcm'&&pick('setting',0)>2)names.push(signalLessons.dcm.values[pick('setting',0)]);
   const state=structuredClone(labState);
   const metrics=Array.from(lab.querySelectorAll('.readings>div'),div=>div.querySelector('dt').textContent+' '+div.querySelector('dd').textContent);
   if (Object.hasOwn(rateLessons,root.dataset.lesson)) {
@@ -60,8 +61,7 @@ function studioAction(root,button,keyboard) {
     root.differencesOnly=false;
   }
   if (!studio) {
-    if (['band','auth','plan','ap','client','radar','sync','streams','limit'].includes(choice)) delete labState.explain;
-    if (id==='rnr'&&choice==='broadcast') delete labState.cue;
+    if (['streams','limit'].includes(choice)) delete labState.explain;
     if (choice==='band') delete labState.channel;
     if (choice==='mode'||choice==='interval') {delete labState.inspectTick;delete labState.field;delete labState.selectedOctet}
     if (choice==='distance') delete labState.meters;
@@ -114,6 +114,7 @@ function renderStudio(root,input) {
   const lab=root.querySelector('.lab');
   const view=document.createElement('template');
   view.innerHTML=labFor(id);
+  if(lab.querySelector('.lab-derivation[open]'))view.content.querySelector('.lab-derivation').open=true;
   const board=view.content.querySelector('.drawing');
   if (!Object.hasOwn(rateLessons,id)) {
     board.classList.add('standard-board');
@@ -198,24 +199,6 @@ function enrichBoard(id,board) {
     prepend(studioSlider('arrival','手机开始监听',0,99,arrival,arrival+' TU'));
     const timing=mode?`额外帧间隔 ${step} TU（${(step*1.024).toFixed(2)} ms）。`:'仅信标用作对照。';
     append(studioResult(`${ready} TU 信息齐全`,`绿色虚线标出监听起点。${ready>next?'橙色阴影表示还要等信标。':''}${timing}信标间隔 100 TU（102.4 ms）。1 TU = 1.024 ms。`));
-  } else if (id==='rnr') {
-    const enabled=pick('broadcast',1),same=pick('ssid',0);
-    const {path,tu}=neighborSearch(enabled);
-    const cues=['5 GHz 信标',enabled?'RNR 提示':'自主扫描','发现目标'];
-    const step=pick('cue',0);
-    const chip=v=>`<button type="button" data-choice="cue" data-value="${v}" aria-pressed="${step===v}">${cues[v]}</button>`;
-    const seq=`<div class="trail-seq" role="group" aria-label="发现过程时序图：消息按顺序排列，点击标签查看对应说明">
-      <div class="seq-head"><span>时刻</span><span>发送方</span><span>消息 → 终端</span></div>
-      <div class="seq-row msg ${step===0?'on':''}"><span class="seq-time">0 TU</span><span class="seq-actor">${icon('router',15)}AP A · 5 GHz</span><div class="seq-flow"><b>Studio · Beacon</b><span class="seq-chips">${chip(0)}</span></div></div>
-      <div class="seq-row note ${step===1?'on':''}"><span class="seq-time">—</span><span class="seq-actor">${icon('phone',15)}终端</span><div class="seq-flow"><span class="seq-chips">${chip(1)}</span><span>${enabled?`直达 CH 37 · ${same?'同名':'不同名'}`:'按 PSC 顺序听 CH '+path.join(' → ')}</span></div></div>
-      <div class="seq-row msg ${step===2?'on':''}"><span class="seq-time">${tu} TU</span><span class="seq-actor">${icon('router',15)}AP B · 6 GHz</span><div class="seq-flow"><b>CH 37 · ${same?'Studio':'Studio-6'}</b><span class="seq-chips">${chip(2)}</span></div></div>
-    </div>`;
-    const notes=[
-      enabled?'5 GHz 的 Studio 在信标里带上邻居报告（IE 201）。':'这份 5 GHz 信标没有给出目标信道，手机改为自行搜索。',
-      enabled?`报告给出 CH 37。Same SSID = ${same}，两网${same?'同名':'不同名'}。`:'先听 CH 5 和 CH 21，各用 100 TU，再转到 CH 37。',
-      `在 CH 37 收到 ${same?'Studio':'Studio-6'} 的信标，核对接入点地址和接入条件后再决定是否连接。`
-    ];
-    prepend(seq+studioResult(cues[step],notes[step]));
   } else if (id==='ftm') {
     const meters=labState.meters??[3,6,12][pick('distance',1)];
     prepend(studioSlider('meters','移动手机，观察往返时间',1,30,meters,meters+' m'));
@@ -236,9 +219,6 @@ function enrichBoard(id,board) {
     dd[0].textContent='CH '+ch;
     dd[1].textContent=((band?5000:2407)+ch*5)+' MHz';
     prepend('<div class="studio-line"><b>点选一个 20 MHz 主信道</b><span>信道编号 →</span></div>');
-  } else if (id==='dfs') {
-    const {steps}=dfsScenario();
-    selectableSteps(board,steps.map(([,note])=>note));
   } else if (id==='bss'||id==='mbssid') {
     const n=pick('n',1)+1,multi=pick('multi',id==='mbssid'?1:0);
     const selected=Math.min(pick('network',0),n-1);
@@ -254,14 +234,6 @@ function enrichBoard(id,board) {
     const [a,b]=roamSignal(position);
     prepend(studioSlider('position','从会议室移动到走廊',0,100,position,position+'%'));
     append(studioResult(`当前关联 AP ${position>55?'B':'A'}`,`接收信号相差 ${Math.abs(a-b)} dB。本例沿固定路线前进，超过 55% 位置后切换，并不代表所有终端的策略。`));
-  } else if (id==='pmf') {
-    selectableSteps(board,['终端需要支持管理帧保护，才能连接要求 PMF 的网络。','MFPC 表示接入点是否具备保护能力。','MFPR 表示接入点是否要求终端启用保护。','将终端能力与接入点的要求一起检查。']);
-  } else if (id==='wpa2'||id==='wpa3') {
-    const sae=pick('auth',id==='wpa3'?1:0)===1;
-    selectableSteps(board,[...(sae?['双方交换本次认证的提交消息。','双方确认认证结果，之后再进入关联。']:['开放系统认证不代表后续数据没有加密。']),'终端发起关联，双方确认连接所需的能力。','完成密钥协商后才进入受保护的数据传输。']);
-  } else if (id==='rsn') {
-    const item=pick('item',0),profile=pick('profile',1);
-    append(studioResult(['AKM','Pairwise','Group'][item]+' · 类型 '+(item===0?(profile?8:2):profile===2?9:4),'点击上方字段，结合下方 Beacon 表对照套件类型。'));
   } else enrichSignals(id,board);
 }
 function roamSignal(p) {
@@ -285,26 +257,6 @@ function enrichSignals(id,board) {
     const paths=Array.from({length:n},(_,i)=>`<div><b>流 ${i+1}</b><i></i><span>终端 ${i&&other?'B':'A'}</span></div>`).join('');
     prepend(`<div class="stream-route"><b>${icon('waves',25)} AP</b><div>${paths}</div></div>`);
     selectableSteps(board,['天线数决定可用硬件上限，单天线无法传输两条独立空间流。','切换信道可分离维度，观察实际使用的独立数据流。',other?'两个用户同时各接收一条流。':'当前所有空间流都发给同一台终端。']);
-  } else if (id==='uhr') {
-    const limit=pick('deadline',20);
-    let missed=0;
-    board.querySelectorAll('.delay-plot i').forEach(el=>{
-      if (+el.textContent>limit) {el.classList.add('overdue');missed++}
-    });
-    board.querySelector('.delay-plot').insertAdjacentHTML('beforeend',`<span style="bottom:${limit*2+12}px"></span>`);
-    append(studioSlider('deadline','设定到达时限',1,70,limit,limit+' ms')+studioResult(`${missed} / 10 超时`,'橙色表示超过时限。切换传输样本，比较相同均值下的按时到达率。'));
-  } else if (id==='mru') {
-    const mode=pick('ru',2),slot=pick('piece',3);
-    const names=Array.from(board.querySelectorAll('.blocks span'),el=>el.textContent);
-    chooseBlock(board,'piece',slot);
-    const owner=names[slot];
-    prepend('<div class="studio-line"><b>点选频块查看分配</b><span>低频 → 高频</span></div>');
-    append(studioResult(`频块 ${slot+1} · ${owner==='—'?'空闲':'终端 '+owner}`,owner==='—'?'本次没有分配给任何用户。':mode?`终端 ${owner} 使用第 ${names.map((n,i)=>n===owner?i+1:null).filter(Boolean).join('、')} 块。`:'整段频率由同一终端使用。'));
-  } else if (id==='mapc') {
-    const sync=pick('sync',0);
-    board.querySelector('.meters').outerHTML=`<div class="ap-slots"><i></i><span>时隙 1</span><span>时隙 2</span>
-      ${['A','B'].map((name,i)=>`<b>AP ${name}</b>${[0,1].map(j=>j===i*sync?`<strong class="${sync?'':'overlap'}">发送</strong>`:'<i>空闲</i>').join('')}`).join('')}</div>`;
-    selectableSteps(board,[sync?'AP A 独占第一个时隙。':'两个接入点同时发送，边缘终端可能受到干扰。',sync?'AP B 在第二个时隙发送。':'没有接入点在此时隙发送。']);
   } else if (id==='dsss') {
     const i=pick('chip',0),s=Array.from(board.querySelectorAll('.blocks span'),e=>e.textContent);
     const pts=s.map((sign,i)=>`H${i*40}V${sign==='+'?13:65}H${(i+1)*40}`).join('');

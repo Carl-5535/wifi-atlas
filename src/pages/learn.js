@@ -80,7 +80,7 @@ function lesson(id,linked) {
       <summary>${icon('book',19)}${packetExamples[id]||extraLessons[id]?.wire||['fd','upr','csma'].includes(id)?'收发过程与报文':'过程与依据'}<small>${proof}</small>${icon('down',18)}</summary>
       ${extraLessons[id]?'':caseJump(id)}
       ${trailIndex[id]?`<section class="case-panel protocol-trail" tabindex="-1" aria-label="${trailIndex[id][0]}">${trailView(id,{})}</section>`:''}
-      ${caseIndex[id]?'<section class="case-panel worked-example" tabindex="-1" aria-label="配套实验"></section>':''}
+      ${separateCase(id)?'<section class="case-panel worked-example" tabindex="-1" aria-label="配套实验"></section>':''}
       ${['fd','upr'].includes(id)?'<section class="case-panel discovery-reader" aria-label="发现帧逐字段解读"></section>':''}
       <div class="beacon-view">${beaconView(id)}</div>
       ${morePackets(id)}
@@ -207,7 +207,10 @@ document.addEventListener('click',event=>{
     updateReference(root);
     return;
   }
-  if (d.psc) {
+  if('tone' in d && id==='dcm'){
+    const mask=dcmMasks[pick('setting',0)]^(1<<Number(d.tone));
+    labState.setting=dcmMasks.indexOf(mask);
+  } else if (d.psc) {
     const {block,slot}=pscPlace(Number(d.psc));
     labState.offset=block;
     labState.primary=slot;
@@ -230,14 +233,16 @@ document.addEventListener('click',event=>{
   if (model && (local===model || 'reset' in d)) model.innerHTML=radioLessons[id].model();
   if (detail && (local===detail || 'reset' in d)) detail.innerHTML=radioLessons[id].detail();
   if (!local && (!tableSwitch || !detail)) {
+    const expanded=lab.querySelector('.lab-derivation[open]')&& !('reset' in d);
     lab.innerHTML=labFor(id);
+    if(expanded)lab.querySelector('.lab-derivation').open=true;
     if (id==='ofdm') paintOfdm(lab,false);
   }
   if (!local) root.querySelector('.beacon-view').innerHTML=beaconView(id);
   if (!local) mountStudio(root);
   saveLessonSettings(id);
   if (keyboard) {
-    const selector=d.psc?`[data-psc="${d.psc}"]`:d.choice?`[data-choice="${d.choice}"][aria-pressed=true]`:'draw' in d?'[data-draw]':'[data-reset]';
+    const selector=d.tone?`[data-tone="${d.tone}"]`:d.psc?`[data-psc="${d.psc}"]`:d.choice?`[data-choice="${d.choice}"][aria-pressed=true]`:'draw' in d?'[data-draw]':'[data-reset]';
     const focus=button.matches('.csa-next') ? lab.querySelector('.csa-next')
       : button.closest('.ftm-octet') ? root.querySelector(`.ftm-octet [data-choice="${d.choice}"]`)
       : (local||(tableSwitch&&root.querySelector('.beacon-view'))||lab).querySelector(selector)||lab.querySelector('[data-choice=offset]:enabled');

@@ -35,7 +35,7 @@ function ftmBits() {
 function beaconView(id) {
   if (!beaconTopics.has(id)) return '';
   const switchKey = {tsf:'setting',rnr:'broadcast',fd:'mode',upr:'mode',pmf:'ap',rsn:'profile',wpa2:'auth',wpa3:'auth',
-    mlo:'links',bss:'multi',mbssid:'multi',legacy:'legacy',compat:'legacy',acs:'policy',ftm:'responder',csa:'phase',
+    mlo:'links',bss:'multi',mbssid:'multi',legacy:'legacy',compat:'legacy',dfs:'plan',acs:'policy',ftm:'responder',csa:'phase',
     ofdma:'randomAccess',mu:'beamformer'}[id];
   const table = (title,cols,active,rows,note,ref='bits',values=[]) => {
     const heading=(v,i)=>switchKey?`<button data-choice="${switchKey}" data-value="${values[i]??i}" aria-pressed="${active===i}" title="切换至${v}">${v}</button>`:v;
@@ -127,17 +127,19 @@ function beaconView(id) {
     ],'以 00:0F:AC 套件选择器为例，WPA2 一列假设关闭 PMF。这里对照不同配置的通告，6 GHz 个人口令网络只适用表中的 WPA3 一列。','security');
   }
   if(id==='rsn')return table('RSN · IE 48',['WPA2','WPA3 · A','WPA3 · B'],pick('profile',1),[
-    ['AKM 类型','2','8','8'],['Pairwise 类型','4','4','9'],['Group 类型','4','4','9']
-  ],'在 00:0F:AC 的数据套件选择器中，4 代表 CCMP-128，9 代表 GCMP-256。AKM 选择器有独立的编号含义。','fields');
+    ['AKM','PSK · 2','SAE · 8','SAE · 8'],['Pairwise','CCMP-128 · 4','CCMP-128 · 4','GCMP-256 · 9'],['Group','CCMP-128 · 4','CCMP-128 · 4','GCMP-256 · 9']
+  ],'AKM 指认证和密钥管理，Pairwise 与 Group 分别保护单播和组数据。名称后是 00:0F:AC 套件类型编号，认证与数据套件分别编号。','fields');
   if (id==='mlo') return table('接入点通告示例',['独立 AP','AP MLD'],pick('links',1),[
     ['Basic Multi-Link · 扩展 ID 107','不携带','携带'],['MLD 地址','—','包含']
   ],'这里假设接入点也随模式切换。仅终端改用单链路时，接入点仍可能通告多链路能力。实际连接的链路数要看关联协商。');
-  if (id==='dfs'){
-    const radar=pick('plan',2)?pick('radar',2):0;
-    return table('5 GHz · 对照三个阶段',['正常工作','静默检查','准备迁移'],radar,[
-      ['Beacon','周期发送','不发送','旧信道最后几帧'],
-      ['切换公告 · CSA','本例没有','—','本例携带']
-    ],'按参数实验的结果选列。检查未通过时没有工作信标。运行中发现雷达时，本例能在迁移前发公告。要判明原因，还需检测记录。','dfs');
+  if(id==='dfs'){
+    const labels=dfsPlans.map(({primary,width})=>primary+' · '+width);
+    return table('主信道 · 带宽（MHz）',labels,pick('plan',1),[
+      ['主信道',...dfsPlans.map(p=>p.primary)],
+      ['VHT 带宽码',1,1,1],
+      ['中心段 0',...dfsPlans.map(p=>(p.range[0]+p.range[3])/2)],
+      ['中心段 1',...dfsPlans.map(p=>p.width===160?(p.range[0]+p.range.at(-1))/2:0)]
+    ],'这里对照参数实验中三种配置启用后的信标。主信道同为 36、带宽码同为 1 时，中心段 1 的 0 和 50 分别对应 80 和 160 MHz。信标能说明占用了哪段频率，是否检测到雷达要查路由器记录。','dfs');
   }
   const {selections,channels}=channelScenario();
   return table('2.4 GHz 选频结果',['固定','随机','ACS'],pick('policy',2),[

@@ -1,4 +1,41 @@
-/* The same labelled drawing is used at the three independent levels. */
+.tone-toggles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.tone-toggles button{background:#dceee6;color:#11594c;font:600 14px/1.6 var(--sans);border-radius:7px;padding:8px 1px}
+.tone-toggles button[aria-pressed=true]{background:repeating-linear-gradient(135deg,#ffeddd 0 6px,#ffdfc5 6px 8px);color:#97370b;box-shadow:inset 0 -3px #c95015}
+.lab-derivation{font:14px/1.7 var(--sans);overflow-wrap:anywhere}
+.lab-derivation p{margin-bottom:0}
+.voice-budget{display:grid;gap:8px;font-size:13px}
+.lab .drawing:has(.lab-compare){align-items:stretch;text-align:left}
+.lab .drawing .trial-note{text-align:left}
+.lab .drawing .brief-rows{width:100%;min-height:46px;gap:4px}
+.lab .drawing .brief-row>div{gap:3px}
+.lab .drawing .brief-row b{font-size:13px}
+.lab .drawing .brief-row .green{background:#146e60;color:white}
+.lab .drawing .brief-row .blue{background:#5264a5;color:white}
+.lab .drawing .brief-row .orange{background:#b43c0c;color:white}
+.lesson .lab .lab-compare thead th:first-child{width:30%}
+.lesson .lab .lab-compare:has(th:nth-child(3):last-child) thead th:first-child{width:34%}
+.lesson .lab .lab-compare tr[aria-current=true] th{font-weight:700}
+.lab-compare tr[aria-current=true] td{color:#164f46}
+.lesson .lab .lab-compare td,.lesson .lab .lab-compare th{text-align:center;padding:8px 2px}
+.lab .drawing .voice-budget{width:100%}
+@container(max-width:390px){
+  .interactive-lesson .lab:has(.lab-compare)>.lab-controls .choice-row{width:100%;flex:1 0 100%}
+  .interactive-lesson .lab:has(.lab-compare)>.lab-controls .choice-row button{font-size:12px;min-height:36px}
+  .lesson .lab .lab-compare td,.lesson .lab .lab-compare th{font-size:12px}
+}
+.voice-budget>div{display:grid;grid-template-columns:5em 1fr;align-items:center}
+.voice-budget>div>div{position:relative;display:flex;height:18px;background:#e8e8e1;border-radius:3px}
+.voice-budget>div>div::after{content:"";position:absolute;left:25%;inset-block:-3px;border-left:2px dashed #a83c10}
+.voice-budget i{background:#b1c8dc}.voice-budget b{background:#146e60}
+.trail-budget{display:grid;gap:9px;margin:12px 0;padding:14px;background:#f5f5ef;border-radius:9px;font:14px/1.6 var(--sans)}
+.trail-budget p{margin:0}
+.trail-budget summary,.lab-derivation summary{cursor:pointer;color:var(--teal)}
+.case-panel .lesson-values tr[aria-current=true]{background:#deeee7}
+.lab-compare tbody th{color:var(--teal);font-weight:600;border-top:1px solid var(--line)}
+.lab-compare tr[aria-current=true]{background:#deeee7;box-shadow:inset 3px 0 var(--teal)}
+.lab-compare tbody th:first-child{padding-left:7px}
+.trial-note{margin:0;color:var(--muted);font:14px/1.65 var(--sans)}
+.lab-compare td,.lab-compare th{vertical-align:middle}
 .brief-board:has(.lesson-plot,.lesson-values),.lesson-chart{container-type:inline-size}
 .lesson-plot{display:block;margin:auto;width:100%;max-width:530px;height:auto;overflow:visible;font:600 14px var(--sans);font-variant-numeric:tabular-nums}
 .lesson-chart{width:100%;border:1px solid var(--line);border-radius:9px;padding:14px min(4%,22px);--teal:#146e60}
