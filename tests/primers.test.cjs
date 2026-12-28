@@ -57,6 +57,62 @@ test('all eight comparisons keep every row and move only the current marker',()=
     }
   }
 });
+test('DCM compares the same erased frequencies across both mappings',()=>{
+  const intro=primers.dcm;
+  assert.equal(intro.start,0);
+  for(const [i,expected] of [['C D','A B'],['B D','B'],['A B C D','A B']].entries()){
+    const html=intro.show(i).diagram;
+    assert.deepEqual(Array.from(html.matchAll(/class="tone-result">([^<]+)/g),m=>m[1]),expected);
+    const lost=Array.from(html.matchAll(/第 (\d) 格 \w 被挡住/g),m=>Number(m[1]));
+    assert.deepEqual(lost,[[1,2,1,2],[1,3,1,3],[]][i]);
+  }
+});
+test('WPA3 stops before association when SAE fails, WPA2 reaches the handshake',()=>{
+  const stages=i=>Array.from(primers.wpa3.show(i).diagram.matchAll(/<td[^>]*>(.*?)<\/td>/g),m=>m[1].replace(/<[^>]*>/g,''));
+  assert.deepEqual(stages(0),['开放认证不查口令','成功','四次握手✓ 通过','加密','SAE✓ 通过','成功','四次握手完成','加密']);
+  assert.deepEqual(stages(1),['开放认证不查口令','成功','四次握手× 失败','未进行','SAE× 失败','未进行','未进行','未进行']);
+});
+test('BSS names may merge without losing an identity, silence is not a negative provider reply',()=>{
+  for(const i of [0,1]){
+    const {diagram}=primers.bss.show(i);
+    assert.equal((diagram.match(/BSSID …0[12]/g)||[]).length,2);
+    assert.equal(diagram.split('hotspot-entries')[1].match(/<b>/g).length,2-i);
+  }
+  const replies=[0,1,2].map(i=>primers.passpoint.show(i).diagram);
+  assert.equal(replies[0].match(/× 不匹配/g).length,2);
+  assert.match(replies[1],/回复 home.test.*✓ 匹配.*尝试认证/s);
+  assert.match(replies[2],/没有回复/);
+  assert.match(replies[2],/未知/);
+  assert.doesNotMatch(replies[2],/尝试认证/);
+});
+test('MAC direction changes the wireless hop independently of the original endpoints',()=>{
+  const directions=['手机甲 → 路由器 → 电脑','电脑 → 路由器 → 手机甲','手机甲 → 桥甲 → 桥乙 → 电脑'];
+  for(const [i,label] of directions.entries()){
+    const {diagram}=primers.macaddr.show(i);
+    assert.ok(diagram.includes(label));
+    assert.equal(diagram.includes('device-path reverse'),i===1);
+    assert.equal(diagram.match(/class="hop-line /g).length,i===2?3:2);
+  }
+  assert.deepEqual(compareRows('macaddr').map(r=>r.replace(/<[^>]+>/g,'')),
+    ['路由器手机甲起点电脑终点–','手机甲终点路由器电脑起点–','桥乙桥甲电脑终点手机甲起点']);
+});
+test('Mesh schedules serialize on one channel and overlap only different messages on independent links',()=>{
+  const slots=compareRows('mesh').map(row=>Array.from(row.matchAll(/class="relay-slot">(.*?)<\/td>/g),m=>m[1].replace(/<[^>]+>/g,'')));
+  assert.deepEqual(slots[0],['1','2','3','–','–','–']);
+  assert.deepEqual(slots[1],['1–','–1','2–','–2','3–','–3']);
+  assert.deepEqual(slots[2],['1–','21','32','–3','––','––']);
+  assert.deepEqual(slots[3],slots[2]);
+  assert.match(primers.mesh.show(2).diagram,/信道 B/);
+  assert.match(primers.mesh.show(3).diagram,/网线/);
+});
+test('UORA separates eligibility from a successful random block selection',()=>{
+  const attempts=[0,1,2].map(i=>primers.uora.show(i));
+  assert.deepEqual(attempts.map(s=>s.result),['2 台发成功','0 台发成功','1 台发成功']);
+  assert.match(attempts[1].diagram,/乙　2 → 0/);
+  assert.match(attempts[2].diagram,/乙　5 → 3/);
+  assert.equal(attempts[2].diagram.match(/class="pending"/g).length,3);
+  assert.deepEqual(compareRows('uora').map(r=>r.replace(/<[^>]+>/g,'')),['甲乙','甲乙相撞空','甲空']);
+});
 test('fixed channel columns distinguish a skipped target, an early radar hit and a missed reminder',()=>{
   const cells=id=>compareRows(id).map(row=>row.replace(/<[^>]+>/g,''));
   assert.deepEqual(cells('psc'),['找到–––','先听跳过再听继续听','先听找到––']);

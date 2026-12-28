@@ -105,6 +105,92 @@
 @container(max-width:360px){
   .duration-scale span:nth-child(even){display:none}
 }
+/* Link direction and medium, shared by MAC addresses and backhaul. */
+.device-path{display:flex;align-items:center;justify-content:center;max-width:620px;margin:5px auto 10px;gap:6px;font-size:14px}
+.device-path b{display:grid;justify-items:center;gap:3px;min-width:4em}
+.device-path b svg{color:var(--teal)}
+.hop-line{flex:1;text-align:center;color:var(--teal);font-weight:600;line-height:1.6;margin-bottom:16px}
+.hop-line i{display:block;position:relative;border-top:3px dashed}
+.hop-line i::after{content:"";position:absolute;right:0;top:-1.5px;transform-origin:top right;width:9px;height:9px;border:solid;border-width:2px 2px 0 0;transform:rotate(45deg)}
+.hop-line.second{color:#5264a5}
+.hop-line.cable{color:#343735}
+.hop-line.cable i{border-top:4px double}
+.hop-line.later{color:#81847b;margin-bottom:-6px;min-width:14px}
+.hop-line.later i{border-top:2px solid}
+.device-path.reverse .hop-line i{transform:rotate(180deg)}
+.address-chart td small{color:inherit}
+.relay-chart thead th:nth-child(2){width:4.2em}
+.relay-chart .relay-source,.relay-chart .relay-slot{--line-height:26px;height:auto;line-height:var(--line-height);font-size:14px}
+.relay-chart .relay-source{font-weight:500;color:var(--muted)}
+.relay-chart .relay-slot span{display:block;border-radius:4px;font-family:var(--mono)}
+.relay-chart .relay-slot span+span{margin-top:2px}
+.relay-chart tbody tr:first-child span{line-height:42px}
+
+/* Map two signal sources to phone list entries or provider decisions. */
+.hotspot-pair{max-width:660px;margin:auto}
+.hotspot-pair>div{display:flex;justify-content:center;text-align:center}
+.hotspot-pair>svg{display:block;width:100%;height:30px;fill:none}
+.hotspot-pair path{stroke:currentColor;stroke-width:2;vector-effect:non-scaling-stroke}
+.hotspot-pair .match{color:#105b50;--surface:#d9ede4}
+.hotspot-pair .other{color:#394c82;--surface:#e0e6f5}
+.hotspot-pair .mismatch{color:#943b10;--surface:#ffeadc}
+.hotspot-pair .unknown{color:#585c57;--surface:#e5e7e0;stroke-dasharray:4 3}
+.hotspot-pair>div>div{display:grid;gap:3px;place-items:center;width:48%;margin-inline:1%;padding:10px 2px;border-radius:8px;font-size:15px}
+.hotspot-pair small{font-size:14px}
+.hotspot-sources>div{background:var(--card);border:1px solid var(--line)}
+.hotspot-sources svg{color:var(--teal)}
+.hotspot-sources small{color:var(--muted)}
+.hotspot-entries>div{background:var(--surface)}
+.hotspot-entries>div:only-child{width:56%}
+.hotspot-entries .unknown{outline:1px dashed currentColor;outline-offset:-1px}
+.join-compare td span{display:block;font-size:13px;margin-top:3px;font-weight:500}
+.join-compare .plain-step{color:#394c82;background:#e0e6f5}
+.join-compare td{height:66px}
+
+/* The two brackets show which frequency positions hold the same information. */
+.tone-compare thead th:last-child{width:7em}
+.tone-pairs{display:grid;grid-template-columns:repeat(4,1fr);position:relative}
+.tone-pairs b{margin:0 2px;line-height:44px;font-family:var(--mono);font-size:18px;border-radius:5px}
+.tone-pairs .charcoal{background:#425455;color:white}
+.tone-pairs .blocked{background:repeating-linear-gradient(130deg,#ffe0ce 0 5px,#f8ceb4 5px 7px);color:#863008;text-decoration:line-through 2px}
+.tone-pairs.paired{padding:15px 0}
+.tone-pairs.paired::before,.tone-pairs.paired::after{content:"";position:absolute;width:50%;height:12px;border:2px solid var(--teal);box-sizing:border-box}
+.tone-pairs.paired::before{left:12.5%;top:3px;border-bottom:none;border-radius:6px 6px 0 0}
+.tone-pairs.paired::after{left:37.5%;bottom:3px;border-color:#5264a5;border-top:none;border-radius:0 0 6px 6px}
+.tone-result{letter-spacing:.03em;background:var(--card)}
+.obo-counts{display:flex;justify-content:center;gap:7px;margin-bottom:8px}
+.obo-counts>div{background:var(--card);border:1px solid var(--line);padding:9px;display:flex;align-items:center;gap:7px;border-radius:7px;font-size:14px}
+.obo-counts span{display:flex;gap:3px}
+.obo-counts i{width:12px;height:12px;border-radius:50%;background:#bd4a1b}
+.obo-counts .spent{background:linear-gradient(45deg,#e2e5df 42%,#858c83 43% 57%,#e2e5df 58%)}
+.obo-counts strong{color:var(--teal)}
+.obo-counts span:has(.pending)+strong{color:#9a410c}
+
+@container(max-width:580px){
+  .device-path{font-size:12px;gap:3px}
+  .device-path b{min-width:3.2em}
+  .device-path b svg{width:22px;height:22px}
+  .hop-line{white-space:nowrap}
+  .hop-line i{border-width:2px}
+  .relay-chart .relay-source,.relay-chart .relay-slot{font-size:12px;--line-height:21px}
+  .relay-chart thead th:nth-child(2){width:3.3em}
+  .relay-chart tbody tr:first-child span{line-height:36px}
+  .hotspot-pair>div>div{font-size:13px;padding-block:8px}
+  .hotspot-pair small,.join-compare td span{font-size:12px}
+  .join-compare th:first-child{width:4em}
+  .tone-compare th:first-child,.tone-compare thead th:last-child{width:4.6em}
+  .tone-pairs b{margin-inline:1px;font-size:16px}
+  .obo-counts>div{display:grid;grid-template-columns:auto 1fr;justify-items:center;padding:6px;gap:2px;font-size:13px;flex:1}
+  .obo-counts span,.obo-counts strong{grid-column:1/-1}
+  .obo-counts span{margin:4px auto}
+}
+@container(max-width:340px){
+  .device-path b{min-width:3em}
+  .join-compare th:first-child{width:3.6em}
+  .join-compare thead th:nth-child(3){width:3.3em}
+  .join-compare thead th:last-child{width:3.4em}
+}
+
 .spectrum-demo b:not(.idle){position:relative;box-shadow:inset 0 -15px 24px #0001;font:700 19px var(--mono)}
 .spectrum-demo b:not(.idle):before,.spectrum-demo b:not(.idle):after{content:"";position:absolute;top:4px;left:5px;right:5px;height:5px;background:repeating-linear-gradient(to right,#ffffff70 0 1px,transparent 1px 6px)}
 .spectrum-demo b:not(.idle):after{bottom:4px;top:auto}

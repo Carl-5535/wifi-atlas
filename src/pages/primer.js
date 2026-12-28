@@ -37,6 +37,34 @@ function durationChart(selected,title,unit,rows,legend) {
     `<div class="duration-key">${legend.map(([tone,text])=>`<span><i class="${tone}"></i>${text}</span>`).join('')}</div>`;
 }
 
+// The arrows describe the path of the data, not the order of the address fields.
+function devicePath(label,devices,links,reverse=false) {
+  const nodes=devices.map(([symbol,name],i)=>{
+    const [medium,tone]=links[i]||[];
+    const arrow=links[i]?`<span class="hop-line ${tone}">${medium}<i></i></span>`:'';
+    return `<b>${icon(symbol,26)}${name}</b>${arrow}`;
+  });
+  return `<div class="device-path${reverse?' reverse':''}" role="img" aria-label="${label}">${nodes.join('')}</div>`;
+}
+
+// Two separate BSSs can feed one list entry. A missing reply leaves an open path.
+function hotspotPair(sources,entries) {
+  const merged=entries.length===1;
+  const cards=sources.map(([place,name,detail])=>
+    `<div>${icon('router',25)}<b>${place} · ${name}</b><small>${detail}</small></div>`);
+  const paths=sources.map((_,i)=>{
+    const [,,tone]=entries[merged?0:i];
+    const x=i?75:25;
+    return `<path class="${tone}" d="M${x} 0 V7 Q${x} 10 ${merged?(i?72:28):x} 10 H${merged?50:x} V${tone==='unknown'?15:28}"/>`;
+  });
+  const list=entries.map(([name,status,tone])=>
+    `<div class="${tone}">${icon('phone',21)}<b>${name}</b><small>${status}</small></div>`);
+  return `<div class="hotspot-pair">
+    <div class="hotspot-sources">${cards.join('')}</div>
+    <svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">${paths.join('')}</svg>
+    <div class="hotspot-entries">${list.join('')}</div></div>`;
+}
+
 // The same slot width always represents the same quantity within a comparison.
 function strip(rows,style='') {
   return `<div class="brief-rows ${style}">${rows.map(([name,items])=>`<div class="brief-row">
@@ -73,9 +101,14 @@ function primerView(id) {
   </section>`;
 }
 function changePrimer(root,button) {
-  const index=Number(button.dataset.brief);
+  const index=Number(button.dataset.brief),live=root.querySelector('.brief-live');
+  // A shorter explanation must not pull a reader at the bottom of the page upward.
+  const previous=live.querySelector('.brief-feedback').getBoundingClientRect();
   root.querySelectorAll('[data-brief]').forEach(b=>b.setAttribute('aria-pressed',b===button));
-  root.querySelector('.brief-live').innerHTML=primerScene(primers[root.dataset.lesson].show(index));
+  live.innerHTML=primerScene(primers[root.dataset.lesson].show(index));
+  const feedback=live.querySelector('.brief-feedback');
+  feedback.style.minHeight=previous.height+'px';
+  feedback.dataset.width=String(previous.width);
 }
 
 function showComparison(id) {

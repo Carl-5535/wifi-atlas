@@ -19,6 +19,32 @@ function multicastPlan(mode,members) {
   return {single,count,to,send,reply,total:count*(send+reply)};
 }
 
+function meshSchedule(mode,rateIndex) {
+  const front=rateIndex+1,hop=1,same=mode===1;
+  const rows=[[],[]];
+  let end=0;
+  for(let j=0;j<3;j++){
+    const start=same?end:j*front;
+    end=start+front;
+    for(let k=start;k<end;k++)rows[0][k]=j+1;
+    if(mode){
+      end=Math.max(end,rows[1].length)+hop;
+      rows[1][end-hop]=j+1;
+    }
+  }
+  return {front,hop,same,rows,end};
+}
+function frameAddresses(mode,terminal) {
+  const phone=terminal?'手机乙':'手机甲';
+  const route=[['路由器',phone,'电脑'],[phone,'路由器','电脑'],['桥乙','桥甲','电脑',phone]][mode];
+  const source=mode===1?'电脑':phone,destination=mode===1?phone:'电脑';
+  const names=route.map((name,j)=>{
+    const role=name===source?'源':name===destination?'目的':name==='路由器'?'AP':'';
+    return [['收','发'][j],role].filter(Boolean).join(' / ');
+  });
+  return {phone,route,names,source,destination};
+}
+
 const airLessons={
   overlap:{
     basis:'IEEE 802.11 的信道编号用于定位中心频率。图中两个矩形的交集只表示名义带宽重叠，真实干扰还取决于发射频谱和接收滤波。',
@@ -157,6 +183,28 @@ const airLessons={
     wire:true,name:'Mesh',title:'无线回程与多跳转发',term:'Wireless Mesh Backhaul',tags:'无线回传 中继 组网 子路由 回程 组网降速 有线回程',
     intro:'手机连到最近的节点后，数据还得从这个节点送回主路由。两段路如果共用一个无线频道，同一份数据就要排两次队。',
     question:'多加一个节点，时间花在哪里？',options:['直连','同频接力','异频回程','有线回程'],
+    introScene(i){
+      const devices=[['phone','手机'],['router','主路由']];
+      const links=[['信道 A','radio']];
+      if(i){
+        devices.splice(1,0,['router','节点']);
+        links.push([null,['信道 A','radio'],['信道 B','second'],['网线','cable']][i]);
+      }
+      const path=devicePath(['手机直达主路由','手机与节点共用同一信道','节点用另一频段转发','节点用网线转发'][i],devices,links);
+      const schedules=this.options.map((_,j)=>meshSchedule(j,this.setting));
+      const clock=Array.from({length:Math.max(...schedules.map(s=>s.end))},(_,j)=>j+1);
+      const rows=schedules.map(({rows:[phone,node],end},j)=>{
+        const part=(n,sender)=>n?`<span class="${['','green','blue','orange'][n]}" aria-label="${sender}发第 ${n} 份">${n}</span>`:'<span class="idle">–</span>';
+        const cells=clock.map((_,k)=>[part(phone[k],'手机')+(j?part(node[k],'节点'):''),'relay-slot']);
+        return [this.options[j],[[j?'手机发<br>节点发':'手机发','relay-source'],...cells],end+' ms'];
+      });
+      const chart=path+scenarioTable(i,'每格 1 毫秒，同一列的两行可以同时发不同的消息',
+        ['方式','发送方',...clock],rows,'relay-chart');
+      const {result,reason}=this.run(i,this.setting);
+      return scene('每列 1 毫秒 · 色块里的数字是消息编号','上下色块对齐，表示两段同时发送',chart,result,
+        i===3?'这里假设网线和另一频段的回程一样快。第 2 毫秒，节点用网线转发第 1 份，同时接收第 2 份，所以同样只用 4 毫秒。':
+        i===2?'第 2 毫秒，节点用另一频段转发第 1 份，同时接收第 2 份。三份消息只需 4 毫秒，比同频接力少 2 毫秒。':reason);
+    },
     more:['加一个节点，速度一定减半吗？','只有两跳等速、同频串行且忽略开销时，才得到这个比例。独立回程能让连续的不同报文重叠传输。节点若能显著改善弱信号，也可能让连接更快。'],
     body:'前传连接终端，回程连接节点。比较同频单射频的收后再发和不同资源上的流水转发。独立回程可以用另一频段或有线连接。Mesh 的路径选择与手机漫游是两件事。',
     variable:'连接方式',ask:'连发三份消息，哪两段可以同时工作？',adjust:'手机这段的速率',values:['12 Mbps','6 Mbps'],setting:0,
@@ -164,21 +212,14 @@ const airLessons={
     example:'每段每份 1 ms。三份直连共 3 ms，同频串行 6 ms，独立等速回程首份需 2 ms，随后每毫秒完成一份，共 4 ms。',
     limit:'端到端只计有效数据一次。省略争用、确认、排队与处理。不同频段并行要求设备和干扰条件允许，不把所有 Mesh 都视为同一种协议。',
     run(i,v){
-      const front=v+1,hop=1,same=i===1;
-      const rows=[[],[]];let end=0;
-      for(let j=0;j<3;j++){
-        const start=same?end:j*front;
-        end=start+front;
-        for(let k=start;k<end;k++)rows[0][k]=j+1;
-        if(i){end=Math.max(end,rows[1].length)+hop;for(let k=end-hop;k<end;k++)rows[1][k]=j+1}
-      }
+      const {front,hop,same,rows,end}=meshSchedule(i,v);
       const slots=row=>Array.from({length:end},(_,j)=>row[j]?[row[j],['','green','blue','orange'][row[j]]]:['','idle']);
       return lessonResult('每格 1 毫秒 · 数字是消息编号','时间从左到右',
         strip([[i?'到节点':'到主路由',slots(rows[0])],...(i?[[same?'同频转发':i===3?'有线转发':'异频转发',slots(rows[1])]]:[])],'compact'),
         end+' 毫秒送完',!i?'手机直接交给主路由，每份只发一次。':same?'节点得先收、再转发，两段不能同时占用这条信道。':(i===3?'网线':'另一频段')+'转发上一份时，节点能接收下一份。第一份仍要走两跳。',
         [['走几跳',i?'2 跳':'1 跳'],['首份到达',(i?front+hop:front)+' ms'],['有效速率',concise(36/end)+' Mbps']],
         (i===0?'3 × '+front:same?`3 × (${front} + 1)`:`${front} + 1 + 2 × max(${front}, 1)`)+' = '+end+' ms。总共 36 kbit，除以总时长得到有效速率。',[
-          ['第一跳','手机 → 接入点','每份 1 ms','1500 × 8 ÷ 12 = 1000 μs。先确定无线传输占多久。'],
+          ['第一跳','手机 → 接入点','每份 '+front+' ms',`1500 × 8 ÷ ${12/front} = ${front*1000} μs。先确定无线传输占多久。`],
           ['再转发','中间节点',i?'每份 '+hop+' ms':'无需转发',i===3?'此处用网线回程，不能拿无线四地址帧作证。':i?'单独用四地址桥接帧说明下一跳地址的变化，短载荷不用于计算。':'直连只有一段无线发送。',i&&i!==3?['data','bridge']:null,'ra'],
           ['看末份','主路由',end+' ms',same?'逐份加上每次接收和转发的时间。':'核对最后一份到达的时刻，重叠段不能重复计时。']
         ]);
@@ -220,6 +261,32 @@ const airLessons={
     wire:true,name:'MAC 地址',title:'三地址与四地址帧',term:'MAC Addressing · To DS / From DS',tags:'RA TA SA DA BSSID 4addr 四地址 三地址 无线桥接 DS',
     intro:'手机发给电脑的消息，可能先交给路由器。无线帧既要写这一跳谁收、谁发，也要能找到这份数据原本的来源和目的地。',
     question:'这一跳交给谁，最终又要给谁？',options:['手机上传','手机下载','桥接转发'],start:0,
+    introScene(i){
+      const {phone,route}=frameAddresses(i,this.setting);
+      const devices=[['phone',phone],['router','路由器'],['screen','电脑']];
+      const wireless=['这一跳','radio'],next=['','later'];
+      const links=[wireless,next];
+      if(i===2){
+        devices.splice(1,1,['router','桥甲'],['router','桥乙']);
+        links.unshift(next);
+      }
+      const order=devices.map(([,name])=>name);
+      if(i===1)order.reverse();
+      const path=devicePath(order.join(' → ')+'。无线这一跳由'+route[1]+'发给'+route[0],devices,links,i===1);
+      const rows=this.options.map((label,j)=>{
+        const {route,source,destination}=frameAddresses(j,this.setting);
+        const cells=route.map((name,k)=>{
+          const endpoint=name===source?'起点':name===destination?'终点':'';
+          return [name+(endpoint?'<small>'+endpoint+'</small>':''),k===0?'green':k===1?'blue':'awake'];
+        });
+        if(cells.length===3)cells.push(['–','idle']);
+        return [label,cells];
+      });
+      const chart=path+scenarioTable(i,'地址 1 和 2 属于本次无线传输，起点和终点属于原始数据',
+        ['传送方向','地址 1<small>这跳收</small>','地址 2<small>这跳发</small>','地址 3','地址 4'],rows,'address-chart');
+      const {result,reason}=this.run(i,this.setting);
+      return scene('沿箭头看消息往哪走','彩色箭头标出这次无线传输',chart,result,reason);
+    },
     more:['四个地址一定代表 Mesh 吗？','四地址说明这一跳的收发者可以与原始来源、目的地分开。还要看帧格式、网络角色和是否有 Mesh Control，不能只按地址数判断组网方式。'],
     body:'在普通基础网络中，Frame Control 的 To DS、From DS 两位决定 Address 1～4 的含义。RA、TA 是本次无线跳的接收者和发送者，DA、SA 是目的与源。这里省略 QoS 与聚合。',
     variable:'传送方向',ask:'调换方向或终端，地址跟着谁走？',adjust:'终端',values:['手机甲','手机乙'],setting:0,
@@ -227,8 +294,7 @@ const airLessons={
     example:'上传方向 To DS 为 1、From DS 为 0。地址一是 AP，地址二是手机，地址三是电脑。帧头 24 B，四地址时再加 6 B。',
     limit:'管理帧和控制帧有各自的布局。这里没有外层隧道或 Mesh 地址扩展。MAC 地址按线上的六个字节读，不做整数翻转。',
     run(i,v){
-      const phone=v?'手机乙':'手机甲',route=[['路由器',phone,'电脑'],[phone,'路由器','电脑'],['桥乙','桥甲','电脑',phone]][i];
-      const names=[['收 / AP','发 / 源','目的'],['收 / 目的','发 / AP','源'],['收','发','目的','源']][i];
+      const {phone,route,names}=frameAddresses(i,v);
       const model=['up','down','bridge'][i],bits=['1 / 0','0 / 1','1 / 1'][i];
       const fields=route.map((name,j)=>['地址 '+(j+1),name,names[j]]);
       return lessonResult('从地址一开始读','按帧头顺序',lessonTable(['字段','写的是谁','作用'],fields),
@@ -238,7 +304,7 @@ const airLessons={
         `方向位（B8 / B9）= ${bits}。帧控制、Duration 和序列控制共 6 B，加上 ${route.length} × 6 B 地址。`,[
           ['查方向','帧控制',bits,'帧偏移 1 的低两位给出 To DS 和 From DS。',['data',model],'fc'],
           ['查这一跳','无线发送',route[1]+' → '+route[0],'偏移 4 和 10 各 6 B，分别是接收者、发送者。',['data',model],'ra'],
-          ['找端点','原始数据',i?'电脑和手机':'手机和电脑','偏移 16 是第三地址。'+(i===2?'序列控制后，偏移 24 另有源地址。':'第三地址随方向表示来源或目的地。'),['data',model],i===2?'fourth':'third']
+          ['找端点','原始数据',i===1?'电脑 → '+phone:phone+' → 电脑','偏移 16 是第三地址。'+(i===2?'序列控制后，偏移 24 另有源地址。':'第三地址随方向表示来源或目的地。'),['data',model],i===2?'fourth':'third']
         ]);
     }
   },

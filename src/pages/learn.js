@@ -133,7 +133,14 @@ function revealChapter() {
     menu.scrollLeft+=left-(menu.clientWidth-target.offsetWidth)/2;
   }
 }
-window.addEventListener('resize',revealChapter);
+window.addEventListener('resize',()=>{
+  revealChapter();
+  const feedback=document.querySelector('.brief-feedback[data-width]');
+  if(feedback&&feedback.getBoundingClientRect().width!==Number(feedback.dataset.width)){
+    feedback.style.removeProperty('min-height');
+    delete feedback.dataset.width;
+  }
+});
 document.addEventListener('click',event=>{
   const button=event.target.closest('.lesson button');
   if (!button) return;

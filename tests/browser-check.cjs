@@ -102,9 +102,32 @@ async function checkCsaStart(page,touch=false){
   assert.equal(page.url(),url+'#features/csa');
 }
 
+// Near the end of a short page, reducing the feedback height can clamp scrollY.
+// Replay fixed screen coordinates so locator auto-scrolling cannot hide a jump.
+async function checkPrimerPosition(page){
+  for(const id of ['passpoint','dcm','wpa3','macaddr','mesh','bss','uora']){
+    await page.goto(url+'#features/'+id);
+    const brief=page.locator('[data-lesson="'+id+'"] .brief');
+    const {top,points}=await brief.evaluate(el=>{
+      el.scrollIntoView({block:'start',behavior:'instant'});
+      const points=Array.from(el.querySelectorAll('[data-brief]'),button=>{
+        const r=button.getBoundingClientRect();
+        return [r.x+r.width/2,r.y+r.height/2];
+      });
+      return {top:scrollY,points};
+    });
+    for(const i of [...points.keys(),...points.keys()].reverse()){
+      await page.touchscreen.tap(...points[i]);
+      const state=await brief.evaluate(el=>[scrollY,+el.querySelector('[aria-pressed=true]').dataset.brief]);
+      assert.ok(Math.abs(state[0]-top)<=1,id+' moved on tap');
+      assert.equal(state[1],i,id);
+    }
+  }
+}
+
 // Compare the very same cells on every selection, also on touch screens.
 async function checkScenarioTables(page,touch=false){
-  for(const id of ['psc','rnr','dfs','csa','roam','multicast','uhr','privacy']){
+  for(const id of ['psc','rnr','dfs','csa','roam','multicast','uhr','privacy','mesh','macaddr','uora']){
     const href=url+'#features/'+id;
     await page.goto(href);
     const table=page.locator('[data-lesson="'+id+'"] .scenario-table');
@@ -120,9 +143,34 @@ async function checkScenarioTables(page,touch=false){
       assert.deepEqual(await snapshot(),first,id);
       assert.equal(page.url(),href);
     }
+    if(id==='macaddr'){
+      const route=page.locator('.brief .device-path');
+      assert.equal(await route.locator('.hop-line').count(),3);
+      assert.match(await route.getAttribute('aria-label'),/手机甲 → 桥甲 → 桥乙 → 电脑/);
+    }
+    if(id==='mesh')assert.equal(await page.locator('.brief .cable').count(),1);
+    if(id==='uora')assert.equal(await page.locator('.brief .pending').count(),3);
     if(id==='uhr')assert.equal(await table.locator('.delay-bar').first().evaluate(el=>getComputedStyle(el,'::after').borderTopStyle),'dashed');
     if(id==='roam'||id==='multicast'){
       assert.ok(await table.locator('.duration-scale').evaluate(el=>el.clientHeight<28),'single-line time scale');
+    }
+  }
+  for(const [id,expected] of Object.entries({
+    dcm:[['.blocked',4],['.paired .blocked',2],['.blocked',0]],
+    wpa3:[['.join-compare .green',2],['.join-compare .idle',4]],
+    bss:[['.hotspot-entries>div',2],['.hotspot-entries>div',1]],
+    passpoint:[['.hotspot-entries .mismatch',2],['.hotspot-entries .match',1],['.hotspot-entries .unknown',1]]
+  })){
+    const href=url+'#features/'+id;
+    await page.goto(href);
+    const brief=page.locator('[data-lesson="'+id+'"] .brief');
+    for(const [i,[selector,count]] of expected.entries()){
+      const button=brief.locator('[data-brief="'+i+'"]');
+      if(touch)await button.tap();
+      else await button.click();
+      assert.equal(await brief.locator(selector).count(),count,id);
+      assert.equal(await button.getAttribute('aria-pressed'),'true');
+      assert.equal(page.url(),href);
     }
   }
 }
@@ -263,6 +311,10 @@ async function check() {
               if(el.clientWidth&&el.scrollWidth>el.clientWidth+2)failed.push([id,el.tagName,el.innerText]);
             }
             if(!quick.querySelector('.brief-board').innerText||/undefined|NaN/.test(quick.innerHTML))failed.push([id,'drawing']);
+          }
+          if(id==='mesh'){
+            const sender=quick.querySelector('.relay-chart tr:nth-child(2) .relay-source');
+            if(sender.offsetHeight>parseFloat(getComputedStyle(sender).lineHeight)*2+3)failed.push([id,'wrapped sender']);
           }
           if(answers.size!==options.length||location.hash!==urlBefore||JSON.stringify(labState)!==labBefore)failed.push([id,'independent controls']);
           quick.querySelector('[data-brief-compare]').click();
@@ -860,6 +912,7 @@ async function check() {
     await checkCsaStart(mobile,true);
     await checkGuidedLessons(mobile,true);
     await checkScenarioTables(mobile,true);
+    await checkPrimerPosition(mobile);
     await checkTrailPosition(mobile,true);
     await mobile.goto(url+'#features/upr');
     await mobile.locator('[data-brief="0"]').tap();

@@ -46,6 +46,12 @@ test('all three stages have distinct pages, visible experiment results, process 
         assert.ok(row.startsWith(t.conditions[i]+'<small>'));
         const [status,elapsed]=t.figure.split(' · 共 ');
         assert.ok(row.includes(elapsed.replace('毫秒','ms')+'<small>'+status));
+      }else if(id==='dcm'){
+        // The intro changes the interference pattern and compares BOTH mappings.
+        for(const [pattern] of intro.choices.entries()){
+          const row=intro.show(pattern).diagram.split('<th scope="row">')[i+1].split('</tr>')[0];
+          assert.ok(row.includes(run(id,i,pattern).result.replace('保留 ','')));
+        }
       }else assert.equal(intro.show(i).result,t.figure,id);
       assert.ok(t.result.includes(run(id,i).math),id);
       for(const step of t.steps){
@@ -126,6 +132,7 @@ test('compare with the same total airtime, count each hop and only deliver once'
   }
   assert.deepEqual([0,1,2,3].map(i=>run('mesh',i).result),['3 毫秒送完','6 毫秒送完','4 毫秒送完','4 毫秒送完']);
   assert.deepEqual([0,1,2,3].map(i=>parseFloat(vals('mesh',i,1)[2])),[6,4,5.14,5.14]);
+  assert.equal(run('mesh',1,1).trace[0][2],'每份 2 ms');
   assert.deepEqual(vals('retry',2),['2 次','1 次','1 次']);
   assert.equal(run('retry',1,0).result,'交付 0 份');
   assert.equal(run('retry',2,0).result,'交付 1 份');
@@ -216,6 +223,7 @@ test('discovery, service replies and private association addresses remain distin
   assert.equal(a.subarray(42,-4).toString('ascii'),'home.test');
   assert.equal(frame('passpoint',2,1),null);
   assert.equal(vals('passpoint',1,1)[2],'0 家');
+  assert.equal(run('passpoint',1,1).trace.at(-1)[2],'假设拒绝');
   for(let i=0;i<3;i++){
     const addresses=[0,1,2].map(n=>bytes('privacy',i,n).subarray(10,16));
     assert.ok(addresses.every(a=>(a[0]&3)===2));

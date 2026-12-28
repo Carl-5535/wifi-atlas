@@ -35,7 +35,7 @@ function extraTopic(p) {
 }
 function extraPrimer(p) {
   return primer(p.intro,p.question,p.introChoices??p.options,
-    i=>p.introScene?p.introScene(i):p.run(i,p.setting),...p.more,p.start??1);
+    i=>p.introScene?p.introScene(i):p.run(i,p.setting),...p.more,p.introStart??p.start??1);
 }
 function extraExample(p) {
   return [p.heading,p.scope,p.example,p.limit,p.refs[0]];

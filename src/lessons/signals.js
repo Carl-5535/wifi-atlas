@@ -38,6 +38,14 @@ function evmPlot(points) {
       return `<circle cx="${a}" cy="${b}" r="7" fill="none" stroke="#146e60" stroke-width="2"/>`+plotLine([[a,b],[c,d]],'#b7491c')+plotDot(c,d,'#b7491c');
     }).join('')+plotLabel(49,45,'○ 目标','#146e60')+plotLabel(49,67,'● 实收','#b7491c')+plotLabel(286,78,'同相 →'),152);
 }
+// A letter names independent information. Either observation can survive.
+function dcmObservation(paired,pattern) {
+  const data=Array.from(paired?'ABAB':'ABCD');
+  const lost=[[0,1],[0,2],[]][pattern];
+  const ok=new Set(data.filter((_,j)=>!lost.includes(j)));
+  return {data,lost,ok,count:new Set(data).size};
+}
+
 const signalLessons={
   preamble:{
     basis:'IEEE 802.11-2020 第 17 章规定非 HT OFDM 的物理层格式。这里的 20 μs 包含训练序列和 L-SIG，换传输格式需重新计算。',
@@ -147,7 +155,27 @@ const signalLessons={
     application:'单看某个 MCS 编号并不能确认双载波调制。先看接收记录是否知道 DCM，再看实际取值。这里固定 MCS 0、20 MHz 和一条流，和常规速率表的无 DCM 情形分开。',
     wire:true,name:'DCM',title:'双载波调制',term:'Dual Carrier Modulation',tags:'频率分集 双子载波 远距离 HE',gen:['ax','axe'],
     intro:'把同一组信息放到相隔较远的两处频率。如果干扰只盖住其中一处，另一处还可能让手机读出这组信息。',
-    question:'一半频率受干扰，哪些信息还在？',options:['各传各的','两处传同一组'],
+    question:'挡住这些频率，还能读出哪些内容？',options:['各传各的','两处传同一组'],
+    introChoices:['挡住 1、2','挡住 1、3','没有干扰'],introStart:0,
+    introScene(i){
+      const rows=this.options.map((_,mode)=>{
+        const {data,lost,ok,count}=dcmObservation(mode,i);
+        const slots=data.map((letter,j)=>{
+          const blocked=lost.includes(j);
+          const tone=blocked?'blocked':({A:'green',B:'blue',C:'violet',D:'charcoal'})[letter];
+          return `<b class="${tone}" aria-label="第 ${j+1} 格 ${letter}${blocked?' 被挡住':' 可读'}">${letter}</b>`;
+        });
+        const band=`<div class="tone-pairs${mode?' paired':''}">${slots.join('')}</div>`;
+        return [mode?'DCM':'各传各的',[[band,'tone-band',4],[[...ok].join(' ')+'<small>'+ok.size+' / '+count+' 份</small>','tone-result']]];
+      });
+      const chart=scenarioTable(null,'同一处干扰下，连线表示两格承载相同的信息',
+        ['放法','1','2','3','4','读到'],rows,'tone-compare');
+      return scene('频率从低到高，划掉的格子读不到','连线表示同一份信息',chart,
+        ['DCM 的 A 和 B 都还在','A 的两个位置都被挡住','同样四格，DCM 只装两份'][i],
+        ['左边两格都没听清。普通传法丢了 A、B，DCM 在第 3、4 格还各有一份，仍能读到 A 和 B。',
+         '沿线看第 1、3 格，它们放的都是 A。两处同时受干扰，DCM 也只剩 B。',
+         '没有干扰时，各传各的能送 A、B、C、D。DCM 用两处传 A、两处传 B，换来抵抗局部干扰的机会。'][i]);
+    },
     more:['为什么不把所有数据都这样发？','相同频率资源能放的独立信息变少，而且两处也可能一起受干扰。HE 只在特定调制、流数和格式组合下支持 DCM。'],
     body:'以 HE 单用户、单空间流、MCS 0 的映射关系说明。相隔的子载波携带相关符号，接收端可合并观测。图中字母只标信息来源，未画出相位变换，也不模拟信道解码。',
     ask:'改变干扰位置，两次观察能否互补？',variable:'四个频点',adjust:'干扰范围',values:['前两格','第 1、3 格','没有干扰'],setting:0,
@@ -155,7 +183,7 @@ const signalLessons={
     example:'普通映射 ABCD 只剩 CD，保留 2/4。示意配对 ABAB 剩 AB，保留 2/2。同时容纳的信息也减半。',
     limit:'实际配对和变换由 PHY 规定。这里按擦除模型计数，未模拟误码。HE 接收记录从 Data 1 起算，不是空口帧。',
     run(i,v){
-      const data=Array.from(i?'ABAB':'ABCD'),lost=[[0,1],[0,2],[]][v],ok=new Set(data.filter((_,j)=>!lost.includes(j))),count=i?2:4;
+      const {data,lost,ok,count}=dcmObservation(i,v);
       return lessonResult('从低频到高频','同字母表示同一份',strip([['发送',data],['接收',data.map((s,j)=>lost.includes(j)?['×','orange']:s)]]),
         '保留 '+ok.size+' / '+count+' 份',i?(ok.size===2?'A 和 B 都还有可用的位置，但四格只装了两份独立内容。':'A 的两处都受干扰，只有 B 留了下来。'):'每格装不同的内容。没有额外位置可以补上受干扰的格子。',
         [['频率位置','4 个'],['不同信息',count+' 份'],['保留比例',ok.size/count*100+'%']],

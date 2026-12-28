@@ -14,6 +14,22 @@ function addressVisits(mode,samePeriod) {
   return [0,mode?1:0,mode===2&&!samePeriod?2:0];
 }
 
+// A phone only picks a block after its own counter reaches zero.
+function randomAccessPlan(mode,n) {
+  const initial=[1,mode===2?5:2];
+  const remaining=initial.map(value=>Math.max(0,value-n));
+  const picks=remaining.map((left,j)=>left?null:mode===1?0:j);
+  const collision=picks[0]!==null&&picks[0]===picks[1];
+  const ok=collision?0:picks.filter(block=>block!==null).length;
+  return {initial,remaining,picks,collision,ok};
+}
+
+function providerCheck(mode,rejected) {
+  const expected='home.test',answers=['away.test',['away.test',expected,null][mode]];
+  const match=answers[1]===expected,absent=answers[1]===null;
+  return {expected,answers,match,absent,ok:match&&!rejected};
+}
+
 const serviceLessons={
   uora:{
     basis:'IEEE 802.11ax-2021 第 9.3.1.22 节定义 Trigger 帧格式。这里用 User Info 确认可用资源，再从终端记录核对倒数和选择。',
@@ -21,6 +37,34 @@ const serviceLessons={
     wire:true,name:'UORA',title:'上行随机接入',term:'Uplink OFDMA Random Access',tags:'RA-RU OBO OCW 争抢 随机退避 触发式 AID12',gen:['ax','axe','be'],
     intro:'路由器先留几小块频率。每台手机从自己的数字开始倒数，每有一块可用就减一。数到零的手机才能挑一块发消息，两台挑到同一块就可能撞车。',
     question:'两台手机自己挑，会抢到同一块吗？',options:['选不同块','选同一块','乙从 5 倒数'],start:0,
+    introScene(i){
+      const n=this.setting+2;
+      const plans=this.options.map((_,j)=>randomAccessPlan(j,n));
+      const {initial,remaining,picks}=plans[i];
+      const counters=initial.map((start,j)=>{
+        const left=remaining[j];
+        const tokens=Array.from({length:start},(_,k)=>`<i class="${k<start-left?'spent':'pending'}"></i>`).join('');
+        return `<div>${icon('phone',21)}<b>${'甲乙'[j]}　${start} → ${left}</b>
+          <span aria-hidden="true">${tokens}</span><strong>${left?'等下次':'选第 '+(picks[j]+1)+' 块'}</strong></div>`;
+      });
+      const rows=plans.map(({picks,collision,ok},j)=>{
+        const blocks=Array.from({length:n},(_,k)=>{
+          const users=['甲','乙'].filter((_,index)=>picks[index]===k);
+          if(!users.length)return ['空','idle'];
+          if(collision)return ['甲乙相撞','orange'];
+          return [users[0],users[0]==='甲'?'green':'blue'];
+        });
+        return [this.options[j],blocks,ok+' 台成功'];
+      });
+      const chart=`<div class="obo-counts">${counters.join('')}</div>`+
+        scenarioTable(i,'手机归零后才能挑选频率块。本例碰撞时两份都失败',
+          ['本轮结果','第 1 块','第 2 块'],rows);
+      const {result}=this.run(i,this.setting);
+      return scene('这次有 2 块可选','各减 2，最小到 0',chart,result,
+        ['甲和乙都数到 0，各自挑了一块。这次选得不同，两份消息能同时送到。',
+         '两台都有资格发，却都挑了第 1 块。第 2 块空着，路由器没听清撞在一起的两份消息。',
+         '乙从 5 减到 3，还没到 0。即使第 2 块空着，乙也得等下一次机会。'][i]);
+    },
     more:['能用的块越多就一定越好吗？','多留随机接入的块可以减少争抢，但也可能空着。路由器已经知道谁有数据时，可以直接点名分配。'],
     body:'收到 Basic Trigger 后，已关联终端识别适用的随机接入资源单元（RA-RU）。把 OFDMA 退避计数 OBO 按合格块数扣到最小为 0，归零才随机选一块。这里把抽签结果固定，便于重现。',
     variable:'两台的选择',ask:'改变可用块数，谁有资格发？',adjust:'合格的块',values:['2 块','3 块','4 块','5 块'],setting:0,
@@ -28,8 +72,8 @@ const serviceLessons={
     example:'合格块数 2，乙的 OBO 为 5 时，本轮减为 3，不能发送。若初值 2 则归零，仍需与甲各自随机选块。',
     limit:'图中抽签、无捕获效应及碰撞后均未解码是教学假设。计数是终端本地状态，Trigger 里不能直接读出。主实验改变块数时只做抽象计数。',
     run(i,v){
-      const n=v+2,left=Math.max(0,(i===2?5:2)-n),collision=i===1,ok=left?1:collision?0:2;
-      return lessonResult('每列一块可用频率','斜纹这次没选',strip(['甲','乙'].map((s,j)=>[s,Array.from({length:n},(_,k)=>k===(j&&!collision?1:0)&&(!j||!left)?[s,collision?'orange':j?'blue':'green']:['–','idle'])])),
+      const n=v+2,{remaining:[,left],picks,collision,ok}=randomAccessPlan(i,n);
+      return lessonResult('每列一块可用频率','斜纹这次没选',strip(['甲','乙'].map((s,j)=>[s,Array.from({length:n},(_,k)=>k===picks[j]?[s,collision?'orange':j?'blue':'green']:['–','idle'])])),
         ok+' 台发成功',left?'乙还剩 '+left+'，这次只让甲发。':collision?'两台都选了第一块，本例里路由器两份都没听清。':'两台都数到了零，又正好挑了不同的块。',
         [['合格块',n+' 个'],['乙剩余计数',String(left)],['成功终端',ok+' 台']],
         `甲剩 max(0, 1 − ${n}) = 0，乙剩 max(0, ${i===2?5:2} − ${n}) = ${left}。只有计数为零才选块。`,[
@@ -119,6 +163,15 @@ const serviceLessons={
     wire:true,name:'Passpoint',title:'热点发现与自动匹配',term:'Hotspot 2.0 · Access Network Query Protocol',tags:'自动连接 热点漫游 运营商 ANQP GAS 域名 802.11u',
     intro:'手机在连上公共热点之前，就能先问这里由谁提供服务。对得上已经保存的服务资料，手机才有理由进一步尝试认证。',
     question:'两个同名热点，手机该试哪一个？',options:['都不匹配','只匹配乙','乙没有回复'],
+    introScene(i){
+      const {answers,expected}=providerCheck(i,this.setting);
+      const sources=answers.map((reply,j)=>['甲乙'[j],'广场 Wi-Fi',reply?'回复 '+reply:'没有回复']);
+      const decisions=answers.map(reply=>reply===null?['? 未知','等待或再问','unknown']:
+        reply===expected?['✓ 匹配','尝试认证','match']:['× 不匹配','跳过','mismatch']);
+      const {result,reason}=this.run(i,this.setting);
+      return scene('手机保存的服务域名是 '+expected,'先问两家，再决定试哪家',hotspotPair(sources,decisions),
+        result,reason);
+    },
     more:['服务商名字对上就能直接上网吗？','还需要相应的配置和有效凭据。网络选择可以参考域名、漫游联盟、认证域等多种信息，真正的认证与接入结果要另外确认。'],
     body:'这里用通用通告服务 GAS 承载 ANQP。只比较 Domain Name List 与本地配置，不模拟完整的 Passpoint 网络选择。查询与响应通过同一对话令牌配对。',
     ask:'域名匹配后，认证失败会怎样？',variable:'查询结果',adjust:'认证结果',values:['如果尝试，通过','如果尝试，拒绝'],setting:0,
@@ -126,9 +179,9 @@ const serviceLessons={
     example:'请求的 Query List 包含编号 268。响应中的 home.test 有 9 个 ASCII 字节，前加一个长度字节，所以该 ANQP 元素的数据长度是 10 B。',
     limit:'示例只包含域名查询，未展开漫游联盟、证书与 EAP。没有回复表示未知，不能据此声明服务商不符。服务发现独立于后续认证。',
     run(i,v){
-      const match=i===1,ok=match&&!v,absent=i===2;
-      return lessonResult('手机保存了 home.test','只看服务域名',
-        lessonTable(['热点','回复的域名','是否匹配'],[['甲','away.test','否'],['乙',absent?'未收到':match?'home.test':'away.test',absent?'未知':match?'是':'否']]),
+      const {match,ok,absent,answers,expected}=providerCheck(i,v);
+      return lessonResult('手机保存了 '+expected,'只看服务域名',
+        lessonTable(['热点','回复的域名','是否匹配'],answers.map((domain,j)=>['甲乙'[j],domain??'未收到',!domain?'未知':domain===expected?'是':'否'])),
         ok?'选乙并通过认证':match?'选乙但认证失败':absent?'乙还不能判断':'没有匹配项',
         match?'乙的域名和保存的资料一致。'+(ok?'手机随后完成了本例的认证。':'后续认证没有通过，匹配只是第一步。'):absent?'没听见乙回答，不能把它算成明确不匹配。':'两家虽然同名，给出的服务域都和保存的资料不同。',
         [['收到回复',absent?'1 份':'2 份'],['候选',match?'1 家':'0 家'],['认证通过',ok?'1 家':'0 家']],
@@ -136,7 +189,7 @@ const serviceLessons={
           ['问乙','终端 → AP','查询 268','GAS 初始请求带对话令牌 7，ANQP 查询列表指定 Domain Name。',['query'],'queryId'],
           ['看响应','AP → 终端',absent?'等待超时':match?'home.test':'away.test',absent?'本轮没有收到对话令牌 7 的应答。':'令牌相同，状态成功，延迟为零。本例响应直接携带域名。',absent?null:['reply',match],'domain',absent],
           ['比资料','候选选择',match?'乙可尝试':'无候选',match?'取出预存的对应配置，再尝试企业认证。':'只能按实际收到的应答筛选。本例不继续认证。'],
-          ...(match?[['查认证','另一次交换','假设通过','需要独立的认证、关联和授权记录。此处的 GAS 帧不包含这些证据。']]:[])
+          ...(match?[['查认证','另一次交换',ok?'假设通过':'假设拒绝','需要独立的认证、关联和授权记录。此处的 GAS 帧不包含这些证据。']]:[])
         ]);
     }
   },

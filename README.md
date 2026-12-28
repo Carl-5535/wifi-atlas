@@ -72,6 +72,11 @@
 | 为什么通话会短暂中断？ | [漫游](index.html#features/roam) 看[邻居名单省下的扫描时间](preview/intro-roam.png)。[UHR](index.html#features/uhr) 看[平均用时相同的两组消息](preview/intro-uhr-mobile.png)，哪一份错过播放时间。 |
 | 发一次总比发三次快吗？ | [组播](index.html#features/multicast) 把[广播、组播和逐个单播](preview/intro-multicast.png)放在同一条时间轴上，逐份计入发送和确认开销。 |
 | 同一部手机回到家，地址会变吗？ | [随机 MAC](index.html#features/privacy) 按[家、公司、下一周期回家](preview/intro-privacy-mobile.png)的顺序比较三种地址策略。 |
+| 同一份信息放两处有用吗？ | [DCM](index.html#features/dcm) 比较[挡住相邻两格](preview/intro-dcm.png)和[挡住同一份信息的两个位置](preview/intro-dcm-mobile.png)，数一数还能读到几份。 |
+| 两个热点同名，怎么分？ | [BSS](index.html#features/bss) 看[两处信号怎样合成一个列表项](preview/intro-bss-mobile.png)。[Passpoint](index.html#features/passpoint) 看手机怎样核对服务域名，分清[没有回复和不匹配](preview/intro-passpoint-mobile.png)。 |
+| 口令不一致会停在哪一步？ | [WPA3](index.html#features/wpa3) 对照 [WPA2 和 WPA3 的首次接入](preview/intro-wpa3-mobile.png)，看哪一步在关联前，哪一步在关联后。 |
+| 有空位为什么还不能发？ | [UORA](index.html#features/uora) 让[乙从 5 开始倒数](preview/intro-uora-mobile.png)，对照计数归零、选块和碰撞。 |
+| 消息经过谁，什么时候送到？ | [MAC 地址](index.html#features/macaddr) 对照[无线这一跳与两端地址](preview/intro-macaddr-mobile.png)。[Mesh](index.html#features/mesh) 在一张时间表里查看[四种连接方式](preview/intro-mesh.png)，再切到[有线回程](preview/intro-mesh-mobile.png)。 |
 
 在 RNR 页的参数实验中，点选信标和扫描步骤查看手机的判断。例如在 [MLO 详情页](preview/lesson-mlo.png)点「从建链到链路切换」，可直接查看[每一步的收发方向和判断依据](preview/trail-mlo.png)。附有报文时，点「报文解析」展开本步的关键字段。可以切换条件，也可单独重置，主实验参数保持不变。
 
