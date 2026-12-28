@@ -38,7 +38,15 @@ test('all three stages have distinct pages, visible experiment results, process 
       assert.equal(t.condition,i);
       assert.ok(t.basis.length>30&&t.basis!==p.limit,id);
       assert.ok(t.steps.length>=2&&Object.keys(t.refs).length>=2,id);
-      assert.equal(primers[id].show(i).result,t.figure,id);
+      assert.equal(t.figure,run(id,i).result,id);
+      const intro=primers[id];
+      if(id==='rtwt'){
+        // All three rows in the initial comparison must reproduce their own trace.
+        const row=intro.show(intro.start).diagram.split('<th scope="row">')[i+1].split('</tr>')[0];
+        assert.ok(row.startsWith(t.conditions[i]+'<small>'));
+        const [status,elapsed]=t.figure.split(' · 共 ');
+        assert.ok(row.includes(elapsed.replace('毫秒','ms')+'<small>'+status));
+      }else assert.equal(intro.show(i).result,t.figure,id);
       assert.ok(t.result.includes(run(id,i).math),id);
       for(const step of t.steps){
         if(!step.frame)continue;

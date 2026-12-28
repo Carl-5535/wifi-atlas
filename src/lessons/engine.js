@@ -34,7 +34,8 @@ function extraTopic(p) {
   return [p.name,p.title,p.term+'。'+p.body,p.application,p.gen||[],p.term+' '+p.tags];
 }
 function extraPrimer(p) {
-  return primer(p.intro,p.question,p.options,i=>p.run(i,p.setting),...p.more,p.start??1);
+  return primer(p.intro,p.question,p.introChoices??p.options,
+    i=>p.introScene?p.introScene(i):p.run(i,p.setting),...p.more,p.start??1);
 }
 function extraExample(p) {
   return [p.heading,p.scope,p.example,p.limit,p.refs[0]];

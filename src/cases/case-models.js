@@ -9,7 +9,7 @@ const caseIndex={
   mu:['空间复用','波束成形与信道探测','Beamforming sounding NDP NDPA 信道探测 波束成形'],
   ofdma:['上行调度','触发帧与上行传输','Trigger Frame HE TB PPDU 触发帧 上行调度'],
   wide:['频率选择','信道打孔与可用带宽','Preamble Puncturing 打孔 前导码穿孔 Disabled Subchannel Bitmap'],
-  twt:['待机耗电','TIM、DTIM 与 U-APSD','传统省电模式 TIM DTIM PS-Poll U-APSD UAPSD 待机耗电 缓存'],
+  twt:['待机耗电','省电方式对照 · TIM、DTIM 与 U-APSD','传统省电模式 TIM DTIM PS-Poll U-APSD UAPSD 待机耗电 缓存'],
   rsn:['接入方式','802.1X、EAP、OWE 与四次握手','企业网 公共网络 802.1X EAP EAPOL OWE 四次握手 4-way handshake'],
   mlo:['双频并发','STR、NSTR 与 EMLSR','STR NSTR EMLSR 多链路选择 链路切换'],
   uhr:['尾部时延','P95、P99 与丢包','P95 P99 尾部时延 长尾 丢包 视频卡顿']

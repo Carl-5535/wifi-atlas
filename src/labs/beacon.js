@@ -132,9 +132,13 @@ function beaconView(id) {
   if (id==='mlo') return table('接入点通告示例',['独立 AP','AP MLD'],pick('links',1),[
     ['Basic Multi-Link · 扩展 ID 107','不携带','携带'],['MLD 地址','—','包含']
   ],'这里假设接入点也随模式切换。仅终端改用单链路时，接入点仍可能通告多链路能力。实际连接的链路数要看关联协商。');
-  if (id==='dfs')return table('5 GHz 运行示例',['正常运行','静默 CAC'],pick('plan',1)?1:0,[
-    ['Beacon','周期发送','检查期间不发送'],['Channel Switch Announcement · IE 37','切换时可能出现','—']
-  ],'选择涉及 DFS 的频块时，表格突出首次检查阶段。已运行的 BSS 遇到雷达时可能通告信道切换。没有一个位能证明完整的 DFS 流程。','dfs');
+  if (id==='dfs'){
+    const radar=pick('plan',2)?pick('radar',2):0;
+    return table('5 GHz · 对照三个阶段',['正常工作','静默检查','准备迁移'],radar,[
+      ['Beacon','周期发送','不发送','旧信道最后几帧'],
+      ['切换公告 · CSA','本例没有','—','本例携带']
+    ],'按参数实验的结果选列。检查未通过时没有工作信标。运行中发现雷达时，本例能在迁移前发公告。要判明原因，还需检测记录。','dfs');
+  }
   const {selections,channels}=channelScenario();
   return table('2.4 GHz 选频结果',['固定','随机','ACS'],pick('policy',2),[
     ['DS Parameter Set · IE 3',...selections.map(i=>'CH '+channels[i])],['选频策略位','无','无','无']

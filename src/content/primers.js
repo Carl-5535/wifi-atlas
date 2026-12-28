@@ -17,30 +17,91 @@ function discoveryPrimer(id) {
       ['读取信标','确认网名、安全要求、能力和信道设置。']
     ];
     path.push(['认证 → 关联','条件匹配，先认证，再申请加入网络。']);
-    const diagram=`<ol class="discovery-path">${path.map(([label,detail,tone=''])=>
-      `<li class="${tone}"><b>${label}</b><span>${detail}</span></li>`).join('')}</ol>`;
+    const diagram=numberedPath(path);
     return scene('手机要连 Studio','6 GHz · 约每 20 毫秒一次',diagram,
       upr?'本例不用等信标':'本例还要等信标',
       upr?'手机从响应里就能看全接入条件。路由器仍会定期发信标。':'这里每 102.4 毫秒发一次信标。短提示让手机提前发现网络。');
   },'手机在什么情况下还要等？','看信息是否齐全。收到短提示后，手机若有可用的缓存，或先收到合适的探测响应，就不必等下一次信标。若 UPR 缺少必要信息，手机也要继续收集。',id==='fd'?0:1);
 }
 
+// Compare all three schedules on one clock. Only the arrival changes.
+function wakePrimer() {
+  const arrivals=[2,3,4];
+  const slots=Array.from({length:8},(_,i)=>i+1);
+  const names=['每格都醒','每两格醒','每四格醒'];
+  return primer('手机和路由器提前约好什么时候醒来。手机睡着时，路由器先把消息存起来，等手机醒了再送。',
+    '同一条消息，手机第几格能收到？',arrivals.map(n=>'第 '+n+' 格到'),i=>{
+      const arrival=arrivals[i];
+      const schedules=names.map((_,j)=>wakeSchedule(j,arrival-1));
+      const rows=schedules.map(({period,wait,wake},j)=>{
+        const cells=slots.map(n=>{
+          if(n===wake)return '<td class="green">收</td>';
+          if(n>=arrival&&n<wake)return '<td class="waiting">等</td>';
+          return (n-1)%period?'<td class="idle">睡</td>':'<td class="awake">醒</td>';
+        });
+        return `<tr><th scope="row">${names[j]}<small>${wait?'等 '+wait+' 格':'马上收'}</small></th>${cells.join('')}</tr>`;
+      });
+      const chart=`<table class="wake-compare" aria-label="第 ${arrival} 格到达路由器，三种唤醒计划的等待与收取时间">
+        <thead><tr><th scope="col">时间格</th>${slots.map(n=>`<th scope="col" ${n===arrival?'class="arrival" aria-label="第 '+n+' 格，消息到达"':''}>${n}</th>`).join('')}</tr></thead>
+        <tbody>${rows.join('')}</tbody></table>
+        <div class="wake-key"><span><b class="waiting">等</b>睡着，消息在等</span><span><b class="green">收</b>醒着，收到消息</span></div>`;
+      const [,two,four]=schedules;
+      const extra=four.wait-two.wait;
+      return scene('第 '+arrival+' 格，消息到达路由器','从第 1 格起，每次醒 1 格',chart,
+        extra?'每四格醒，多等 '+extra+' 格':'两种计划都在第 '+four.wake+' 格收',
+        extra?`每两格醒，${two.wait?'第 '+two.wake+' 格就能收':'第 '+arrival+' 格正好醒着，马上收'}。每四格醒，要等到第 ${four.wake} 格。8 格里，手机多睡了 2 格。`:
+          `每两格醒和每四格醒的手机都在第 ${four.wake} 格醒来。这次多睡了 2 格，消息也只等 ${four.wait} 格。`);
+    },'发出请求就能照这个时间睡吗？','要先收到接受应答。若路由器拒绝，手机要重新协商或用其他省电方式。即使约定成功，错过窗口或信道繁忙也可能推迟收取。',0);
+}
+
+function voiceTimeline(names,schedules) {
+  const labels={download:'下载',interference:'干扰',voice:'语音',idle:'–'};
+  const axis=schedules[0].slots.map((_,i)=>`<th scope="col">${i}–${i+1}</th>`);
+  const rows=schedules.map(({slots,wait,elapsed,onTime},i)=>{
+    const cells=slots.map(slot=>`<td class="${slot}">${labels[slot]}</td>`);
+    return `<tr><th scope="row">${names[i]}<small>${wait?'等 '+wait+' ms':'不用等'}</small></th>${cells.join('')}
+      <td class="voice-total ${onTime?'on-time':'late'}">${elapsed} ms<small>${onTime?'按时':'迟到'}</small></td></tr>`;
+  });
+  return `<table class="wake-compare voice-compare" aria-label="同一条下行语音，1 毫秒到达，3 毫秒截止。时间单位为毫秒，第三行是有预约时遇到干扰。">
+    <thead><tr><th scope="col">时间段</th>${axis.join('')}<th scope="col">用时</th></tr></thead>
+    <tbody>${rows.join('')}</tbody></table>
+    <div class="voice-key"><span>虚线是截止时间</span><span>用时 = 等待 + 发送 1 毫秒</span></div>`;
+}
+
 const primers={
   ...Object.fromEntries(Object.entries(extraLessons).map(([id,p])=>[id,extraPrimer(p)])),
-  psc:primer('手机找 6 GHz 网络时，可以先听一批约好的信道。路由器如果在其中一个信道上广播网络信息，手机就有机会早点发现它。',
-    '手机先听哪几个信道？',['挨个听','先听优先信道'],priority=>{
-      const channels=[1,5,9,13,17,21,25,29];
-      const queue=channels.filter(n=>!priority||pscChannels.includes(n));
-      const count=queue.indexOf(21)+1;
-      return scene('路由器在 21 号信道','示例 · 从低到高',
-        strip([['信道',channels.map(String)],['顺序',channels.map(n=>n===21?['找到','orange']:queue.includes(n)&&n<21?[queue.indexOf(n)+1,'green']:['–','idle'])]],'compact'),
-        '第 '+count+' 次找到',priority?'先听 5 号，再听 21 号，跳过了中间的信道。':'从 1 号开始逐个听，前五个信道都没找到目标。');
-    },'只听优先信道会漏掉网络吗？','会。这里假设每次都能听到路由器的公告。如果目标在 9 号信道，只听优先信道就可能错过。其他频段给出的邻居提示（RNR）也能指路。'),
-  rnr:primer('手机在一个频段听到路由器的公告时，还能顺便知道另一个频段上的网络在哪里。这样就可以直接过去找。',
-    '手机怎么知道该去哪里听？',['没有提示','有邻居提示'],hint=>scene('从 5 GHz 找到 6 GHz','目标在 37 号信道',
-      steps(['5 GHz','收到公告'],[hint?'提示位置':'没给位置',hint?'6 GHz · 37 号':'自行寻找',hint?'blue':'idle'],['6 GHz',hint?'直奔 37 号':'逐个扫描',hint?'green':'orange']),
-      hint?'有目标地找':'继续扫描',hint?'5 GHz 公告里的邻居报告写明了目标信道。手机过去后还要确认能否加入。':'这份公告没有告诉手机去哪里找。它仍有机会在 6 GHz 自己发现网络。'),
-    '两个网络同名就会互相提示吗？','名称相同无法证明公告里有邻居报告。要看报告是否列出了目标网络和信道。它提供的是线索，连接仍需另行建立。'),
+  psc:primer('手机找 6 GHz 网络时，可以先听一小批约好的信道，叫优先扫描信道（PSC）。要是路由器在清单外发信标，手机只照清单找就会漏掉它。',
+    '只听优先信道，能找到路由器吗？',['主信道 5','主信道 9','9 号有提示'],i=>{
+      const stop=['–','idle'],found=['找到','green'],listen=['先听','blue'];
+      const channels=[5,9,21,37].map(n=>n+' 号<small>'+(pscChannels.includes(n)?'优先':'非优先')+'</small>');
+      const chart=scenarioTable(i,'按信道编号排列，找到目标后不再往下听',['目标',...channels],[
+        ['5 号',[found,stop,stop,stop]],
+        ['9 号',[listen,['跳过','orange'],['再听','blue'],['继续听','blue']]],
+        ['9 号',[listen,found,stop,stop],'有提示']
+      ]);
+      return scene('6 GHz · 只列出部分信道','从左往右看，找到就停',chart,
+        ['第 1 次就找到','这轮找不到','按提示找到'][i],
+        ['手机先听 5 号，收到信标，核对网名和地址后就找到了目标。',
+         '优先清单从 5 号直接跳到 21 号。路由器在 9 号发信标，手机却没去听。',
+         '听完 5 号，手机从 5 GHz 信标的邻居报告（RNR）得知目标在 9 号，转过去就找到了。'][i]);
+    },'听了一会儿没收到，能确定没有网络吗？','不能。手机可能刚好错过公告，也可能没有调到主信道。这里假定听对信道、听到信标时就能认出目标。',0),
+  rnr:primer('手机听到 5 GHz 路由器的公告时，可以从邻居报告（RNR）里读出 6 GHz 网络在哪条信道，直接过去听。',
+    '同一个网络，有提示能少听几次？',['没有提示','有邻居提示'],i=>{
+      const searches=[neighborSearch(false),neighborSearch(true)];
+      const [full,direct]=searches,saved=(full.ms-direct.ms).toFixed(1);
+      const rows=searches.map(({path,ms},j)=>{
+        const cells=path.map((ch,k)=>k===path.length-1?[ch+' 号 ✓','green']:[ch+' 号','blue']);
+        if(j)cells.push(['省 '+saved+' ms','idle',full.count-direct.count]);
+        return [j?'有提示':'没提示',cells,ms+' ms'];
+      });
+      const chart=scenarioTable(i,'从收到同一份 5 GHz 信标开始，勾表示听到目标信标',
+        ['监听顺序',...full.path.map((_,j)=>'第 '+(j+1)+' 次')],rows);
+      const {count,ms}=searches[i];
+      return scene('目标在 6 GHz 的 37 号','每格听 '+direct.ms+' 毫秒',chart,
+        '听 '+count+' 个信道 · '+ms+' 毫秒',
+        i?'5 GHz 信标里有邻居提示，手机跳过 5 号和 21 号，直接听 37 号，省下 '+saved+' 毫秒。':
+          '收到 5 GHz 信标时还不知道目标在哪。手机按优先清单从小到大听，直到在 37 号听到目标信标。');
+    },'邻居报告能保证连上吗？','报告只提供位置线索。手机还要核对目标的网名、地址和接入要求，匹配后才开始认证和关联。找不到时还得重新扫描。'),
   fd:discoveryPrimer('fd'),
   upr:discoveryPrimer('upr'),
   ftm:primer('手机可以用无线信号来回跑一趟的时间估算距离。先扣掉对方准备回复的时间，再把来回路程除以二。',
@@ -56,16 +117,39 @@ const primers={
       extra?'各用一条':'两家共用',extra?'乙家搬到可用的 6 GHz 信道。甲乙分开后，可以减少相互等待。':'本例只剩一条合适的信道，两家要分享发送时间。'),
     '所有地方都有这么多信道吗？','示例只画两条候选信道。当地允许的频率范围、双方支持的频段和周围网络都会限制选择。'),
   bw320:widthPrimer(160,320,'6 GHz','Wi-Fi 7 可以把更多相邻频率合在一起用。要开到 320 MHz，路由器和终端都得支持，还得有足够的可用频谱。'),
-  dfs:primer('某些 5 GHz 信道和雷达共用。路由器要先检查，使用期间继续听，一旦发现雷达就要让开受影响的频率。',
-    '用着用着，遇到雷达怎么办？',['没发现雷达','发现雷达'],radar=>scene('需要避让雷达的信道','示例 · 检查已通过',
-      steps(['检查','允许开始'],['监测',radar?'发现雷达':'未发现',radar?'orange':'green'],[radar?'让开':'继续',radar?'停止使用':'正常通信',radar?'orange':'green']),
-      radar?'避开此信道':'继续监测',radar?'路由器停止使用受影响的频率，另找可用信道。手机可能短暂断开。':'开始前检查通过，只说明当时可以用。路由器还要持续留意雷达。'),
-    '只看主信道就够了吗？','需要检查整段占用的频率。宽信道中即使只有一部分涉及雷达避让，也要考虑相应的限制。具体要求因地区而异。'),
-  csa:primer('路由器准备换信道时，可以提前告诉手机要搬到哪里、什么时候搬。手机收到通知，就能按约定跟过去。',
-    '换信道时，手机跟得上吗？',['错过通知','收到通知'],heard=>scene('从 36 号换到 44 号','示例 · 手机已连接',
-      strip([['路由器',['36 号',['通知','orange'],['44 号','blue']]],['手机',['36 号',[heard?'记下 44':'漏听',heard?'green':'idle'],[heard?'44 号':'仍在 36',heard?'blue':'orange']]]]),
-      heard?'一起换到 44 号':'暂时失联',heard?'手机知道目标信道和切换时机，切换后能在新信道继续寻找路由器。':'手机还在旧信道等。它可能需要重新扫描，才能找到搬走的网络。'),
-    '可以从通知看出换信道的原因吗？','通知说明要去哪里、何时切换。避让雷达和减轻干扰都可能促成切换，仅凭通知无法区分。'),
+  dfs:primer('有些 5 GHz 信道也供雷达使用。路由器要先静静听一段时间，开始工作后还得继续听。发现雷达就要让开。',
+    '雷达什么时候出现，会影响谁？',['没有雷达','启用前发现','工作中发现'],i=>{
+      const clear=['通过','awake'],online=['已连接','blue'],radar=['有雷达','orange'];
+      const chart=scenarioTable(i,'从启用前检查到工作中监测，比较 52 号信道的使用情况',
+        ['雷达出现','先检查','手机','再监测','下一步'],[
+          ['未发现',[clear,online,['无雷达','awake'],['留在 52','green']]],
+          ['启用前',[radar,['未接入','idle'],['–','idle'],['另选','waiting']]],
+          ['工作中',[clear,online,radar,['换到 44','waiting']]]
+        ]);
+      return scene('准备使用 52 号信道','按先后顺序看，格子不代表时长',chart,
+        ['继续在 52 号工作','原信道未启用','已连接的手机要换台'][i],
+        ['检查时路由器只听，不发信标。通过后才能开始服务，连上手机后仍要监测雷达。',
+         '路由器在检查时就发现雷达，得另选信道。还没有手机连上 52 号，无需通知它们换台。',
+         '手机已经连上，路由器才发现雷达。本例中它先发切换公告，再换到可用的 44 号。'][i]);
+    },'主信道不用避让，整段频率就都能用吗？','还要检查宽信道覆盖的各个子信道。检查时间和发现雷达后的禁用期由当地规则决定。',2),
+  csa:primer('路由器换信道前，可以发切换公告（CSA），告诉手机去哪里、何时换。手机记住了安排，即使漏听最后一次提醒，也有机会跟上。',
+    '从 36 号换到 44 号，手机跟得上吗？',['都收到','只收信标','全部漏收','不支持目标'],i=>{
+      const heard=['收到','awake'],miss=['漏收','waiting'],move=['去 44','blue'];
+      const ok=['跟上','green'],lost=['重找','orange'];
+      const chart=scenarioTable(i,'从 36 号切换到 44 号，手机收到的两次通知和换台结果',
+        ['手机','信标<small>倒数 2</small>','单播<small>倒数 1</small>','换台时','结果'],[
+          ['都收到',[heard,heard,move,ok]],
+          ['只收信标',[heard,miss,move,ok]],
+          ['全部漏收',[miss,miss,['留在 36','idle'],lost]],
+          ['不支持 44',[heard,heard,['去不了','waiting'],lost]]
+        ]);
+      return scene('路由器从 36 号换到 44 号','两次通知，约的是同一时刻',chart,
+        ['一起换到 44 号','一起换到 44 号','暂时失联','知道目标也跟不上'][i],
+        ['手机从信标和单独发来的提醒里都读到换台安排。换到 44 号后，再听信标确认还是同一个接入点。',
+         '第一份信标已给出目标和倒计时。即使漏收最后一次提醒，手机仍能按预定时间去 44 号确认。',
+         '手机不知道去哪、何时换，还在 36 号等。等不到原来的信标，就得重新找网络。',
+         '两次公告都收到了，但手机不能用 44 号，只好在它支持的信道上重新找网络。'][i]);
+    },'可以从通知看出换信道的原因吗？','公告告诉手机换台的安排。避让雷达和减轻干扰都可能促成切换，需要结合路由器的检测记录判断。',0),
   acs:primer('路由器可以先听听哪些信道更忙，再挑一条较空的使用。周围环境变了，选出来的信道也可能变。',
     '邻居开始下载，哪条信道更空？',['下载前','下载时'],busy=>{
       const loads=[busy?85:15,35,60],best=loads.indexOf(Math.min(...loads)),names=[1,6,11];
@@ -117,11 +201,18 @@ const primers={
       reserve?'B 让出时间':'两份数据重叠',reserve?'路由器的回复带有预约时长。B 虽然听不到 A，也能据此推迟发送。':'B 以为信道没人用，提前发了数据。两份数据在路由器那里撞到一起。'),
     '为什么不每次都预约？','请求发送（RTS）和允许发送（CTS）都要占用时间。短报文或碰撞很少时，省下的重试时间可能还抵不上预约成本。'),
   roam:primer('人从会议室走到走廊，手机可能要换一个接入点。找下一个接入点和重新连上都需要时间，通话就可能短暂断音。',
-    '提前知道去哪里找，能快多少？',['逐个扫描','有邻居名单'],known=>{
-      const n=known?2:8,scan=n*6;
-      return scene('示例 · 每个信道听 6 毫秒','其他步骤固定 52 毫秒',
-        gauges([['扫描',scan,' ms','orange'],['其他步骤',52,' ms'],['中断合计',scan+52,' ms','blue']],100),
-        '中断 '+(scan+52)+' 毫秒',known?'有了候选名单，手机只扫两个信道。扫描从 48 毫秒缩短到 12 毫秒。':'手机要扫八个信道，光寻找候选网络就用了 48 毫秒。');
+    '提前知道去哪里找，能快多少？',['逐个扫描','有邻居名单'],i=>{
+      const plans=[roamModel(0,0,0),roamModel(1,0,0)];
+      const saved=plans[0].total-plans[1].total;
+      const rows=plans.map(({scan,total},j)=>[
+        j?'有名单':'逐个扫描',[[scan,'blue',scan],[total-scan,'green',total-scan]],
+        '扫描 '+scan+' 毫秒，其他步骤 '+(total-scan)+' 毫秒，共 '+total+' 毫秒'
+      ]);
+      const chart=durationChart(i,'从停止在旧接入点收发到新接入点恢复数据','ms',rows,
+        [['blue','扫描信道'],['green','选目标、重新接入和恢复数据'],['idle','省下的时间']]);
+      return scene('从中断到恢复通信','示例 · 每个信道听 6 毫秒',chart,
+        '中断 '+plans[i].total+' 毫秒',i?'有了邻居名单，手机只扫 2 个信道。扫描从 48 毫秒缩短到 12 毫秒，通话早 '+saved+' 毫秒恢复。':
+          '没有名单，手机依次扫 8 个信道，花了 48 毫秒。两种情况选目标、接入和恢复数据都要 52 毫秒。');
     },'802.11k、v、r 分别帮什么忙？','k 可以给出邻居名单，v 可以建议切到哪个接入点，r 可以缩短重新接入的时间。手机自己决定是否切换，此处只改变名单。'),
   wpa2:primer('在 WPA2 个人网络里，手机和路由器都要有匹配的凭据。双方通过几次消息交换确认密钥，之后才能安全地传数据。',
     '已经关联，为什么还不能上网？',['凭据不匹配','凭据匹配'],ok=>scene('家庭网络 · 只看接入','按发生顺序',
@@ -165,11 +256,19 @@ const primers={
         slots.length+' 个时段送完',parallel?'两台手机的信号特征容易区分，路由器可以同时给它们发，省下两段等待。':'同时发送容易互相干扰，路由器改为轮流发给 A 和 B。');
     },'和 OFDMA 有什么区别？','OFDMA 可以把不同频率块分给不同手机。MU-MIMO 利用空间差异，让多台手机共用同一块频率。两种方法也能一起用。这里忽略探测和确认开销。'),
   uhr:primer('视频通话里，哪怕大多数消息来得很快，偶尔有一份来得太晚也可能卡顿。提高可靠性还要关心这些掉队的消息。',
-    '平均都是 11 毫秒，体验一样吗？',['稳定到达','偶尔迟到'],late=>{
-      const times=late?[5,5,5,5,5,5,5,5,5,65]:Array(10).fill(11);
-      return scene('10 份数据 · 限时 20 毫秒','每格为一次用时（毫秒）',
-        strip([['',times.map(t=>[t,t>20?'orange':'green'])]],'compact'),
-        times.filter(t=>t<=20).length+' 份按时到',late?'九份只用 5 毫秒，最后一份却要 65 毫秒，可能已经错过播放时机。':'每一份都在 11 毫秒后到达，全都赶上了这次播放。');
+    '平均都是 11 毫秒，体验一样吗？',['稳定到达','偶尔迟到'],i=>{
+      const deadline=20,groups=[callDelays(false),callDelays(true)];
+      const max=Math.max(...groups.flat());
+      const onTime=groups.map(times=>times.filter(t=>t<=deadline).length);
+      const rows=groups.map((times,j)=>{
+        const bars=times.map(t=>[`<div class="delay-bar" style="--limit:${deadline/max*100}%"><i class="${t>deadline?'orange':'green'}" style="height:${t/max*100}%"></i></div>${t}`,'delay-cell']);
+        return [j?'偶尔迟到':'稳定到达',bars,onTime[j]+' 份按时'];
+      });
+      const chart=scenarioTable(i,'按消息顺序比较每份用时，单位为毫秒，虚线是播放截止时间',
+        ['第几份',...groups[0].map((_,n)=>n+1)],rows,'delay-chart');
+      return scene('每份用时（毫秒）','虚线是 '+deadline+' 毫秒的播放期限',chart,
+        onTime[i]+' 份按时到',i?'前九份各用 5 毫秒，最后一份却用了 65 毫秒，晚了 45 毫秒。平均仍是 11 毫秒，播放却可能卡顿。':
+          '每一份都用 11 毫秒，全部赶上了播放时间。对照下面一行，两组平均一样，最慢的一份相差 54 毫秒。');
     },'为什么还要单独看丢包？','丢失的消息没有到达时间。只统计收到的消息，可能看不见这些损失。下方用更多样本对照慢消息和丢包。'),
   ofdma:primer('路由器把一条信道按频率分成几块。几台手机各用一块，就能同时收到各自的消息。',
     '三台手机各收一条消息，要发几轮？',['轮流发','同时发 · OFDMA'],together=>{
@@ -184,13 +283,7 @@ const primers={
       strip([['',[['A','orange'],'B',['C','blue'],multi?['A','orange']:['空闲','idle']]]],'spectrum-demo'),
       multi?'A 拿到两块':'A 只拿一块',multi?'本例假设这两块允许组合。A 可以同时用它们收数据，B 和 C 仍各用一块。':'本次每台只能拿一块。A 即便还有数据要收，也不能直接加用剩下的一块。'),
     '能把任意两块拼起来吗？','只能用规定的组合。每块叫资源单元（RU），多块给同一个用户叫 Multi-RU。具体有哪些组合还要看带宽和调度信息。'),
-  twt:primer('手机和路由器提前约好什么时候醒来收消息。其他时候手机可以多睡一会儿，代价是新来的消息可能要等。',
-    '消息在第 2 格到，手机要等多久？',['每格都醒','每两格醒','每四格醒'],i=>{
-      const period=2**i,wait=period-1;
-      return scene('八格时间 · 每次醒一格','从左到右',
-        strip([['手机',Array.from({length:8},(_,j)=>j%period?['睡','idle']:'醒')],['消息',Array.from({length:8},(_,j)=>j===1?[wait?'到':'收','orange']:j===period?'收':['–','idle'])]],'compact'),
-        wait?'消息等 '+wait+' 格':'马上收取',wait?'手机只醒 '+8/period+' 格。第 2 格到达的消息先由路由器保管，到第 '+(period+1)+' 格才取。':'每一格都能收，消息一来就能取，但这八格里没有休眠时间。');
-    },'唤醒次数少一半，电量也省一半吗？','唤醒次数可以比较，耗电量还要看每次唤醒的成本、收发时长和休眠功耗。这里假设每次都准时醒来。',2),
+  twt:wakePrimer(),
   mapc:primer('相邻路由器可以一起安排发送时间。如果同时发会互相干扰，错开时间就有机会让边缘的手机听得更清楚。',
     '两台路由器同时发，能错开吗？',['各自安排','互相协调'],sync=>scene('同一信道 · 每台发一格','草案思路示例',
       strip([['路由器 A',['发送',['空闲','idle']]],['路由器 B',sync?[['空闲','idle'],['发送','blue']]:[['发送','orange'],['空闲','idle']]]]),
@@ -371,7 +464,7 @@ const topicComparisons=[
     ['bond','2 块','把两块相邻的频率绑在一起。'],
     ['wide','8 块','从 80 MHz 加宽到 160 MHz，所需小块从 4 个变为 8 个。'],
     ['bw320','16 块','本例在 6 GHz 上再加宽一倍，还得有足够的可用频率。']]],
-  ['acs dfs csa','路由器从 36 号换到 44 号，谁负责哪一步？',[
+  ['acs dfs csa','路由器准备换信道，谁负责哪一步？',[
     ['acs','挑选信道','比较候选信道的忙碌程度，可以选出相对空闲的一条。'],
     ['dfs','避让雷达','在需要避让的频率上发现雷达时，要停止使用受影响的频率。'],
     ['csa','通知换台','提前告诉手机换到哪里、什么时候换。通知本身不能说明原因。']]],

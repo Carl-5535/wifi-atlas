@@ -32,6 +32,13 @@ function spectrumPlan(id,s) {
 }
 // Preferred scanning channels: 5 + 16n over the 59-channel 6 GHz example table.
 const pscChannels=Array.from({length:15},(_,i)=>5+16*i);
+// Both paths start just after the low-band Beacon. Our target transmits at
+// the end of each 100 TU window. Stop at the first successful reception.
+function neighborSearch(hint) {
+  const target=37, path=hint?[target]:pscChannels.slice(0,pscChannels.indexOf(target)+1);
+  const count=path.length,tu=count*100;
+  return {path,count,tu,ms:(tu*1.024).toFixed(1)};
+}
 // Where a 6 GHz channel sits in the current width, or null when no shown block contains it.
 // 320 MHz blocks overlap by 160 MHz, so a channel can sit in a block that starts before its own stride.
 function pscPlace(ch,s=labState) {
@@ -59,7 +66,14 @@ function spectrumLab(id) {
     block+metrics(['主信道','CH '+primary],['主频率',base+primary*5+' MHz'],['子信道',count+' × 20 MHz']),
     `将主信道从 CH ${channels[0]} 换到 CH ${channels.at(-1)}，中心仍是 CH ${center}。中心频率 = 5000 + 5 × ${center} = ${base+center*5} MHz。这里只展示 5 GHz 的 CH 36～64。${channels.at(-1)>=52?'此频块覆盖 CH 52 或更高的示例 DFS 信道，应核对当地要求。':'能否使用完整带宽还取决于终端能力和信道忙闲。'}`);
   const facts = metrics(['主信道','CH '+primary],['主频率',5950+primary*5+' MHz'],['PSC 匹配',isPSC(primary)?'是':'否']);
-  return experiment(id==='psc'?'找出优先扫描信道':'主信道与频块中心',controls,block+facts,
+  if(id==='psc') {
+    const rank=pscChannels.indexOf(primary)+1;
+    return experiment('只扫优先信道，哪一次能听到？',controls,block+facts,
+      (rank?`CH ${primary} 在优先清单里排第 ${rank}。按编号从小到大听，若每次都能收到信标，第 ${rank} 次就能发现目标。`:
+        `CH ${primary} 不在清单里。只听这 15 条会漏掉它。可扩大搜索范围，或按 <a href="#features/rnr">RNR 提示</a>直接来这里听。`)+
+      '判断时看主 20 MHz 信道。换主信道不会改变整块中心。');
+  }
+  return experiment('主信道与频块中心',controls,block+facts,
     `${isPSC(primary)?'CH '+primary+' = 5 + 16 × '+((primary-5)/16)+'，是 15 个 PSC 中的第 '+((primary-5)/16+1)+' 个。':'CH '+primary+' 不在优先扫描序列中。只扫 PSC 的终端可能错过它。'}整个频块由 ${count} 个 20 MHz 子信道组成，换主信道不会移动频块中心。这里用完整 6 GHz 频谱举例，实际部署须检查当地规则。`);
 }
 function discoveryLab(id) {
@@ -67,10 +81,12 @@ function discoveryLab(id) {
     const enabled = pick('broadcast',1);
     const same = pick('ssid',0);
     const high = same?'Studio':'Studio-6';
-    return experiment('从一个频段发现另一个频段',
+    const {count,ms}=neighborSearch(enabled);
+    return experiment('从收到 5 GHz 信标到找到 6 GHz 网络',
       choices('broadcast','RNR 元素',['不携带','携带'],1)+choices('ssid','网络名称',['不同名','同名']),
-      `<div class="neighbor-map"><div>${icon('waves',30)}<b>5 GHz</b><small>Studio</small></div><section class="${enabled?'':'missing'}"><strong>${enabled?'RNR · IE 201':'无 RNR'}</strong><span></span><small>${enabled?'CH 37 · Same SSID = '+same:'无目标信道提示'}</small></section><div>${icon('waves',30)}<b>6 GHz</b><small>${high}</small></div></div>`,
-      enabled?`同一台路由器的 5 GHz BSS 在信标里通告自己的 6 GHz BSS，终端从中读到主信道 37。${same?'Same SSID 位为 1。':'两网名称不同，Same SSID 位为 0，仍然可以通告。'}这条提示还不代表已经关联。`:'这帧没有携带目标信道。终端仍可能通过 PSC 扫描或带内帧发现目标，单帧缺失也不能证明所有信标都没有 RNR。');
+      metrics(['6 GHz 监听',count+' 个信道'],['每次预算','100 TU'],['等到目标信标',ms+' ms']),
+      `假定手机刚错过目标信标，每隔 100 TU（102.4 ms）再发一次。每个信道听一个周期，找到 ${high} 就停止。忽略换台和处理时间。`+
+      (enabled?'同名与否不改变提示的信道。':'这里按优先信道编号从小到大扫描。'));
   }
   const start = id==='fd'?1:2;
   const {mode,step,ticks:entries,arrival,next,ready,first}=discoverySchedule(id,labState);
@@ -88,6 +104,35 @@ function channelScenario() {
   const loads = [[71,22,48],[15,81,36],[40,62,16]][pick('busy',0)];
   const selections = [0, labState.draw??2, loads.indexOf(Math.min(...loads))];
   return {loads,selections,channels:[1,6,11]};
+}
+// plan 0 lies outside our example DFS range. Radar observations belong
+// to a specific phase so an unsuccessful CAC never emits a switch notice.
+function dfsScenario(plan=pick('plan',2),radar=pick('radar',2)) {
+  const start=plan===2?52:36;
+  const range=Array.from({length:plan===1?8:4},(_,i)=>start+4*i);
+  const affected=range.filter(n=>n>=52);
+  const steps=[['检查频块',`主信道 CH ${start}，带宽 ${range.length*20} MHz。逐个核对所占的 20 MHz 子信道。`]];
+  let result;
+  if(!affected.length){
+    steps.push(['无需 CAC','本例 CH 36～48 均不要求雷达检查。'],['启动','按当地信道和功率要求启动网络。']);
+    result='本例无需 DFS 等待。改选 36 · 160 MHz，看看新增的子信道。';
+  }else{
+    steps.push(['静默检查','启用前先做信道可用性检查（CAC），只听雷达，不在这里发信标。']);
+    if(radar===1){
+      steps.push(['发现雷达','检查没通过，网络尚未在这段频率上启动。'],['改选频块','标记受影响的频率并避开它们，重新检查候选频块。']);
+      result='启用前就发现雷达。原频块没有开始服务，无需通知手机切换。';
+    }else{
+      steps.push(['开始服务','CAC 通过。路由器开始发信标，手机可以接入。']);
+      if(radar===2){
+        steps.push(['发现雷达','工作中检测到雷达，按当地规定停止使用受影响的频率。'],['迁移','本例选择可用的 CH 44，切换前发出 CSA。手机要在新信道上重新确认。']);
+        result='已经有手机连上。路由器要避让雷达，手机能否跟上可看 <a href="#features/csa">CSA 通知</a>。';
+      }else{
+        steps.push(['继续监测','工作期间仍要留意雷达，发现后按规定避让。']);
+        result='检查通过，可以工作。保持相同带宽，改变雷达出现的时间再对比。';
+      }
+    }
+  }
+  return {range,affected,steps,result};
 }
 function networkLab(id) {
   if (id==='bss'||id==='mbssid') {
@@ -107,15 +152,14 @@ function networkLab(id) {
       `图中选取部分速率，纯载荷时间 = 字节数 × 8 ÷ 速率。${mixed?'允许低速率会保留旧终端的接入机会，但慢帧占用时间更长。':'移除全部 11b 速率后，仅支持 11b 的终端无法接入。'}未计入前导、保护、竞争和重传。`);
   }
   if (id==='dfs') {
-    const plan=pick('plan',1);
-    const radar=pick('radar',0);
-    const dfs=plan>0;
-    const range = Array.from({length:plan===1?8:4},(_,i)=>(plan===2?52:36)+4*i);
-    return experiment('宽信道也要检查 DFS',
-      choices('plan','主信道与带宽',['36 · 80 MHz','36 · 160 MHz','52 · 80 MHz'],1)+(dfs?choices('radar','示例情境',['检查通过','发现雷达']):''),
-      cells(range,i=>range[i]>=52)+`<p class="figure-note">橙色为示例监管域中需要 DFS 的子信道</p>`+
-      flow(dfs?['检查频块','CAC',radar?'停止使用':'允许发射',radar?'重新选频':'持续监测']:['检查频块','无需 DFS 等待','按规则启动']),
-      dfs?'此例中 52 至 64 涉及 DFS。即使主信道为 36，160 MHz 频块也覆盖这些频率。'+(radar?'相关频率需遵循禁用期要求。':'CAC 通过后仍要监测雷达。'):'在此例中 36 至 48 不涉及 DFS。不同地区的可用频率与约束不同，请以本地监管域为准。');
+    const {range,affected,steps,result}=dfsScenario();
+    return experiment('检查哪段频率，什么时候要让开？',
+      choices('plan','主信道与带宽',['36 · 80 MHz','36 · 160 MHz','52 · 80 MHz'],2)+
+      `<fieldset class="lesson-inactive" ${affected.length?'':'disabled'}>`+
+      choices('radar','雷达出现时间',['未发现','检查时','工作中'],2)+
+      (affected.length?'':'<p>所选频块在示例中无需 DFS，雷达选项暂不生效。</p>')+'</fieldset>',
+      cells(range,i=>affected.includes(range[i]))+`<p class="figure-note">${affected.length?'需检查的子信道 · CH '+affected.join('、'):'本例没有需要雷达检查的子信道'}</p>`+
+      flow(steps.map(([label])=>label)),result+' 检查范围与禁用期依当地规定而定。');
   }
   const policy=pick('policy',2);
   const {loads,selections,channels}=channelScenario();
@@ -191,6 +235,11 @@ function modulationLab(id) {
       '绿色表示当前使用的信息位，橙色标出选中的格子。两档 CCK 每符号都有 8 个码片。在相同符号率下，信息位从 4 增至 8，速率翻倍。');
   }
 }
+// Arrival is a zero-based button index. The drawing and narration count from 1.
+function wakeSchedule(index,arrival) {
+  const period=2**index,wait=(period-arrival%period)%period;
+  return {period,wait,wake:arrival+wait+1};
+}
 function schedulingLab(id) {
   if(id==='mru') {
     const start=2, mode=pick('ru',start);
@@ -200,20 +249,34 @@ function schedulingLab(id) {
       ['同一时刻把可用频率交给 A，其他用户等待。','为 A、B、C 分配不同资源单元，另有一块空闲。','A 在同一次分配中可拿到多个资源单元。'][mode]+' 色块只表示分配关系，真实 RU 大小和可组合位置有标准约束。');
   }
   if(id==='twt'){
-    const interval=[1,2,4][pick('period',2)];
-    return experiment('安排终端的唤醒时间',choices('period','唤醒周期',['每格','每 2 格','每 4 格'],2),
-      cells(Array.from({length:8},(_,i)=>i%interval?'休':'醒'),i=>i%interval===0)+metrics(['唤醒时隙',8/interval],['休眠时隙',8-8/interval]),
-      '示例中每次醒一格。唤醒机会越少，设备可休眠的时间越长，新到的数据也可能等待更久。');
+    const arrival=pick('arrival',1);
+    const {period,wait,wake}=wakeSchedule(pick('period',2),arrival);
+    const slots=Array.from({length:9},(_,i)=>{
+      const tag=i===8?'div':'button',receive=wake===i+1;
+      const state=i%period?'睡':'醒';
+      const action=i===arrival?wait?'到':'收':receive?'收':i>arrival&&i<wake-1?'等':'';
+      const attrs=i===8?'':`type="button" data-choice="arrival" data-value="${i}" aria-pressed="${i===arrival}" aria-label="第 ${i+1} 格到达，手机${state}"`;
+      return `<${tag} ${attrs} class="${receive?'receive':''}"><small>${i+1}</small><b>${state}</b><span>${action}</span></${tag}>`;
+    }).join('');
+    return experiment('手机睡着时，消息要等几格？',choices('period','唤醒周期',['每格','每 2 格','每 4 格'],2),
+      '<div class="studio-line"><b>点第 1～8 格，改变到达时间</b><span>虚线后是第 9 格</span></div>'+
+      `<div class="wake-grid">${slots}</div>`+
+      metrics(['前 8 格清醒',8/period+' 格'],['前 8 格休眠',8-8/period+' 格'],['等待',wait+' 格']),
+      `第 ${arrival+1} 格，消息到达路由器。`+(wait?`手机还在睡，路由器先缓存，到第 ${wake} 格唤醒时再交付。`:'手机已经醒着，本例马上收取。')+
+      ' 假定每次醒一格，按格的起点计时，未计争用和发送耗时。');
   }
   const sync=pick('sync',0);
   return experiment('相邻接入点共用信道',choices('sync','调度',['独立安排','协调时隙']),
     bars([['AP A',50,'时隙 1',true],['AP B',50,sync?'时隙 2':'时隙 1',!sync]])+flow(sync?['时隙 1 · A','时隙 2 · B']:['时隙 1 · A + B','时隙 2 · 空闲']),
     sync?'两个接入点错开示意发送时隙，减少边缘终端同时受到两路信号影响的机会。':'两个接入点的发送时刻可能重叠。这里仅说明协调思路，不代表最终标准的调度算法。');
 }
+function callDelays(late) {
+  return late?[5,5,5,5,5,5,5,5,5,65]:Array(10).fill(11);
+}
 function contextLab(id) {
   if(id==='uhr') {
     const tail = pick('tail',0);
-    const delays=tail?[11,11,11,11,11,11,11,11,11,11]:[5,5,5,5,5,5,5,5,5,65];
+    const delays=callDelays(!tail);
     return experiment('平均时延相同，体验相同吗',choices('tail','10 次传输',['偶发迟到','稳定到达']),
       `<div class="delay-plot">${delays.map(v=>`<i style="height:${v*2}px">${v}</i>`).join('')}</div>`+metrics(['平均时延','11 ms'],['最大时延',Math.max(...delays)+' ms']),
       '两组样本均值一致，实时业务却会受到少数迟到包的影响。这里用最大值直观演示长尾现象，不将它当作高分位数。');

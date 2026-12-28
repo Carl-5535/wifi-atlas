@@ -10,7 +10,8 @@ function lessonTools(id) {
 }
 function currentReference(root) {
   const lab=root.querySelector('.lab');
-  const names=Array.from(lab.querySelectorAll('.choice-row button[aria-pressed=true]'),b=>b.innerText.trim());
+  const names=Array.from(lab.querySelectorAll('.choice-row button[aria-pressed=true]:enabled'),b=>b.innerText.trim());
+  if(root.dataset.lesson==='twt')names.push('第 '+(pick('arrival',1)+1)+' 格到达');
   const state=structuredClone(labState);
   const metrics=Array.from(lab.querySelectorAll('.readings>div'),div=>div.querySelector('dt').textContent+' '+div.querySelector('dd').textContent);
   if (Object.hasOwn(rateLessons,root.dataset.lesson)) {
@@ -60,6 +61,7 @@ function studioAction(root,button,keyboard) {
   }
   if (!studio) {
     if (['band','auth','plan','ap','client','radar','sync','streams','limit'].includes(choice)) delete labState.explain;
+    if (id==='rnr'&&choice==='broadcast') delete labState.cue;
     if (choice==='band') delete labState.channel;
     if (choice==='mode'||choice==='interval') {delete labState.inspectTick;delete labState.field;delete labState.selectedOctet}
     if (choice==='distance') delete labState.meters;
@@ -198,16 +200,22 @@ function enrichBoard(id,board) {
     append(studioResult(`${ready} TU 信息齐全`,`绿色虚线标出监听起点。${ready>next?'橙色阴影表示还要等信标。':''}${timing}信标间隔 100 TU（102.4 ms）。1 TU = 1.024 ms。`));
   } else if (id==='rnr') {
     const enabled=pick('broadcast',1),same=pick('ssid',0);
+    const {path,tu}=neighborSearch(enabled);
     const cues=['5 GHz 信标',enabled?'RNR 提示':'自主扫描','发现目标'];
     const step=pick('cue',0);
     const chip=v=>`<button type="button" data-choice="cue" data-value="${v}" aria-pressed="${step===v}">${cues[v]}</button>`;
     const seq=`<div class="trail-seq" role="group" aria-label="发现过程时序图：消息按顺序排列，点击标签查看对应说明">
       <div class="seq-head"><span>时刻</span><span>发送方</span><span>消息 → 终端</span></div>
-      <div class="seq-row msg ${step===0?'on':''}"><span class="seq-time">0 TU</span><span class="seq-actor">${icon('router',15)}AP A · 5 GHz</span><div class="seq-flow"><b>Beacon</b><span class="seq-chips">${chip(0)}</span></div></div>
-      <div class="seq-row note ${step===1?'on':''}"><span class="seq-time">—</span><span class="seq-actor">${icon('phone',15)}终端</span><div class="seq-flow"><span class="seq-chips">${chip(1)}</span><span>${enabled?`读出邻居卡片：6 GHz 主信道 CH 37 · ${same?'同名':'不同名'}`:'没有信道线索：逐个扫描 PSC 或全部信道'}</span></div></div>
-      <div class="seq-row msg ${step===2?'on':''}"><span class="seq-time">100 TU</span><span class="seq-actor">${icon('router',15)}AP B · 6 GHz</span><div class="seq-flow"><b>Beacon</b><span class="seq-chips">${chip(2)}</span></div></div>
+      <div class="seq-row msg ${step===0?'on':''}"><span class="seq-time">0 TU</span><span class="seq-actor">${icon('router',15)}AP A · 5 GHz</span><div class="seq-flow"><b>Studio · Beacon</b><span class="seq-chips">${chip(0)}</span></div></div>
+      <div class="seq-row note ${step===1?'on':''}"><span class="seq-time">—</span><span class="seq-actor">${icon('phone',15)}终端</span><div class="seq-flow"><span class="seq-chips">${chip(1)}</span><span>${enabled?`直达 CH 37 · ${same?'同名':'不同名'}`:'按 PSC 顺序听 CH '+path.join(' → ')}</span></div></div>
+      <div class="seq-row msg ${step===2?'on':''}"><span class="seq-time">${tu} TU</span><span class="seq-actor">${icon('router',15)}AP B · 6 GHz</span><div class="seq-flow"><b>CH 37 · ${same?'Studio':'Studio-6'}</b><span class="seq-chips">${chip(2)}</span></div></div>
     </div>`;
-    append(seq+choices('cue','查看发现过程',cues)+studioResult(cues[step],['终端先在低频段接收 Studio 的通告。',enabled?'从邻居信息定位到 6 GHz 的 CH 37，缩小搜索范围。':'没有邻居信息，需要尝试其他发现途径。','收到目标网络的帧后，仍需检查接入条件。'][step]));
+    const notes=[
+      enabled?'5 GHz 的 Studio 在信标里带上邻居报告（IE 201）。':'这份 5 GHz 信标没有给出目标信道，手机改为自行搜索。',
+      enabled?`报告给出 CH 37。Same SSID = ${same}，两网${same?'同名':'不同名'}。`:'先听 CH 5 和 CH 21，各用 100 TU，再转到 CH 37。',
+      `在 CH 37 收到 ${same?'Studio':'Studio-6'} 的信标，核对接入点地址和接入条件后再决定是否连接。`
+    ];
+    prepend(seq+studioResult(cues[step],notes[step]));
   } else if (id==='ftm') {
     const meters=labState.meters??[3,6,12][pick('distance',1)];
     prepend(studioSlider('meters','移动手机，观察往返时间',1,30,meters,meters+' m'));
@@ -229,8 +237,8 @@ function enrichBoard(id,board) {
     dd[1].textContent=((band?5000:2407)+ch*5)+' MHz';
     prepend('<div class="studio-line"><b>点选一个 20 MHz 主信道</b><span>信道编号 →</span></div>');
   } else if (id==='dfs') {
-    const dfs=pick('plan',1)>0;
-    selectableSteps(board,dfs?['检查整个频块覆盖的所有子信道。','CAC 期间先静默侦听，确认是否有雷达。',pick('radar',0)?'发现雷达，不能继续在受影响的信道上发送。':'示例中 CAC 通过，可以开始发送。',pick('radar',0)?'避开受影响的频率，按照当地规定选择可用频块。':'启用后仍需留意雷达信号。']:['核对实际占用的每一个子信道。','示例频块没有覆盖需 DFS 的子信道。','按所在地区的信道和功率要求启动。']);
+    const {steps}=dfsScenario();
+    selectableSteps(board,steps.map(([,note])=>note));
   } else if (id==='bss'||id==='mbssid') {
     const n=pick('n',1)+1,multi=pick('multi',id==='mbssid'?1:0);
     const selected=Math.min(pick('network',0),n-1);
@@ -292,12 +300,6 @@ function enrichSignals(id,board) {
     const owner=names[slot];
     prepend('<div class="studio-line"><b>点选频块查看分配</b><span>低频 → 高频</span></div>');
     append(studioResult(`频块 ${slot+1} · ${owner==='—'?'空闲':'终端 '+owner}`,owner==='—'?'本次没有分配给任何用户。':mode?`终端 ${owner} 使用第 ${names.map((n,i)=>n===owner?i+1:null).filter(Boolean).join('、')} 块。`:'整段频率由同一终端使用。'));
-  } else if (id==='twt') {
-    const period=[1,2,4][pick('period',2)],arrival=pick('arrival',1);
-    const wait=(period-arrival%period)%period;
-    chooseBlock(board,'arrival',arrival);
-    prepend('<div class="studio-line"><b>点选数据到达的时隙</b><span>1 → 8</span></div>');
-    append(studioResult(`等待 ${wait} 格`,`数据在第 ${arrival+1} 格到达，终端${wait?'到第 '+(arrival+wait+1)+' 格唤醒':'已醒，可以接收'}。`));
   } else if (id==='mapc') {
     const sync=pick('sync',0);
     board.querySelector('.meters').outerHTML=`<div class="ap-slots"><i></i><span>时隙 1</span><span>时隙 2</span>

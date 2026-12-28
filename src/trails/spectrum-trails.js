@@ -21,24 +21,49 @@ function switchedBeacon(wide) {
     tsf:[wireLE(204800,8),'本例新信标在 200 TU，采用相同的 AP 时基。'],
     offset:[wide?[5]:[0],wide?'B0～1 为 1，辅助信道 CH 48 在上方，B2 为 1。':'当前只通告 20 MHz。']});
 }
+function dfsTrail(condition) {
+  const s=trailStep,early=condition===1,clear=condition===2;
+  const steps=[s('启用前','AP · 频谱记录','CH 52 · CAC','本例尚无可复用的检查结果。路由器先在 52 号静默检查，期间不在这条信道上发信标。')];
+  if(early){
+    steps.push(s('检查未通过','AP · 检测记录','发现雷达','检查期间检测到雷达，停止启用这个频块。没有在这里接入的手机需要迁移。',null,'',true),
+      s('重新选频','AP · 可用列表','避开 CH 52','按当地规定记录禁用期，选择其他频率，并按新频块要求重新检查。'));
+  }else{
+    steps.push(s('开始工作','AP · 运行记录','CAC 通过','路由器开始在 CH 52 提供服务，继续监测雷达。本例已有手机接入。'));
+    if(clear)steps.push(s('持续监测','AP · 监测记录','未发现雷达','本次观察期间没有检测到雷达，继续工作并监测。'));
+    else steps.push(
+      s('检测雷达','AP · 检测记录','工作中发现','按当地要求停止使用受影响的频率并记录禁用期。本例 AP 选择可用的 CH 44，允许在离开前发出切换通知。'),
+      s('通知手机','旧信道 · Beacon','CH 44 · Count 2','手机从 CSA 读到新信道和切换时间。倒计时以目标信标时刻为准，雷达事件的依据另见检测记录。',channelNotice(false,false,2),'next'),
+      s('验证结果','新信道 · Beacon','CH 44 · 20 MHz','手机在 44 号核对接入点的 BSSID 与主信道。若没跟上，可重新扫描。',switchedBeacon(false),'primary'));
+  }
+  const outcome=early?'另选信道':clear?'留在 CH 52':'迁到 CH 44';
+  return {conditions:['工作中发现','检查时发现','未发现雷达'],steps,
+    scope:'5 GHz · CH 52，从启用前的静默检查（CAC）开始。检查和检测事件来自运行记录。',
+    figure:trailReadings([['启用前检查',early?'未通过':'通过'],['工作中监测',early?'未启用':clear?'未发现':'发现雷达'],['结果',outcome]]),
+    result:early?'检查没通过，原信道没有正常工作信标，也没有切换公告。':clear?'通过检查后仍须监测。此例未触发换台。':'从检测记录查到避让原因，从 <a href="#features/csa">切换公告</a>读到新信道，从新信标确认手机跟上了。'};
+}
 function switchTrail(mode,condition=0) {
-  const dfs=mode===1,wide=mode===2,lost=condition===1,blocked=condition===2,s=trailStep;
-  const steps=[];
-  if(dfs)steps.push(s('启用前','AP · 频谱记录','CH 52 · CAC 通过','本例先对需要 DFS 的 CH 52 完成可用性检查。若此时已检测到雷达，停止启用，不会先发普通工作信标。'),
-    s('工作中','AP · 检测事件','报告雷达','本例将原信道标记为暂不可用，按当地规则迁移。CSA 也可能来自维护换频，单看公告无法证明是雷达引发。'));
-  else steps.push(s('原信道','AP → 全部','CH 36 · 20 MHz','先记住原 BSSID 和工作参数。换信道不要求更换网络名称。',managementSample('band5',0),'primary'));
-  steps.push(s('宣布切换','旧信道 · Beacon',wide?'80 MHz · 中心 42':'类别 115 · CH 44',
-    wide?'CSA 给主信道，Wrapper 内的带宽元素补充中心与宽度。':'ECSA 在模式之后多一个工作类别。核对它和 CSA 的目标及倒计时是否一致。',channelNotice(false,wide,2),wide?'width':'ecsa'));
-  if(lost)steps.push(s('漏收动作','终端记录','已收到较早信标','未观察到下一份单播公告。仍可依据先前的 COUNT 和自己的 TBTT 计时切换。',null,'',true));
-  else steps.push(s('单播公告','AP → 终端','Count 1','同一次信道变更也能由单播 Action 传递。按原公告保留带宽信息。本例收到最后一次倒计时。',channelNotice(true,wide,1),'count'));
-  if(blocked)steps.push(s('不能跟随','终端扫描表','目标不在可用表','本例终端无法使用目标信道，停止原链路的发送，回到允许的候选列表重新发现。没有目标端确认。',null,'',true));
-  else steps.push(s('验证结果','新信道 · Beacon',wide?'CH 44 · 80 MHz':'CH 44 · 20 MHz','核对接收信道、BSSID 与新工作参数，旧公告消失。恢复数据仍需查看后续交付记录。',switchedBeacon(wide),wide?'seg0':'primary'));
-  return {modes:['CSA 与 ECSA','DFS 迁移','同时换带宽'],conditions:['完整收到','漏收单播','终端不支持目标'],condition,steps,
-    scope:'5 GHz · 100 TU 信标周期。按一条连接的接收记录复盘。',
-    figure:trailStrips([['主信道',[[dfs?'52':'36'],['公告 44'],[blocked?'重新扫描':'44',1,blocked?'no':'yes']]],['终端状态',[['接入'],['暂停发送'],[blocked?'未接入':'收到信标',1,blocked?'no':'yes']]]]),
-    result:blocked?'目标不可用，公告成功送达也无法维持这次连接。':`主信道到达 CH 44。${wide?'整块中心为 5000 + 5 × 42 = 5210 MHz，和主信道相差 10 MHz。':'20 MHz 中心为 5000 + 5 × 44 = 5220 MHz。'}`,
+  const common={modes:['CSA 与 ECSA','DFS 迁移','同时换带宽'],condition,
     limit:'省略监管域的具体时间限制、保护封装及其他可选元素。CAC 与禁用期取决于地区和频段，公告倒计时不能代替监管记录。',
     refs:{'Linux 6.12 · CSA / ECSA':wlanSource+'#L925-L955','频谱管理动作':wlanSource+'#L3793-L3827','宽带切换与 Wrapper 编号':wlanSource+'#L3726-L3728','带宽子元素解析':'https://android.googlesource.com/kernel/common.git/+/4e8fc4f7208b032674ef8a4977b96484c328515c/net/mac80211/parse.c','DFS 状态':'https://wireless.docs.kernel.org/en/latest/en/developers/dfs.html'}};
+  if(mode===1)return {...common,...dfsTrail(condition)};
+  const wide=mode===2,lost=condition===1,none=!wide&&condition===2,blocked=condition===(wide?2:3),s=trailStep;
+  const steps=[s('原信道','AP → 全部','CH 36 · 20 MHz','先记住原 BSSID 和工作参数。换信道不要求更换网络名称。',managementSample('band5',0),'primary')];
+  if(none)steps.push(
+    s('漏收信标','手机接收记录','没有目标信道','路由器已在 36 号广播公告，手机没有收到这份信标。没有可读的倒计时。',null,'',true),
+    s('漏收单播','手机接收记录','仍无切换时间','手机也漏掉单独发给它的提醒。与只漏最后一帧相比，它从未记下这次切换安排。',null,'',true),
+    s('重新扫描','手机 · 旧信道','暂时失联','手机还在 36 号等，路由器已经换到 44 号。手机需要重新寻找网络，重连结果未知。',null,'',true));
+  else {
+    steps.push(s('宣布切换','旧信道 · Beacon',wide?'80 MHz · 中心 42':'CH 44 · Count 2',
+      wide?'CSA 给主信道，Wrapper 内的带宽元素补充中心与宽度。':'手机记下目标 CH 44 和 Count 2。Mode 1 要求暂停发送。扩展公告 ECSA 还给出工作类别 115，信道和倒计时与 CSA 一致。',channelNotice(false,wide,2),wide?'width':'ecsa'));
+    if(lost)steps.push(s('漏收单播','手机接收记录','已收到早期信标','漏掉了最后一次提醒，仍可按先前的 Count 2 和预定信标时刻（TBTT）换台。倒计时不靠收到两份公告来推进。',null,'',true));
+    else steps.push(s('单播公告','AP → 终端','Count 1','单播 Action 再次提醒同一件事。Count 1 表示路由器会在下一次预定信标时刻前切换。',channelNotice(true,wide,1),'count'));
+    if(blocked)steps.push(s('不能跟随','终端扫描表','目标不在可用表','手机无法使用目标信道，停止原链路的发送，回到允许的候选列表重新发现。',null,'',true));
+    else steps.push(s('验证结果','新信道 · Beacon',wide?'CH 44 · 80 MHz':'CH 44 · 20 MHz','核对接收信道、BSSID 与新工作参数。要确认数据恢复，还得看后续交付记录。',switchedBeacon(wide),wide?'seg0':'primary'));
+  }
+  return {...common,conditions:wide?['完整收到','漏收单播','终端不支持目标']:['都收到','只收信标','全部漏收','不支持目标'],steps,
+    scope:'5 GHz · 100 TU 信标周期。从手机的接收记录看一次换台。这里从 Count 2 的信标开始看通知。',
+    figure:trailStrips([['路由器',[['CH 36'],['公告 44'],['CH 44']]],['手机',[['已连接'],[none?'没收到':'暂停发送'],[none?'仍在 36':blocked?'重新扫描':'收到信标',1,none||blocked?'no':'yes']]]]),
+    result:none?'手机两次都没听到，无法按时跟随。':blocked?'目标不可用，收到公告也无法维持这次连接。':lost?'早期信标已给出目标和时间，手机仍然跟到了 44 号。':wide?'整块中心为 5000 + 5 × 42 = 5210 MHz，和主信道相差 10 MHz。':'已在新信道收到同一接入点的信标。CH 44 的中心频率为 5000 + 5 × 44 = 5220 MHz。'};
 }
 function profileBeacon(index,exclude) {
   const base=managementSample('mbssid',0);

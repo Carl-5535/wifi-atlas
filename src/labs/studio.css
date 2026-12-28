@@ -42,6 +42,13 @@
 .studio-hint{width:100%;font-size:14px;color:#4b5550;text-align:left;line-height:1.7}
 .studio-hint strong{color:var(--teal)}
 .studio-widget{display:grid;gap:12px;width:100%;min-width:0;padding:16px 18px;border-radius:10px;border:1px solid var(--line);background:white;text-align:left}
+.wake-grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px;width:100%}
+.wake-grid>*{display:grid;justify-items:center;gap:4px;padding:6px 0;border:1px solid var(--line);border-radius:6px;color:var(--muted);background:var(--card);font-size:14px}
+.wake-grid>:last-child{border-left:2px dashed var(--muted);background:transparent}
+.wake-grid small{font:12px var(--mono)}
+.wake-grid span{min-height:1.5em}
+.wake-grid .receive{background:#deeee7;color:#105a4e}
+.wake-grid button[aria-pressed=true],.wake-grid button:hover{border-color:var(--orange);background:#ffeadc;color:var(--rust)}
 .standard-board .steps,.standard-board .blocks{width:100%}
 .standard-board .steps button,.standard-board .blocks button{color:#424947;border:1px solid #cfd6ce;border-radius:7px;background:white;min-height:45px;font-size:14px;padding:10px 14px}
 .standard-board .steps button[aria-pressed=true],.standard-board .blocks button[aria-pressed=true]{background:#fff0e5;color:#ac3d10;border-color:#ec8962;box-shadow:0 0 0 1px #ec8962}
@@ -68,6 +75,12 @@
 .beacon-box .beacon-delta{display:none}
 .beacon-box:has(.beacon-filter[aria-pressed=true]) .same-field{display:none}
 .beacon-box:has(.beacon-filter[aria-pressed=true]) .beacon-delta{display:block;padding:10px var(--edge);font-size:13px;color:#215c53;background:#f0f5ef}
+@container (max-width:650px){
+  [data-lesson="dfs"] .steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));counter-reset:stage}
+  [data-lesson="dfs"] .steps svg{display:none}
+  [data-lesson="dfs"] .steps button{counter-increment:stage;text-align:left}
+  [data-lesson="dfs"] .steps button::before{content:counter(stage,decimal-leading-zero);font:12px var(--mono);margin-right:7px}
+}
 @container (max-width:760px){
   .interactive-lesson .lab>.lab-controls .choice-row button{padding-inline:6px;font-size:12px}
   .interactive-lesson .lab>.lab-controls:not(.multi-options,.csma-options,.rts-options){gap:10px 13px}

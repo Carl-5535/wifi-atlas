@@ -102,6 +102,109 @@ async function checkCsaStart(page,touch=false){
   assert.equal(page.url(),url+'#features/csa');
 }
 
+// Compare the very same cells on every selection, also on touch screens.
+async function checkScenarioTables(page,touch=false){
+  for(const id of ['psc','rnr','dfs','csa','roam','multicast','uhr','privacy']){
+    const href=url+'#features/'+id;
+    await page.goto(href);
+    const table=page.locator('[data-lesson="'+id+'"] .scenario-table');
+    await table.waitFor();
+    const buttons=page.locator('.brief [data-brief]');
+    const snapshot=async()=>table.evaluate(t=>Array.from(t.rows,r=>Array.from(r.cells,c=>[c.innerText,c.offsetLeft,c.offsetWidth,c.offsetHeight])));
+    const first=await snapshot();
+    assert.equal(first.length,1+await buttons.count());
+    for(const [i,button] of (await buttons.all()).entries()){
+      if(touch)await button.tap();
+      else await button.click();
+      assert.equal(await table.locator('tr[aria-current=true]').evaluate(row=>row.sectionRowIndex),i);
+      assert.deepEqual(await snapshot(),first,id);
+      assert.equal(page.url(),href);
+    }
+    if(id==='uhr')assert.equal(await table.locator('.delay-bar').first().evaluate(el=>getComputedStyle(el,'::after').borderTopStyle),'dashed');
+    if(id==='roam'||id==='multicast'){
+      assert.ok(await table.locator('.duration-scale').evaluate(el=>el.clientHeight<28),'single-line time scale');
+    }
+  }
+}
+
+// Replay the same six branches with both pointer and touch input.
+async function checkGuidedLessons(page,touch=false){
+  const at=s=>page.locator(s).first();
+  const press=s=>touch?at(s).tap():at(s).click();
+  const choose=(key,i)=>press('.lab [data-choice="'+key+'"][data-value="'+i+'"]');
+  const condition=async n=>{
+    await press('[data-trail-condition="'+n+'"]');
+    assert.equal(await at('.trail-route [aria-pressed=true]').getAttribute('data-trail-step'),'0');
+  };
+  const open=async id=>{
+    await page.goto(url+'#features/'+id);
+    await at('[data-lesson="'+id+'"]').waitFor();
+    await press('.experiment-level>summary');
+    if(id!=='rnr')await press('.evidence-level>summary');
+  };
+  await open('twt');
+  const received=()=>page.locator('.wake-compare td.green').evaluateAll(cells=>cells.map(cell=>cell.cellIndex));
+  assert.deepEqual(await received(),[2,3,5]);
+  await press('.brief [data-brief="1"]');
+  assert.deepEqual(await received(),[3,3,5]);
+  await press('.brief [data-brief="2"]');
+  assert.deepEqual(await received(),[4,5,5]);
+  assert.equal(await at('.wake-grid [aria-pressed=true]').getAttribute('data-value'),'1');
+  assert.match(await at('.trail-route [aria-pressed=true]').innerText(),/请求/);
+  await choose('arrival',7);
+  assert.match(await at('.wake-grid .receive').innerText(),/9\s*醒\s*收/);
+  await press('[data-studio=pin]');
+  await choose('period',0);
+  assert.match(await at('.lab .conclusion').innerText(),/马上收取/);
+  await press('[data-studio=restore]');
+  assert.match(await at('.lab .conclusion').innerText(),/第 9 格/);
+  await condition(1);
+  assert.equal(await page.locator('.trail-route button').count(),2);
+  await open('rtwt');
+  const voiceSlots=()=>page.locator('.voice-compare td.voice').evaluateAll(cells=>cells.map(cell=>cell.cellIndex));
+  assert.deepEqual(await voiceSlots(),[5,3,4]);
+  assert.equal(await page.locator('.voice-compare .on-time').count(),1);
+  assert.equal(await at('.voice-compare tbody td:nth-child(4)').evaluate(el=>getComputedStyle(el,'::after').borderRightStyle),'dashed');
+  await press('.brief [data-brief="0"]');
+  assert.deepEqual(await voiceSlots(),[5,2,3]);
+  assert.equal(await page.locator('.voice-compare .on-time').count(),2);
+  await press('.brief [data-brief="2"]');
+  assert.deepEqual(await voiceSlots(),[5,4,5]);
+  assert.equal(await page.locator('.voice-compare .on-time').count(),0);
+  assert.equal(await at('.lab [data-choice=variant][aria-pressed=true]').getAttribute('data-value'),'1');
+  assert.equal(await at('.trail-route [aria-pressed=true]').getAttribute('data-trail-step'),'0');
+  await choose('variant',2);
+  assert.match(await at('.lab .conclusion').innerText(),/迟到.*3 毫秒/);
+  await choose('setting',0);
+  assert.match(await at('.lab .conclusion').innerText(),/按时.*1.5 毫秒/);
+  await open('psc');
+  await choose('primary',2);
+  assert.match(await at('.lab .conclusion').innerText(),/CH 9 不在清单/);
+  await condition(3);
+  assert.equal(await page.locator('.protocol-trail [data-trail-inspect]').count(),0);
+  await open('rnr');
+  await choose('cue',2);
+  await choose('broadcast',0);
+  assert.match(await at('.trail-seq .on').innerText(),/5 GHz 信标/);
+  assert.match(await at('.trail-seq').innerText(),/5 → 21 → 37/);
+  assert.match(await at('.readings').innerText(),/307.2 ms/);
+  await choose('broadcast',1);
+  assert.match(await at('.readings').innerText(),/102.4 ms/);
+  await open('dfs');
+  await choose('radar',1);
+  assert.doesNotMatch(await at('.lab .steps').innerText(),/开始服务/);
+  await choose('plan',0);
+  assert.ok(await at('[data-choice=radar]').isDisabled());
+  await choose('plan',1);
+  assert.ok(await at('[data-choice=radar][data-value="1"]').isEnabled());
+  await open('csa');
+  for(const i of [1,2,3,0]){
+    await condition(i);
+    await press('.trail-route [data-trail-step="3"]');
+    assert.equal(await page.locator('[data-trail-inspect]').count(),i<2?1:0);
+  }
+}
+
 async function check() {
   const browser=await chromium.launch({headless:true,channel:process.env.PW_CHANNEL||undefined});
   try {
@@ -124,6 +227,8 @@ async function check() {
       await ready(selector);
     };
     await checkCsaStart(page);
+    await checkGuidedLessons(page);
+    await checkScenarioTables(page);
     await checkTrailPosition(page);
     await open('','.catalog');
     const keys=await page.evaluate(()=>courseOrder);
@@ -753,6 +858,8 @@ async function check() {
     mobile.on('pageerror',e=>errors.push(e.message));
     mobile.setDefaultTimeout(6500);
     await checkCsaStart(mobile,true);
+    await checkGuidedLessons(mobile,true);
+    await checkScenarioTables(mobile,true);
     await checkTrailPosition(mobile,true);
     await mobile.goto(url+'#features/upr');
     await mobile.locator('[data-brief="0"]').tap();
@@ -785,8 +892,8 @@ async function check() {
     await mobile.locator('[data-lesson=ftm] .crumbs a').first().tap();
     await mobile.getByRole('button',{name:'待机耗电',exact:true}).tap();
     await mobile.locator('.path-links a').first().tap();
-    await mobile.locator('[data-lesson=twt] [data-brief="0"]').tap();
-    assert.match(await mobile.locator('.brief-feedback').innerText(),/马上收取/);
+    await mobile.locator('[data-lesson=twt] [data-brief="2"]').tap();
+    assert.match(await mobile.locator('.brief-feedback').innerText(),/都在第 5 格收/);
     await mobile.locator('.brief-more summary').tap();
     await mobile.locator('.evidence-level>summary').tap();
     await mobile.locator('[data-lesson=twt] [data-jump-trail]').tap();

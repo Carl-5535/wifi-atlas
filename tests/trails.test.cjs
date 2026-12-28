@@ -68,11 +68,53 @@ test('walkthrough branches render all field offsets including partial frames and
     }
   }
 });
+test('individual TWT starts at the request, with delivery only after acceptance and wake',()=>{
+  const normal=trailModel('twt'),reject=trailModel('twt',{condition:1}),miss=trailModel('twt',{condition:2});
+  assert.equal(normal.modes[normal.mode],'个体 TWT');
+  assert.equal(normal.active.label,'请求');
+  assert.deepEqual(Array.from(normal.steps,s=>s.label),['请求','应答','休眠与缓存','到达窗口','核对交付']);
+  assert.equal(le(normal.steps[1].frame,'request')>>1&7,4);
+  assert.equal(le(reject.steps[1].frame,'request')>>1&7,7);
+  assert.equal(reject.steps.length,2);
+  assert.equal(miss.steps.at(-1).value,'本轮未收到');
+  assert.equal(miss.steps.at(-1).frame,null);
+});
+test('R-TWT consistently sends downlink voice and counts both waiting and sending',()=>{
+  for(const [condition,elapsed] of [[0,4],[1,2],[2,3]]){
+    const t=trailModel('rtwt',{condition});
+    if(condition)assert.equal(raw(t.active.frame,'dlMap')[0],64);
+    assert.equal(t.steps.at(-2).role,'AP → 终端');
+    assert.equal(t.steps.at(-1).warn,elapsed>2);
+    assert.ok(t.result.includes('= '+elapsed+' ms'));
+  }
+});
+test('DFS before startup, monitoring and an actual migration have different evidence',()=>{
+  const during=trailModel('dfs'),before=trailModel('dfs',{condition:1}),clear=trailModel('dfs',{condition:2});
+  for(const t of [before,clear])assert.ok(t.steps.every(s=>!s.frame));
+  assert.equal(before.steps.at(-1).label,'重新选频');
+  assert.equal(clear.steps.at(-1).label,'持续监测');
+  assert.equal(raw(during.steps.at(-2).frame,'next')[0],44);
+  assert.equal(raw(during.steps.at(-1).frame,'primary')[0],44);
+});
+test('CSA missing one reminder is different from receiving no notice or lacking support',()=>{
+  const cases=[0,1,2,3].map(condition=>trailModel('csa',{condition}));
+  assert.ok(cases.every(t=>t.active.label==='原信道'));
+  assert.deepEqual(cases.map(t=>t.steps.at(-1).label),['验证结果','验证结果','重新扫描','不能跟随']);
+  assert.equal(raw(cases[1].steps[1].frame,'count')[0],2);
+  assert.equal(cases[1].steps[2].frame,null);
+  assert.equal(raw(cases[1].steps[3].frame,'primary')[0],44);
+  assert.ok(cases[2].steps.slice(1).every(s=>!s.frame));
+  assert.equal(cases[3].steps[3].frame,null);
+});
 test('scan list reads the primary channel back from HE Operation and leaves UPR frames to the UPR path',()=>{
   const labels=condition=>trailModel('psc',{condition}).steps.map(s=>s.label).join(',');
   assert.equal(labels(0),'列出 PSC,监听 CH 5,读主信道,完整通告');
   assert.equal(labels(1),'列出 PSC,监听 CH 5,低频段线索,定向监听,读主信道,完整通告');
   assert.equal(labels(2),'列出 PSC,监听 CH 5,未捕获');
+  const noHint=trailModel('psc',{condition:3});
+  assert.ok(noHint.steps.every(s=>!s.frame));
+  assert.equal(noHint.steps.at(-1).value,'漏过 CH 9');
+  assert.doesNotMatch(trailModel('psc',{condition:1}).result,/扫完全部/);
   // Stay on the first step even when it has no packet.
   assert.equal(trailModel('psc').active.label,'列出 PSC');
   assert.equal(trailModel('psc',{condition:1}).active.label,'列出 PSC');

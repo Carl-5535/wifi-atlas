@@ -2,7 +2,7 @@
 // Each lesson offers only the modes it owns: the lesson's initial mode, plus any mode it lists
 // as a fourth entry when a shared model has modes without a page of their own.
 const trailIndex={
-  psc:['只扫 PSC 找到网络',scanTrail,0],band6:['从低频段找到 6 GHz',bandTrail,0],
+  psc:['从扫描清单到目标信标',scanTrail,0],band6:['从低频段找到 6 GHz',bandTrail,0],
   upr:['一份响应里能读到什么？',scanTrail,1],fd:['短提示还缺什么？',scanTrail,2],
   ftm:['从四个时刻算距离',rangeTrail,0],
   csa:['切换公告与新信道',switchTrail,0],dfs:['雷达事件与信道回退',switchTrail,1],band5:['换频后的工作带宽',switchTrail,2],
@@ -12,7 +12,7 @@ const trailIndex={
   acs:['选信道与异色复用',reuseTrail,0],
   legacy:['速率和成员资格',erpTrail,0],compat:['ERP 保护如何生效',erpTrail,1],
   csma:['同一终端的队列竞争',queueTrail,0,[0,1]],rts:['预约时长与超时',queueTrail,2,[2]],
-  twt:['从缓存到取回数据',wakeTrail,0],
+  twt:['手机怎样约好唤醒时间',wakeTrail,3,[3,4,0,1,2]],
   dsss:['解扩和差分判决',spreadTrail,0,[0]],cck:['从相位生成码字',spreadTrail,2,[1,2]],
   ofdm:['频偏与相邻载波泄漏',leakageTrail,0],
   qam64:['64-QAM 的判决余量',evmTrail,0],qam256:['256-QAM 的判决余量',evmTrail,1],
@@ -72,7 +72,8 @@ function trailOffers(id,mode) {
   return own?own.includes(mode):trailTopic(id,mode)===id;
 }
 function trailChoices(name,items,picked,id) {
-  const shown=name==='mode'?items.map((_,i)=>i).filter(i=>trailOffers(id,i)):[...items.keys()];
+  const indices=[...items.keys()];
+  const shown=name==='mode'?(trailIndex[id][3]??indices.filter(i=>trailOffers(id,i))):indices;
   if(shown.length<2)return '';
   return `<div class="wire-flags" role="group" aria-label="${name==='mode'?'过程选择':'对照条件'}">${shown.map(i=>`<button data-trail-${name}="${i}" aria-pressed="${i===picked}">${items[i]}</button>`).join('')}</div>`;
 }

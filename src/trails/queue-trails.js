@@ -89,11 +89,17 @@ function wakeTrail(mode,condition=0) {
   const modes=['传统单播','DTIM 组播','U-APSD','个体 TWT','广播 TWT'];
   const scheduled=mode>2,apsd=mode===2,group=mode===1;
   if(scheduled) {
-    if(mode===3)steps.push(s('请求','STA → AP','令牌 12','个体协商提出目标唤醒时间。请求本身还不能保证服务。',sleepFrame(0),'target'),
-      s('应答','AP → STA',empty?'拒绝':'接受',empty?'请求被拒，不能沿用原计划。':'间隔 100 × 2¹⁰ μs。每个计划窗口的最短时长为 8 × 256 μs。',sleepFrame(empty?2:1),'request',empty));
+    if(mode===3) {
+      steps.push(s('请求','STA → AP','令牌 12','手机建议按路由器的时钟在 1 024 000 μs 开始唤醒。用令牌 12 匹配应答，先等路由器确认。',sleepFrame(0),'target'),
+        s('应答','AP → STA',empty?'拒绝':'接受',empty?'Setup Command = 7，路由器拒绝了这次提议。手机可以重新请求或继续用原来的省电方式。':'Setup Command = 4，路由器接受。间隔为 100 × 2¹⁰ μs = 102.4 ms，最短唤醒时长为 8 × 256 μs = 2.048 ms。',sleepFrame(empty?2:1),'request',empty));
+      if(!empty)steps.push(
+        s('休眠与缓存','AP 的队列','等待手机醒来','应答成功后，手机可以在窗口外休眠。假定这时有一份下行消息到达，路由器先缓存。'),
+        s('到达窗口','终端日志',miss?'未按时醒来':'按时醒来',miss?'手机错过了这次唤醒窗口。若约定仍有效，下一次开始时间是 1 024 000 + 102 400 = 1 126 400 μs。':'手机按约定醒来。本例无需先发通知告诉路由器自己已经醒了。',null,'',miss),
+        s('核对交付','接收记录',miss?'本轮未收到':'收到数据',miss?'没有本轮交付记录。要继续查缓存和后续窗口，不能提前认定下次一定收到。':'本例接收日志确认手机收到了缓存的数据。只有协商应答，还不能确定这次交付。',null,'',miss));
+    }
     else steps.push(s('通告','AP → 全部','调度 ID 1','一个广播参数集给出计划和持久性。看到通告仍需核对是否参与该调度。',broadcastSchedule(),'info'),
       s('参与记录','终端日志',empty?'未加入':'已加入',empty?'本例未加入调度 1，不据此唤醒。':'双方日志确认终端参与调度 1。示例省去成员加入时的管理帧。',null,'',empty));
-    if(!empty)steps.push(s('服务机会','接收记录',miss?'错过窗口':'收到数据',miss?'没有本次交付。若计划仍有效，距下一次预定起点还有一个周期。':'已在计划窗口醒来，实际交付用收到的数据与确认记录核对。',null,'',miss));
+    if(mode===4&&!empty)steps.push(s('服务机会','接收记录',miss?'错过窗口':'收到数据',miss?'没有本次交付。若计划仍有效，距下一次预定起点还有一个周期。':'已在计划窗口醒来，实际交付用收到的数据与确认记录核对。',null,'',miss));
   }else if(apsd) {
     const assoc=trailCopy(joinSample(4));
     assoc.add('WMM','wmm','WMM Information',[221,7,0,80,242,2,0,1,33],'最后一字节 0x21。终端请求 VO 类别启用 U-APSD，B5～6 取 1，服务期上限为两份。',byOrder);
@@ -111,8 +117,8 @@ function wakeTrail(mode,condition=0) {
     else steps.push(s('取回数据','AP → STA','More Data = 0','本例 AP 直接送出缓存的最后一份。终端确认后可继续省电。',powerData(0,false,false),'fc'));
   }
   return {modes,conditions:scheduled?['按时唤醒',mode===3?'请求被拒':'未加入','错过窗口']:apsd?['仍有缓存','队列清空','触发后超时']:['正常取回','无缓存','未收到数据'],condition,steps,
-    scope:'AID 3 · 对照 AP 通告、终端动作和交付记录。',figure:trailReadings([['方式',modes[mode]],['依据',['TIM','DTIM','EOSP','应答','参与状态'][mode]],['本轮结果',steps.at(-1).value]]),
-    result:scheduled?'TWT 安排何时醒来，实际是否有数据需要另查。':apsd?'EOSP 看当前服务期是否结束，More Data 看后面是否还可能有数据。':'组播看 DTIM 与组地址位，传统单播按 AID 定位。实际送达要看后续记录。',
+    scope:mode===3?'个体 TWT · 同一手机与路由器。这里用报文中的实际时间单位，首屏的格子只表示先后。':'AID 3 · 对照 AP 通告、终端动作和交付记录。',figure:trailReadings([['方式',modes[mode]],['依据',['TIM','DTIM','EOSP','应答','参与状态'][mode]],['本轮结果',steps.at(-1).value]]),
+    result:mode===3?(empty?'协商到此结束，手机不能按提议的时间表收取消息。':miss?'双方约好了时间，手机却错过了这次收取机会。':'从接受应答确认约定，从接收记录确认本次交付。'):scheduled?'TWT 安排何时醒来，实际是否有数据需要另查。':apsd?'EOSP 看当前服务期是否结束，More Data 看后面是否还可能有数据。':'组播看 DTIM 与组地址位，传统单播按 AID 定位。实际送达要看后续记录。',
     limit:'各选项是独立的短例。省略争用、确认、保护封装和真实耗电。广播 TWT 只展示调度参数集。',
     refs:{'Linux 6.12 · WMM 位号':wlanSource+'#L283-L300','Cisco · 服务期':qosSource,'Wireshark 4.6 · TWT':dissector+'#L59398-L59579','IEEE 编辑材料 · 9.4.2.199':'https://www.ieee802.org/11/email/stds-802-11-editors/pdfWfrAqBDNQm.pdf#page=6'}};
 }

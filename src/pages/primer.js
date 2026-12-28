@@ -5,6 +5,38 @@ function primer(intro,question,choices,show,follow,explain,start=1) {
 function scene(label,guide,diagram,result,reason) {
   return {label,guide,diagram,result,reason};
 }
+function numberedPath(rows) {
+  return `<ol class="discovery-path">${rows.map(([label,detail,tone=''])=>
+    `<li class="${tone}"><b>${label}</b><span>${detail}</span></li>`).join('')}</ol>`;
+}
+// Keep every condition in the same place while the reader selects a row.
+function scenarioTable(selected,title,headings,rows,style='') {
+  const header=headings.map(name=>`<th scope="col">${name}</th>`).join('');
+  const body=rows.map(([name,cells,note],i)=>{
+    const contents=cells.map(([label,tone,span])=>
+      `<td class="${tone}"${span?` colspan="${span}"`:''}>${label}</td>`).join('');
+    return `<tr${i===selected?' aria-current="true"':''}><th scope="row">${name}${note?`<small>${note}</small>`:''}</th>${contents}</tr>`;
+  }).join('');
+  return `<table class="wake-compare scenario-table ${style}" aria-label="${title}">
+    <thead><tr>${header}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+// Share one zero and scale. Round the displayed totals only after summing.
+function durationChart(selected,title,unit,rows,legend) {
+  const totals=rows.map(([,parts])=>parts.reduce((sum,[time])=>sum+time,0));
+  const max=Math.max(...totals);
+  const scale=`<div class="duration-scale">${[0,1,2,3,4].map(n=>`<span>${max*n/4}</span>`).join('')}</div>`;
+  const tracks=rows.map(([label,parts,description],i)=>{
+    const bars=parts.map(([time,tone,text])=>
+      `<b class="${tone}" style="width:${time/max*100}%">${text}</b>`).join('');
+    const remaining=totals[i]<max?`<span class="idle">省 ${Math.round(max-totals[i])} ${unit}</span>`:'';
+    const chart=`<div class="duration-track" role="img" aria-label="${description}">${bars}${remaining}</div>`;
+    return [label,[[chart,'duration-cell']],Math.round(totals[i])+' '+unit];
+  });
+  return scenarioTable(selected,title,['用时 '+unit,scale],tracks,'duration-chart')+
+    `<div class="duration-key">${legend.map(([tone,text])=>`<span><i class="${tone}"></i>${text}</span>`).join('')}</div>`;
+}
+
 // The same slot width always represents the same quantity within a comparison.
 function strip(rows,style='') {
   return `<div class="brief-rows ${style}">${rows.map(([name,items])=>`<div class="brief-row">

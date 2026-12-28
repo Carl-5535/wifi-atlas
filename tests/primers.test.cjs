@@ -4,10 +4,10 @@ const {runInNewContext}=require('node:vm');
 const {readScripts,lessonFiles}=require('./site-files.cjs');
 
 const source=readScripts('site/icons','content/data',...lessonFiles,'content/topics','labs/labs','labs/rate',
-  'labs/aggregation','labs/throughput','labs/multiuser','labs/beacon','content/observations',
+  'labs/aggregation','labs/throughput','labs/multiuser','labs/beacon','content/observations','cases/case-models',
   'pages/explore','pages/catalog','pages/primer','content/primers','pages/search');
-const api=runInNewContext(source+'\n({primers,courseOrder,primerView,primerScene,comparisonFor,topicComparisons,studyPaths,pathSteps,scenarioIds,pathLink,searchIndex,searchMatches,searchText,readCatalog,catalogHash})',
-  {document:{addEventListener(){}},caseIndex:{},trailKeywords:{},labState:Object.freeze({})});
+const api=runInNewContext(source+'\n({wakeSchedule,neighborSearch,dfsScenario,primers,courseOrder,primerView,primerScene,comparisonFor,topicComparisons,studyPaths,pathSteps,scenarioIds,pathLink,searchIndex,searchMatches,searchText,readCatalog,catalogHash})',
+  {document:{addEventListener(){}},trailKeywords:{},labState:Object.freeze({})});
 const {primers,courseOrder,primerView,primerScene,comparisonFor,topicComparisons,studyPaths,pathSteps,scenarioIds,pathLink}=api;
 
 test('all 73 introductions include a distinct usable drawing, feedback and a boundary',()=>{
@@ -43,10 +43,118 @@ test('FD and UPR compare the same passive discovery scenario with different star
     assert.match(upr.result,/不用等信标/);
   }
 });
+const compareRows=id=>Array.from(primers[id].show(0).diagram.matchAll(/<tr[^>]*><th scope="row">.*?<\/th>(.*?)<\/tr>/g),row=>row[1]);
+test('all eight comparisons keep every row and move only the current marker',()=>{
+  for(const id of ['psc','rnr','dfs','csa','roam','multicast','uhr','privacy']){
+    const {choices,show}=primers[id];
+    const stable=show(0).diagram.replace(' aria-current="true"','');
+    assert.equal(compareRows(id).length,choices.length,id);
+    for(const i of choices.keys()){
+      const {diagram}=show(i);
+      assert.equal(diagram.replace(' aria-current="true"',''),stable,id);
+      const body=diagram.split('<tbody>')[1].split('</tbody>')[0];
+      assert.equal(body.split('<tr aria-current="true">')[0].split('</tr>').length-1,i,id);
+    }
+  }
+});
+test('fixed channel columns distinguish a skipped target, an early radar hit and a missed reminder',()=>{
+  const cells=id=>compareRows(id).map(row=>row.replace(/<[^>]+>/g,''));
+  assert.deepEqual(cells('psc'),['找到–––','先听跳过再听继续听','先听找到––']);
+  assert.deepEqual(cells('rnr'),['5 号21 号37 号 ✓','37 号 ✓省 204.8 ms']);
+  assert.match(compareRows('rnr')[1],/colspan="2"/);
+  assert.deepEqual(cells('dfs'),['通过已连接无雷达留在 52','有雷达未接入–另选','通过已连接有雷达换到 44']);
+  assert.deepEqual(cells('csa'),['收到收到去 44跟上','收到漏收去 44跟上','漏收漏收留在 36重找','收到收到去不了重找']);
+  assert.match(primers.csa.show(1).result,/44/);
+  assert.match(primers.csa.show(2).result,/失联/);
+});
+test('one time scale preserves the fixed roaming overhead and each unicast reply',()=>{
+  const widths=id=>compareRows(id).map(row=>Array.from(row.matchAll(/width:([\d.]+)%/g),m=>Number(m[1])));
+  assert.deepEqual(widths('roam'),[[48,52],[12,52]]);
+  assert.match(compareRows('roam')[1],/省 36 ms/);
+  const [broadcast,group,individual]=widths('multicast');
+  assert.deepEqual(broadcast,[100]);
+  assert.deepEqual(group,[100]);
+  assert.equal(individual.length,6);
+  individual.forEach((n,i)=>assert.ok(Math.abs(n*20-(i%2?50:12000/54))<1e-8));
+  assert.match(compareRows('multicast')[2],/省 1183 μs/);
+});
+test('one UHR deadline separates just the late sample, and each address keeps its identity',()=>{
+  const groups=compareRows('uhr').map(row=>Array.from(row.matchAll(/--limit:([\d.]+)%.*?height:([\d.]+)%.*?<\/div>(\d+)/g),
+    ([,limit,height,ms])=>{
+      assert.ok(Math.abs(height/limit-Number(ms)/20)<1e-8);
+      return Number(ms);
+    }));
+  assert.deepEqual(groups,[Array(10).fill(11),[5,5,5,5,5,5,5,5,5,65]]);
+  assert.deepEqual(compareRows('privacy').map(row=>row.replace(/<[^>]+>/g,'')),['AAA','ABA','ABC']);
+});
+test('R-TWT moves both reservations together while the ordinary download stays fixed',()=>{
+  const p=primers.rtwt;
+  assert.equal(p.start,1);
+  const expected=[
+    ['下载下载下载下载语音','下载语音–––','下载干扰语音––'],
+    ['下载下载下载下载语音','下载下载语音––','下载下载干扰语音–'],
+    ['下载下载下载下载语音','下载下载下载语音–','下载下载下载干扰语音']
+  ];
+  for(const [i,slots] of expected.entries()){
+    const {diagram}=p.show(i);
+    assert.match(diagram,/1 毫秒到达，3 毫秒截止/);
+    const rows=[...diagram.matchAll(/<tr><th scope="row">([\s\S]*?)<\/tr>/g)].map(match=>match[1]);
+    assert.deepEqual(rows.map(row=>row.split('<small>')[0]),['普通竞争','约好时段','外来干扰']);
+    assert.deepEqual(rows.map(row=>[...row.matchAll(/<td class="\w+">([^<]+)<\/td>/g)].map(cell=>cell[1]).join('')),slots);
+    const spent=[4,i+1,i+2];
+    for(const [j,row] of rows.entries()){
+      assert.ok(row.includes(spent[j]===1?'不用等':'等 '+(spent[j]-1)+' ms'));
+      assert.ok(row.includes(spent[j]+' ms<small>'+(spent[j]<=2?'按时':'迟到')));
+    }
+  }
+});
+test('TWT aligns every schedule with one arrival and displays each sleeping, waiting and receiving slot',()=>{
+  const p=primers.twt;
+  assert.equal(p.start,0);
+  const expected=[
+    ['醒收醒醒醒醒醒醒','醒等收睡醒睡醒睡','醒等等等收睡睡睡'],
+    ['醒醒收醒醒醒醒醒','醒睡收睡醒睡醒睡','醒睡等等收睡睡睡'],
+    ['醒醒醒收醒醒醒醒','醒睡醒等收睡醒睡','醒睡睡等收睡睡睡']
+  ];
+  for(const [i,rows] of expected.entries()){
+    const {diagram}=p.show(i);
+    assert.ok(diagram.includes('第 '+(i+2)+' 格，消息到达'));
+    const actual=[...diagram.matchAll(/<tr>(.*?)<\/tr>/g)].slice(1).map(row=>
+      [...row[1].matchAll(/<td [^>]+>(.)<\/td>/g)].map(cell=>cell[1]).join(''));
+    assert.deepEqual(actual,rows);
+  }
+});
+test('every arrival has a visible wake slot, including the next cycle',()=>{
+  for(let i=0;i<3;i++)for(let a=0;a<8;a++){
+    const {period,wait,wake}=api.wakeSchedule(i,a);
+    assert.ok(wake>=a+1&&wake<=9);
+    assert.equal((wake-1)%period,0);
+    assert.equal(wait,wake-a-1);
+    assert.ok(wait<period);
+  }
+  assert.equal(api.wakeSchedule(2,7).wake,9);
+});
+test('an RNR hint changes the search path and dwell time to the same target',()=>{
+  const blind=api.neighborSearch(false),hint=api.neighborSearch(true);
+  assert.deepEqual(Array.from(blind.path),[5,21,37]);
+  assert.deepEqual(Array.from(hint.path),[37]);
+  assert.deepEqual([blind.tu,hint.tu,blind.ms,hint.ms],[300,100,'307.2','102.4']);
+  assert.match(primers.rnr.show(0).result,/307.2/);
+  assert.match(primers.rnr.show(1).result,/102.4/);
+});
+test('DFS checks the entire occupied range and a failed CAC never starts service',()=>{
+  assert.equal(api.dfsScenario(0,2).affected.length,0);
+  for(const plan of [1,2]){
+    const early=api.dfsScenario(plan,1),late=api.dfsScenario(plan,2);
+    assert.deepEqual(Array.from(early.affected),[52,56,60,64]);
+    assert.equal(early.steps.some(([label])=>label==='开始服务'),false);
+    assert.deepEqual(Array.from(late.steps,([label])=>label).slice(-3),['开始服务','发现雷达','迁移']);
+  }
+});
 test('intro comparisons agree with the selected example and its units',()=>{
   const results=id=>Array.from(primers[id].choices,(_,i)=>primers[id].show(i).result);
   assert.deepEqual(results('ofdma'),['3 轮发给 3 台','1 轮发给 3 台']);
-  assert.deepEqual(results('twt'),['马上收取','消息等 1 格','消息等 3 格']);
+  assert.deepEqual(results('twt'),['每四格醒，多等 2 格','每四格醒，多等 2 格','两种计划都在第 5 格收']);
   assert.deepEqual(results('roam'),['中断 100 毫秒','中断 64 毫秒']);
   assert.deepEqual(results('ftm'),['约 3 米','约 6 米']);
   assert.deepEqual(results('mcs'),['优先用高档','优先用低档']);

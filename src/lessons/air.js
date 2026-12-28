@@ -12,6 +12,13 @@ function linkBudget(tx,rx,loss,threshold) {
   const down=tx-loss,up=rx-loss;
   return {down,up,margin:Math.min(down,up)-threshold};
 }
+// One payload per copy. The extra 50 µs models the per-recipient reply and overhead.
+function multicastPlan(mode,members) {
+  const single=mode===2,count=single?members:1,to=mode?members:8;
+  const send=12000/(single?54:6),reply=single?50:0;
+  return {single,count,to,send,reply,total:count*(send+reply)};
+}
+
 const airLessons={
   overlap:{
     basis:'IEEE 802.11 的信道编号用于定位中心频率。图中两个矩形的交集只表示名义带宽重叠，真实干扰还取决于发射频谱和接收滤波。',
@@ -242,6 +249,19 @@ const airLessons={
     wire:true,name:'组播',title:'单播、广播与组播',term:'Unicast / Broadcast / Multicast',tags:'一对多 全网发送 组播转单播 multicast to unicast DTIM',
     intro:'有些消息要交给所有设备，有些只给订阅的一组。路由器可以在空中只发一份，也可以给组里的每台设备单独发，分别等确认。',
     question:'同一段消息，发一次总是更快吗？',options:['全体广播','小组组播','逐个单播'],
+    introScene(i){
+      const rows=this.options.map((label,j)=>{
+        const {single,count,to,send,reply}=multicastPlan(j,this.setting);
+        const parts=single?Array.from({length:count},(_,k)=>[[send,'blue',k+1],[reply,'orange','']]).flat():
+          [[send,'blue','1 份给 '+to+' 台']];
+        return [label,parts,single?'给 '+to+' 台各发一份，每次发送后等确认':'发一份给 '+to+' 台，不逐台确认'];
+      });
+      const chart=durationChart(i,'广播、组播与逐个单播的总用时','μs',rows,
+        [['blue','发送数据'],['orange','确认等开销，每台 50 微秒']]);
+      const {result,reason}=this.run(i,this.setting);
+      return scene('同一条 1500 字节的消息','广播和组播 6 Mbps，单播 54 Mbps',chart,result,
+        i===2?'单播给 3 台就发 3 份，每发一份都等确认。这里单播速率高，三次加起来仍比一次组播快。':i?'组里 3 台共收一份。组播只发一次，但这里传得慢，用时反而比逐个单播长。':reason);
+    },
     more:['一次组播能知道每台都收到了吗？','常规组地址发送不逐台等 ACK。这里逐个单播能换来逐台确认，代价是成员越多，重复发送越多。可靠组播扩展另有机制。'],
     body:'基础设施下行。广播地址全为 FF，组播示例首字节 01 的最低位为 1，单播地址该位为 0。普通组地址传输不按接收者逐一确认。组播转单播是一种实现选择。',
     ask:'改变小组人数，什么时候逐个发更费时？',variable:'发送对象',adjust:'组内人数',range:[1,8,'台'],setting:3,
@@ -249,13 +269,13 @@ const airLessons={
     example:'组播净数据 12000 ÷ 6 = 2000 μs。发给三台的单播时间为 3 × (12000 ÷ 54 + 50) ≈ 816.67 μs。',
     limit:'固定速率只作比较，未计共同前导、争用、节能缓存与重传。广播的交付对象比本例组播更广，不能互换用途。',
     run(i,v){
-      const single=i===2,count=single?v:1,to=i?v:8,t=single?12000/54+50:2000;
+      const {single,count,to,total}=multicastPlan(i,v);
       const frame=['broadcast','group','down'][i];
       return lessonResult('假设每台都听清','每格一台',strip([['接收',Array.from({length:8},(_,j)=>j<to?[j+1,single?'blue':'green']:['–','idle'])],
-        ['确认',Array.from({length:8},(_,j)=>single&&j<v?'✓':['–','idle'])]],'compact'),count+' 次约 '+Math.round(count*t)+' 微秒',
+        ['确认',Array.from({length:8},(_,j)=>single&&j<v?'✓':['–','idle'])]],'compact'),count+' 次约 '+Math.round(total)+' 微秒',
         single?'逐个发，每份传得快，但每台都要占用一次发送和确认时间。':i?'整组共用一份，按例中较低的速度发。组外设备不交付这条组消息。':'全体都是接收对象，路由器不用给每台分别发一遍。',
         [['接收目标',to+' 台'],['空中副本',count+' 份'],['普通 ACK',single?v+' 次':'0 次']],
-        `数据 12,000 bit。${single?v+' × (12000 ÷ 54 + 50)':'12000 ÷ 6'} ≈ ${concise(count*t)} μs。`,[
+        `数据 12,000 bit。${single?v+' × (12000 ÷ 54 + 50)':'12000 ÷ 6'} ≈ ${concise(total)} μs。`,[
           ['看地址','AP → 终端',['全 FF','01 开头','02 开头'][i],'先读地址一的第一个字节，再看最低位。示例报文只用于认地址，短载荷不用于计时。',['data',frame],'ra'],
           ['数发送','AP',count+' 份',single?'每个接收者有一份独立的单播。':'同一空中副本可能由多台接收。'],
           ['查确认','接收方',single?'逐台回复':'无普通 ACK',single?'图示第一台发回的 ACK。可据各次确认判断是否重试。':'无逐台确认不等于所有设备都成功。',single?['ack','ap']:null,'ra']

@@ -64,7 +64,16 @@
 
 72 个技术页在过程层开头提供逐步讲解。首次展开、重置过程和切换过程模式或条件后，从第 01 步开始。手动选择步骤后，收起再展开会保留进度。以 [CSA](index.html#features/csa) 为例，先看「原信道」，再进入「宣布切换」。[桌面预览](preview/trail-csa.png) · [手机预览](preview/trail-csa-mobile.png)
 
-RNR 页的发现过程由主实验「从一个频段发现另一个频段」中的时序图承载，报文解析提供 13/16 B 邻居记录变体。例如在 [MLO 详情页](preview/lesson-mlo.png)点「从建链到链路切换」，可直接查看[每一步的收发方向和判断依据](preview/trail-mlo.png)。附有报文时，点「报文解析」展开本步的关键字段。可以切换条件，也可单独重置，主实验参数保持不变。
+| 对照问题 | 本地演示 |
+| --- | --- |
+| 手机什么时候醒，语音什么时候发？ | [TWT](index.html#features/twt) 把三种唤醒周期排在[同一张时间图](preview/intro-twt.png)上。切换消息在[第 2 格](preview/intro-twt-mobile.png)或[第 4 格](preview/intro-twt-tie-mobile.png)到达，比较哪一格能收。参数实验可以试[第 8 格到达](preview/wake-slots-mobile.png)，收发过程从[请求和应答](preview/twt-agreement-mobile.png)讲起。[R-TWT](index.html#features/rtwt) 把[普通竞争、约好时段和外来干扰](preview/intro-rtwt.png)放在同一条时间轴上。切换预约起点，对照[手机上的截止线](preview/intro-rtwt-mobile.png)看语音能否按时发完。 |
+| 手机先听哪里，怎样少走弯路？ | [PSC](index.html#features/psc) 看[哪一行跳过了 9 号](preview/intro-psc-mobile.png)。[RNR](index.html#features/rnr) 比较[逐个听和直接去 37 号](preview/intro-rnr.png)，再查[逐帧记录](preview/rnr-search.png)。 |
+| 路由器为什么换信道，手机能跟上吗？ | [DFS](index.html#features/dfs) 看[雷达何时出现](preview/intro-dfs.png)，再查[启用前检查](preview/dfs-before-mobile.png)。[CSA](index.html#features/csa) 对照[四种情况下手机能否跟上](preview/csa-early.png)。 |
+| 为什么通话会短暂中断？ | [漫游](index.html#features/roam) 看[邻居名单省下的扫描时间](preview/intro-roam.png)。[UHR](index.html#features/uhr) 看[平均用时相同的两组消息](preview/intro-uhr-mobile.png)，哪一份错过播放时间。 |
+| 发一次总比发三次快吗？ | [组播](index.html#features/multicast) 把[广播、组播和逐个单播](preview/intro-multicast.png)放在同一条时间轴上，逐份计入发送和确认开销。 |
+| 同一部手机回到家，地址会变吗？ | [随机 MAC](index.html#features/privacy) 按[家、公司、下一周期回家](preview/intro-privacy-mobile.png)的顺序比较三种地址策略。 |
+
+在 RNR 页的参数实验中，点选信标和扫描步骤查看手机的判断。例如在 [MLO 详情页](preview/lesson-mlo.png)点「从建链到链路切换」，可直接查看[每一步的收发方向和判断依据](preview/trail-mlo.png)。附有报文时，点「报文解析」展开本步的关键字段。可以切换条件，也可单独重置，主实验参数保持不变。
 
 在 [FILS Discovery](index.html#features/fd) 和 [UPR](index.html#features/upr) 的首屏切换两种广播，比较手机收到消息后要不要等信标。默认示例中，手机从第 37 TU 开始听，第 40 TU 收到第一帧。FD 还要等 60 TU 才能从信标读到完整的安全要求，UPR 在同一份响应里就能查到。[FD 手机预览](preview/intro-fd-mobile.png) · [UPR 手机预览](preview/intro-upr-mobile.png) · [等待时间对照](docs/6ghz-discovery.md)
 
@@ -76,7 +85,7 @@ RNR 页的发现过程由主实验「从一个频段发现另一个频段」中�
 | --- | --- |
 | [6 GHz 发现](index.html#features/rnr) · [测距](index.html#features/ftm) | 从 [13 / 16 B 邻居记录](preview/trail-rnr.png)找到目标 BSS，比较连续广播、单帧和监听遗漏。检查 [FTM 四个时刻](preview/trail-ftm-mobile.png)与间隔读数误差。 |
 | [换频](index.html#features/csa) · [同频复用](index.html#features/acs) · [Multi-RU](index.html#features/mru) | 核对 [CSA、扩展公告和新带宽](preview/trail-csa.png)。改变打孔位图或[按用户统计数据音调](preview/trail-mru-mobile.png)，区分带宽、资源与载荷。 |
-| [队列竞争](index.html#features/csma) · [省电](index.html#features/twt) | 比较[内部碰撞与发送机会](preview/trail-csma.png)。对照 PS-Poll、DTIM 和 [U-APSD 的 EOSP 与 More Data](preview/trail-twt-mobile.png)，再读个体与广播 TWT。 |
+| [队列竞争](index.html#features/csma) · [省电](index.html#features/twt) | 比较[内部碰撞与发送机会](preview/trail-csma.png)。先看个体 TWT 的请求、接受或拒绝，再对照 PS-Poll、DTIM 和 [U-APSD 的 EOSP 与 More Data](preview/trail-twt-mobile.png)。 |
 | [CCK](index.html#features/cck) · [OFDM](index.html#features/ofdm) · [QAM](index.html#features/qam4096) | 从 [输入位推出八码片](preview/trail-cck.png)，查看[频偏与泄漏](preview/trail-ofdm-mobile.png)。固定相位误差，切换阶数看[星座点是否越界](preview/trail-qam4096-mobile.png)。 |
 | [MIMO](index.html#features/mimo) · [GI](index.html#features/gi) · [吞吐量](index.html#features/throughput) | [从两个方程分离两条流](preview/trail-mimo.png)。读 [HE 接收元数据](preview/trail-gi-mobile.png)，复算短包的整符号开销和[上联瓶颈造成的排队](preview/trail-throughput.png)。 |
 | [多接入点协同](index.html#features/mapc) · [UHR](index.html#features/uhr) | 对照[协商成本与并发收益](preview/trail-mapc.png)，检查[慢包丢失后 P99 下降的原因](preview/trail-uhr.png)。两者均为草案背景下的教学模型。 |

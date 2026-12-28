@@ -1,4 +1,19 @@
 // Service agreements, access selection and sensing. All identities are fictional.
+// One slot to send the voice packet. Its deadline is 2 ms after arrival.
+// The first view moves the reservation. The lab changes the slot duration.
+function voiceSchedule(scenario,unit,reserved=2) {
+  const download=scenario===0?4:reserved;
+  const start=download+(scenario===2?1:0);
+  const wait=(start-1)*unit,elapsed=wait+unit;
+  const slots=Array.from({length:5},(_,i)=>
+    i<download?'download':i<start?'interference':i===start?'voice':'idle');
+  return {slots,start,wait,elapsed,onTime:elapsed<=2};
+}
+
+function addressVisits(mode,samePeriod) {
+  return [0,mode?1:0,mode===2&&!samePeriod?2:0];
+}
+
 const serviceLessons={
   uora:{
     basis:'IEEE 802.11ax-2021 第 9.3.1.22 节定义 Trigger 帧格式。这里用 User Info 确认可用资源，再从终端记录核对倒数和选择。',
@@ -29,27 +44,46 @@ const serviceLessons={
     basis:'IEEE 802.11be-2024 扩展了广播 TWT 参数。先核对受限业务信息是否存在和方向是否有效，再解释对应的 TID 位图。',
     application:'先从通告识别受限服务期与有效业务方向，再核对成员协商和数据帧的业务标识。即便匹配，也需要用实际收发时间和截止时间相减，才能判断是否迟到。',
     wire:true,name:'R-TWT',title:'受限目标唤醒时间',term:'Restricted Target Wake Time',tags:'受限TWT 低时延 延迟敏感 TID 服务期 游戏 通话',gen:['be'],
-    intro:'路由器可以提前约好一小段时间，让参加约定的手机把着急的消息送出去。其他支持规则的设备提前收尾，语音就少等一会儿。',
-    question:'下载正忙，语音要等多久？',options:['普通竞争','约好时段','还有外来干扰'],
+    intro:'路由器给手机发语音时，下载可能正占着信道。双方提前约好一段时间，下载就可以先停下来，让语音先发。其他网络仍可能抢先占用信道。',
+    question:'约好从哪一刻给语音让路？',options:['普通竞争','约好时段','外来干扰'],
+    introChoices:['1 毫秒','2 毫秒','3 毫秒'],
+    introScene(i){
+      const schedules=this.options.map((_,scenario)=>voiceSchedule(scenario,1,i+1));
+      const [ordinary,scheduled,blocked]=schedules;
+      const result=scheduled.onTime?(blocked.onTime?'这次有干扰也能按时':'按约发送，刚好赶上'):'三种情况都迟到';
+      const reason=[
+        '语音一到就能发。即使邻居先占了 1 毫秒，语音也刚好能在第 3 毫秒发完。',
+        `下载提前停下，语音少等了 ${ordinary.wait-scheduled.wait} 毫秒。第三行也有预约，但邻居先占了 1 毫秒，语音就迟到了。`,
+        '等到第 3 毫秒才让路，已经到了截止时间。语音还需要 1 毫秒才能发完。'
+      ][i];
+      return scene('语音在 1 毫秒到达，3 毫秒截止','限时 2 毫秒 · 每格 1 毫秒',
+        voiceTimeline(this.options,schedules),result,reason);
+    },
     more:['约好就能保证不卡吗？','其他网络未必配合。消息赶不上约定时段、信道被外来发送占住或需要重传，都可能增加等待。'],
-    body:'Wi-Fi 7 在广播 TWT 参数集上描述受限服务期。适用的设备、成员资格、业务标识和实际接入是不同条件。下面固定语音在第 2 格开始时到达，下载原计划占满前 4 格。',
-    variable:'信道安排',ask:'语音赶上服务期，能否按时发完？',adjust:'每格时间',values:['0.5 ms','1 ms','2 ms'],setting:1,
-    heading:'从时段公告查到实际发送',scope:'每格 1 ms，语音在 1 ms 时到达，需要 1 格，要求在抵达后 2 ms 内结束。带保护的情形假定已获准参与。',refs:['rtwt','eht'],
-    example:'普通竞争从 1 ms 等到 4 ms，5 ms 发完。约定窗口从 2 ms 开始，若可立即使用则 3 ms 发完，刚好满足 2 ms 期限。',
+    body:'普通 TWT 约好手机何时醒来。Wi-Fi 7 的 R-TWT 还可以为指定业务安排受限服务期。这里路由器要把语音发给已加入的手机，另一份下载原本要用 4 格。语音在第 2 格开头到达，需要 1 格发完。',
+    variable:'信道安排',ask:'等待加上发送，能赶上 2 ms 的期限吗？',adjust:'每格时间',values:['0.5 ms','1 ms','2 ms'],setting:1,
+    heading:'从时段公告查到语音发送',scope:'下行语音 · 每格 1 ms。语音在 1 ms 到达，最迟要在 3 ms 发完。若有预约，服务期从 2 ms 开始，假定手机已获准参与。',refs:['rtwt','eht'],
+    example:'从语音到达算起，普通竞争要等 3 ms，再发 1 ms。按约发送只等 1 ms，正好满足 2 ms 的期限。邻居再占用 1 ms 就会迟到。',
     limit:'时格是调度日志，未模拟 EDCA、重传和跨 BSS 协商。独立信标示例展示业务位图，不能用公告推断某台终端已经获得服务。',
     run(i,v){
-      const unit=[.5,1,2][v],start=[4,2,3][i],wait=(start-1)*unit,finish=start*unit;
-      const row=Array.from({length:5},(_,j)=>j===start?'话':i===2&&j===2?['扰','orange']:j<start?['下','blue']:['–','idle']);
-      return lessonResult('下 · 下载　话 · 语音　扰 · 干扰','每格 '+unit+' 毫秒',
+      const unit=[.5,1,2][v];
+      const {slots,start,wait,elapsed,onTime}=voiceSchedule(i,unit);
+      const symbols={download:['下','blue'],interference:['扰','orange'],voice:'话',idle:['–','idle']};
+      const row=slots.map(slot=>symbols[slot]);
+      const result=lessonResult('下 · 下载　话 · 语音　扰 · 干扰','每格 '+unit+' 毫秒',
         strip([['事件',[['','idle'],['到达','orange'],[i?'约定':'–',i?'green':'idle'],['','idle'],['','idle']]],['占用',row]],'compact'),
-        '等 '+wait+' 毫秒',i===0?'下载先用完这段时间，语音只能等。':i===1?'下载提前收尾，语音赶上了约定时段。':'外来发送又占了一格，约好的起点也可能被耽误。',
-        [['发送前等待',wait+' ms'],['到达至结束',finish+' ms'],['2 ms 内',finish<=2?'按时':'迟到']],
-        `到达在第 2 格开头，发送在第 ${start+1} 格开头。等 ${start-1} 格，再发 1 格，共 ${finish} ms。`,[
-          ['看安排','AP → 全部',i?'下行 TID 6':'普通竞争',i?'独立公告的广播 TWT 信息中置有业务信息存在位。下行位图有效，0x40 选中业务标识 6。':'本例没有约定，按已有竞争结果让下载先发送。',i?['restricted']:null,'dlMap'],
-          ['查成员','接入点',i?'假定已获准':'未安排','还要核对协商应答和业务方向。只收到信标不足以证明加入。'],
-          ['看占用','信道记录',start+' ms 开始',i===2?'另一网络的传输延迟了起点。':'记录实际发送起点，再与语音到达时刻相减。',null,'',i===2],
-          ['算时延','语音队列',finish+' ms',finish<=2?'本次满足期限，没有推断下次也满足。':'超过给定期限，需要结合信道占用与调度记录解释。',null,'',finish>2]
+        (onTime?'按时':'迟到')+' · 共 '+elapsed+' 毫秒',i===0?'下载先占用信道，语音排在后面。':i===1?
+          `和普通竞争相比，语音少等了 ${2*unit} 毫秒。剩余的下载数据稍后再发。`:
+          `邻居的发送又占了 ${unit} 毫秒，约好时间也可能迟到。`,
+        [['发送前等待',wait+' ms'],['到达至发完',elapsed+' ms'],['2 ms 内',onTime?'按时':'迟到']],
+        `语音在 ${unit} ms 到达，${start*unit} ms 开始发送，${(start+1)*unit} ms 发完。等待 ${wait} ms + 发送 ${unit} ms = ${elapsed} ms。`,[
+          ['看安排',i?'AP → 全部':'调度记录',i?'下行 TID 6':'普通竞争',i?'看广播 TWT 参数中的受限业务信息。下行位图有效，0x40 选中 TID 6。本例路由器将它用于发往手机的语音。':'本例没有约定，按已有竞争结果由路由器先传下载数据。',i?['restricted']:null,i?'dlMap':''],
+          ...(i?[['查成员','协商记录','假定已获准','还要确认手机已获准参加该服务期。信标只说明有安排，单凭它无法确认成员资格。']]:[]),
+          ['语音到达','AP 的队列',unit+' ms','路由器收到发往手机的语音，开始计算排队时间。此时下载仍在占用信道。'],
+          ['开始发送','AP → 终端',start*unit+' ms',i===2?'下载已收尾，另一个网络又占了一格。':i?'下载先停下来，路由器按约开始发语音。':'等下载这轮传完才开始发语音。',null,'',i===2],
+          ['核对期限','发送记录',elapsed+' ms 用时',onTime?'从到达到发完，满足 2 ms 的期限。':'从到达到发完超过 2 ms。等待和发送都要计入。',null,'',!onTime]
         ]);
+      return {...result,wait,elapsed,onTime};
     }
   },
   dpp:{
@@ -113,6 +147,17 @@ const serviceLessons={
     wire:true,name:'随机 MAC',title:'按网络使用不同地址',term:'Randomized and Changing MAC Addresses',tags:'隐私地址 私有地址 随机地址 MAC随机化 802.11bh 本地管理',
     intro:'同一部手机连到不同网络时，可以用不同的无线地址。再回到原来的网络时，是否沿用之前的地址，取决于手机采用的策略。',
     question:'家里和公司看到的是同一个地址吗？',options:['一直相同','按网络固定','定期更换'],
+    introScene(i){
+      const rows=this.options.map((label,j)=>{
+        const visits=addressVisits(j,this.setting);
+        const cells=visits.map(id=>['ABC'[id],['green','blue','violet'][id]]);
+        return [label,cells,new Set(visits).size+' 个地址'];
+      });
+      const chart=scenarioTable(i,'同一部手机三次接入，字母相同代表发送地址相同',
+        ['地址策略','家','公司','回到家<small>下一周期</small>'],rows);
+      const {result,reason}=this.run(i,this.setting);
+      return scene('同一部手机，三次接入','相同字母表示同一个地址',chart,result,reason);
+    },
     more:['看到三个地址，就说明有三部手机吗？','一部手机可以在不同连接中使用不同地址。地址的本地管理位也不能证明它由随机算法生成，更不能据此识别用户身份。'],
     body:'以三个独立关联请求比较地址选择。首字节低位 I/G 标记单播或组地址，次低位 U/L 标记全局或本地管理。802.11bh 处理变化地址下的操作，具体更换周期由实现决定。',
     ask:'再回到家，原地址还会用吗？',variable:'地址策略',adjust:'第三次回家',values:['换期之后','同一周期'],setting:0,
@@ -120,7 +165,7 @@ const serviceLessons={
     example:'02 的最低两位为 10。按 B0、B1 读，B0 为 0 表示单播，B1 为 1 表示本地管理。按网络固定时，家、公司、家依次为 A、B、A。',
     limit:'三个地址均为合成值。此处只比较关联时使用的地址，不涉及扫描阶段的策略。请求帧无法证明关联成功或解释实现如何生成地址。',
     run(i,v){
-      const ids=[0,i?1:0,i===2&&!v?2:0],count=new Set(ids).size,names=ids.map(j=>'ABC'[j]);
+      const ids=addressVisits(i,v),count=new Set(ids).size,names=ids.map(j=>'ABC'[j]);
       return lessonResult('同一部手机的三次请求','字母代表地址',steps(...['家','公司','回到家'].map((n,j)=>[n,'地址 '+names[j],['green','blue','orange'][ids[j]]])),
         '共用过 '+count+' 个地址',i===0?'三次都用 A，两个网络看到相同的发送地址。':i===2&&!v?'换到下一周期，回家也启用了新地址 C。':i===2?'还在同一周期，回家仍用地址 A。':'每个网络各有一个地址，回家又用回 A。',
         [['访问','3 次'],['不同地址',count+' 个'],['首尾地址',ids[2]?'不同':'相同']],
