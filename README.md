@@ -1,5 +1,9 @@
 # Wi-Fi 演进图鉴
 
+[在线浏览 Wi-Fi 演进图鉴](https://carl-5535.github.io/wifi-atlas/) · [技术图谱](https://carl-5535.github.io/wifi-atlas/#features) · [技术专题](https://carl-5535.github.io/wifi-atlas/#stories) · [场景路径](https://carl-5535.github.io/wifi-atlas/#paths)
+
+推送到 `main` 后，[GitHub Actions](https://github.com/Carl-5535/wifi-atlas/actions/workflows/checks.yml) 会运行模型、报文和浏览器检查。全部通过后，GitHub Pages 自动发布当前版本。检查失败时，线上保留上一次成功发布的版本。
+
 下载并解压完整项目，双击 [index.html](index.html) 即可离线浏览，无需安装依赖或启动服务器。复制站点时，请把 [src/](src/)、[assets/](assets/) 和[原始海报 PDF](The-history-and-future-of-Wi-Fi_po_en_3609-6206-82_v0300.pdf) 与入口文件放在同一目录。只有打开外部参考链接时才需要联网。
 
 [页面架构](#页面架构) · [技术专题](#技术专题) · [交互式技术页](#交互式技术页) · [项目结构](#项目结构) · [继续扩充内容](#继续扩充内容) · [运行检查](#运行检查)
