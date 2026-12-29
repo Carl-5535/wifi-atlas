@@ -363,7 +363,8 @@ const observationNotes={
   ]
 };
 function observationFor(id) {
-  const [name,context,sample,limit,ref]=observationNotes[id];
+  const [name,context,fixed,limit,ref]=observationNotes[id];
+  const sample=extraLessons[id]?.workedExample?.()??fixed;
   const [title,href]=sampleSources[ref]||reading[ref];
   return `<details class="sample-evidence">
     <summary>核对一个实例 <span>${name}</span></summary>

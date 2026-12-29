@@ -10,7 +10,7 @@ const api=runInNewContext(source+'\n({wakeSchedule,neighborSearch,dfsPlans,dfsLa
   {document:{addEventListener(){}},trailKeywords:{},labState:Object.freeze({})});
 const {primers,courseOrder,primerView,primerScene,comparisonFor,topicComparisons,studyPaths,pathSteps,scenarioIds,pathLink}=api;
 
-test('all 89 introductions include a distinct usable drawing, feedback and a boundary',()=>{
+test('all 113 introductions include a distinct usable drawing, feedback and a boundary',()=>{
   assert.deepEqual(new Set(Object.keys(primers)),new Set(courseOrder));
   for(const id of courseOrder) {
     const {intro,question,follow,explain,start,choices,show}=primers[id];
@@ -250,7 +250,7 @@ test('spoken questions suggest scenarios while exact technical terms still win',
   const index=api.searchIndex();
   const hits=term=>api.searchMatches(index,term).map(row=>row[3].split('"')[1]);
   for(const [query,path] of Object.entries({'网速慢':'slow','下载速度慢':'slow','隔墙网速慢':'signal','信号差':'signal','穿墙':'signal','手机耗电':'sleep','连不上':'security','搜不到网络':'discovery','掉线':'roam','断流':'roam','延迟高':'latency','多设备':'users','信道拥堵':'dense','语音优先':'airtime','重发':'packets','同时收发':'links'})){
-    assert.equal(hits(query)[0],'#features/path/'+path,query);
+    assert.equal(hits(query)[0],'#paths/'+path,query);
   }
   for(const [term,id] of Object.entries({'OFDMA':'ofdma','mu mimo':'mu','802.11mc':'ftm','A-MPDU':'ampdu','CSMA/CA':'csma','MCS':'mcs','双频':'dual'})){
     assert.equal(hits(term)[0],'#features/'+id,term);

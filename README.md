@@ -13,8 +13,9 @@
 | 页面 | 直接打开的示例 | 读者可以做什么 |
 | --- | --- | --- |
 | 演进历程 | [从 1997 年开始](index.html#timeline/legacy) | 切换到[规格趋势](preview/trend.png)，点选柱条查看对应年代的设备和技术 |
-| 技术图谱 | [全部技术](index.html#features) | 按 11 个分类浏览 89 个条目，切换紧凑列表，筛选 22 个带信标对照的条目 |
-| 技术专题 | [五个问题](index.html#stories) | 切换条件，沿一条流程看多项机制怎样配合，随时回到单项页核对 |
+| 技术图谱 | [全部技术](index.html#features) | 按 11 个分类浏览 113 个条目，切换紧凑列表，筛选 22 个带信标对照的条目 |
+| 技术专题 | [25 个问题](index.html#stories) | 切换条件，沿一条流程看多项机制怎样配合，随时回到单项页核对 |
+| 场景路径 | [26 个场景](index.html#paths) | 按现象找可能原因，选择一条阅读路径或查看关联专题 |
 | 代际对比 | [Wi-Fi 6 与 Wi-Fi 7](index.html#compare/ax,be) | 选取常用组合、交换位置、对比[峰值和带宽](preview/compare.png)，也可只看差异 |
 | 应用分支 | [物联网](index.html#branches/iot) | 在四种[应用场景](preview/branches.png)中挑选感兴趣的问题，跳转到相关技术页 |
 
@@ -22,7 +23,17 @@
 
 ## 技术专题
 
-[专题目录](preview/stories.png)把一个日常问题拆成几步。换条件从第 01 步看起，也可以直接点步骤。通过「单项原理」进入技术页后，点击「返回专题」会恢复条件和进度。
+[专题目录](preview/stories.png)按五组问题组织。换条件从第 01 步看起，也可以直接点步骤。通过「单项原理」进入技术页后，点击「返回专题」会恢复条件和进度。
+
+| 分类 | 按演示顺序打开 |
+| --- | --- |
+| 发现与连接 | [手机如何连接 Wi-Fi](index.html#stories/connect) · [手机如何发现 6 GHz 网络](index.html#stories/find6) · [连接怎样得到安全保护](index.html#stories/security) · [走到隔壁，通话会断吗](index.html#stories/roam) |
+| 数据与调度 | [一份数据是怎么发送出去的](index.html#stories/send) · [多台手机如何同时上传数据](index.html#stories/upload) · [路由器怎么同时给两台手机发数据](index.html#stories/downlink) · [一批数据出错后怎么恢复](index.html#stories/recover) · [语音为什么通常能先发](index.html#stories/voice) |
+| 信号与速率 | [一串比特怎样变成无线电波](index.html#stories/encode) · [接收端如何还原比特](index.html#stories/receive) · [多一根天线能多送一份吗](index.html#stories/antennas) · [连接速率怎么算出来](index.html#stories/rate) · [连接速率 1201 Mbps，实际为什么跑不到](index.html#stories/speed) |
+| 频谱与可靠性 | [路由器如何选信道和换信道](index.html#stories/channel) · [两个路由器能同时发吗](index.html#stories/reuse) · [两条链路怎样一起工作](index.html#stories/links) · [睡着的手机怎样收消息](index.html#stories/sleep) · [平均延迟很低，为什么还会卡](index.html#stories/delay) · [Mesh 节点怎么把数据转回去](index.html#stories/mesh) |
+| 传输与定位 | [为什么 Wi-Fi 会自动升降速](index.html#stories/adapt) · [320 MHz 中间受干扰怎么办](index.html#stories/holes) · [看得见网络，为什么发不出去](index.html#stories/coverage) · [同一条消息怎么送给一群人](index.html#stories/group) · [Wi-Fi 如何测出手机位置](index.html#stories/locate) |
+
+下面五个专题可以从改变一个条件开始。
 
 | 专题 | 试一试 | 预览 |
 | --- | --- | --- |
@@ -32,11 +43,13 @@
 | [多台手机同时上传](index.html#stories/upload) | 加大甲的队列，让乙漏听触发，看别人能否临时占用空出来的资源 | [资源分配](preview/story-upload.png) |
 | [连接速率与实际吞吐量](index.html#stories/speed) | 让 C 损坏，比较三种打包方式，再用相同条件打开吞吐量页 | [桌面](preview/story-speed.png) · [手机](preview/story-speed-mobile.png) |
 
+从[发送](preview/journey-encode.png)切到[接收](preview/journey-receive-mobile.png)会沿用同一组输入比特。也可以对照[漫游中断](preview/journey-roam.png)、[补发缺帧](preview/journey-recovery.png)、[语音排队](preview/journey-voice.png)、[同频复用](preview/journey-reuse.png)、[多链路](preview/journey-mlo.png)、[省电](preview/journey-sleep-mobile.png)和[测距定位](preview/journey-position.png)的整轮结果。
+
 Wi-Fi 8 的 [NPCA](index.html#stories/research/0)、[DSO](index.html#stories/research/1) 和 [Co-BF](index.html#stories/research/2) 只作草案储备，独立于技术页计数。
 
 ## 交互式技术页
 
-89 个技术页都可以先看一个小例子，共有 217 种演示条件和 38 组概念对照。打开 [OFDMA](index.html#features/ofdma)，切换「轮流发」和「同时发」，看三台手机收到各自的消息需要几轮。点「概念对照」可比较 OFDM、OFDMA、MU-MIMO 和 Multi-RU。图下的追问解释少发几轮为什么不保证更快。
+113 个技术页都可以先看一个小例子，共有 289 种演示条件和 47 组概念对照。打开 [OFDMA](index.html#features/ofdma)，切换「轮流发」和「同时发」，看三台手机收到各自的消息需要几轮。点「概念对照」可比较 OFDM、OFDMA、MU-MIMO 和 Multi-RU。图下的追问解释少发几轮为什么不保证更快。
 
 [桌面首屏](preview/intro-ofdma.png) · [手机首屏](preview/intro-ofdma-mobile.png) · [信号变弱与降档](preview/intro-mcs-mobile.png) · [概念对照](preview/concepts-mobile.png) · [按问题搜索](preview/search-mobile.png)
 
@@ -46,22 +59,24 @@ Wi-Fi 8 的 [NPCA](index.html#stories/research/0)、[DSO](index.html#stories/res
 
 按代际打开 [Wi-Fi 4](index.html#features/gen/n)、[Wi-Fi 5](index.html#features/gen/ac)、[Wi-Fi 6](index.html#features/gen/ax)、[Wi-Fi 6E](index.html#features/gen/axe)、[Wi-Fi 7](index.html#features/gen/be)、[Wi-Fi 8 草案](index.html#features/gen/bn)。目录先列变化，再列沿用和通用机制。筛选 [Wi-Fi 6 的 Beacon 对照](index.html#features/gen/ax/beacon/compact) 后，可进入详情再用面包屑或浏览器后退返回。[查看代际目录](preview/generation.png)
 
-从[技术图谱](index.html#features)选择 18 条场景路径中的任意一条。路径链接、[技术卡片](preview/topic-cards.png)和技术页标题使用相同的[技术图标](preview/topic-icons.png)，切换到紧凑列表时也能看到。从编号链接进入后，面包屑显示路径进度，页底按当前场景切换步骤。返回图谱时保留选择。[查看手机布局](preview/topics-mobile.png)
+从[场景路径](index.html#paths)选择 26 个问题中的任意一个。先看可能原因，再按编号打开对应技术。进入单项页后，面包屑显示路径进度，页底可前后切换，首尾可返回原场景。原有的[图谱路径地址](index.html#features/path/roam)仍可使用。[目录预览](preview/paths.png) · [手机详情](preview/path-roam-mobile.png)
 
 | 从遇到的问题开始 | 直接打开 |
 | --- | --- |
-| 找网络、认证、换接入点 | [发现与接入](index.html#features/path/discovery) · [安全接入](index.html#features/path/security) · [漫游断音](index.html#features/path/roam) |
-| 多台设备和邻居共用信道 | [信道竞争](index.html#features/path/airtime) · [密集部署](index.html#features/path/dense) · [多用户传输](index.html#features/path/users) |
-| 连接速率与应用体验 | [信号变弱](index.html#features/path/signal) · [聚合与重传](index.html#features/path/packets) · [下载慢](index.html#features/path/slow) |
-| 唤醒、并发和延迟 | [待机耗电](index.html#features/path/sleep) · [双频并发](index.html#features/path/links) · [通话卡顿](index.html#features/path/latency) |
-| 看得见网络却连不上、邻居抢信道、加了节点反而慢 | [双向覆盖](index.html#features/path/coverage) · [邻频干扰](index.html#features/path/overlapping) · [中继降速](index.html#features/path/relay) |
-| 数据有错、信号会变、设备怎样加入网络 | [传输出错](index.html#features/path/errors) · [信号变化](index.html#features/path/wave) · [自动入网](index.html#features/path/join) |
+| 找网络、认证、换接入点 | [发现与接入](index.html#paths/discovery) · [安全接入](index.html#paths/security) · [漫游断音](index.html#paths/roam) |
+| 多台设备和邻居共用信道 | [信道竞争](index.html#paths/airtime) · [密集部署](index.html#paths/dense) · [多用户传输](index.html#paths/users) |
+| 连接速率与应用体验 | [信号变弱](index.html#paths/signal) · [聚合与重传](index.html#paths/packets) · [下载慢](index.html#paths/slow) |
+| 唤醒、并发和延迟 | [待机耗电](index.html#paths/sleep) · [双频并发](index.html#paths/links) · [通话卡顿](index.html#paths/latency) |
+| 看得见网络却连不上、邻居抢信道、加了节点反而慢 | [双向覆盖](index.html#paths/coverage) · [邻频干扰](index.html#paths/overlapping) · [中继降速](index.html#paths/relay) |
+| 数据有错、信号会变、设备怎样加入网络 | [传输出错](index.html#paths/errors) · [信号变化](index.html#paths/wave) · [自动入网](index.html#paths/join) |
+| 发现和覆盖 | [找不到 6 GHz](index.html#paths/missing6) · [已连无网](index.html#paths/offline) · [满格仍慢](index.html#paths/full) · [天线增多](index.html#paths/antennas) |
+| 容量和等待 | [单链路忙](index.html#paths/oneband) · [带宽缩水](index.html#paths/narrow) · [消息晚到](index.html#paths/late) · [投屏卡顿](index.html#paths/cast) |
 
 「下载慢」使用同一组无线参数和报文。修改 PHY 后，点计算器的吞吐量链接可继续带入新的速率。
 
 进入带有「保存对照」的页面时，可以记下主实验参数，调整图表后并排查看结果，再用「恢复参数」回到之前的状态。对照只保留在当前页面，重置、刷新或离开页面就会清除。重置参数实验会保留收发步骤、独立报文选择和配套实验进度。带 Beacon 的页面可以直接跳到字段表，表中存在相同项时可以选择「只看差异」。
 
-### 新增的三组技术
+### 从三个现象理解无线传输
 
 | 先看一个现象 | 可以继续比较的技术 |
 | --- | --- |
@@ -76,7 +91,7 @@ Wi-Fi 8 的 [NPCA](index.html#stories/research/0)、[DSO](index.html#stories/res
 - [Mesh](preview/mesh-rate-mobile.png)比较手机这段速率变化后首份和末份消息的到达时间。[组播](preview/multicast-cost.png)看逐个单播的总用时在哪个人数上超过一次组播。
 - [UORA 实验](preview/uora-counter-mobile.png)比较两种初始计数，再用[收发步骤](preview/trail-uora.png)区分触发帧里的分配与手机本地的退避计数。点「报文解析」，在[协议树](preview/packet-uora.png)中核对 AID12 和随机接入块数。
 
-新增 24 项中，13 项附合成报文或接收元数据，另 11 项用频谱、波形、计算或教学日志说明。感知示例比较两次报告中的五个频点。报告缺失时不计算变化，测量设置和实例编号只在日志中配对。
+以上三组 24 项中，13 项附合成报文或接收元数据，另 11 项用频谱、波形、计算或教学日志说明。感知示例比较两次报告中的五个频点。报告缺失时不计算变化，测量设置和实例编号只在日志中配对。
 
 ### 先看现象，再改条件，最后查证据
 
@@ -87,7 +102,7 @@ Wi-Fi 8 的 [NPCA](index.html#stories/research/0)、[DSO](index.html#stories/res
 
 ### 逐步核对一次收发或计算
 
-全部 89 个技术页在过程层开头提供逐步讲解。首次展开、重置过程和切换过程模式或条件后，从第 01 步开始。手动选择步骤后，收起再展开会保留进度。以 [CSA](index.html#features/csa) 为例，先看「原信道」，再进入「宣布切换」。[桌面预览](preview/trail-csa.png) · [手机预览](preview/trail-csa-mobile.png)
+全部 113 个技术页在过程层开头提供逐步讲解。首次展开、重置过程和切换过程模式或条件后，从第 01 步开始。手动选择步骤后，收起再展开会保留进度。以 [CSA](index.html#features/csa) 为例，先看「原信道」，再进入「宣布切换」。[桌面预览](preview/trail-csa.png) · [手机预览](preview/trail-csa-mobile.png)
 
 | 对照问题 | 本地演示 |
 | --- | --- |
@@ -178,9 +193,17 @@ RNR 的参数实验对照两个频段的网名和信道提示，信标表区分�
 
 拖动 [PSC 频块](index.html#features/psc) 或 [FTM 手机距离](index.html#features/ftm) 可连续查看数值变化。[256-QAM](index.html#features/qam256) 支持点选星座图和方向键移动。[漫游](index.html#features/roam) 的路线、信号变化和切换位置是教学示例，实际行为取决于终端策略和环境。
 
-当前共有 11 类、89 项技术。每项都有独立地址，可直接在浏览器收藏或分享。示意图根据本地选择即时更新，不读取真实网络数据。
+当前共有 11 类、113 项技术。每项都有独立地址，可直接在浏览器收藏或分享。示意图根据本地选择即时更新，不读取真实网络数据。
 
-新加入的单项机制可以分组阅读。
+新增的 24 项单项机制按下面三组阅读。每页都可改变条件，18 页另有固定例帧，例帧与实验参数分开标示。
+
+- 漫游、竞争与空间复用包括 [802.11k](index.html#features/neighbor)、[802.11v](index.html#features/btm)、[802.11r](index.html#features/ft)、[PMKSA](index.html#features/pmksa)、[EDCA](index.html#features/edca)、[TXOP](index.html#features/txop)、[BSS Coloring](index.html#features/color)、[OBSS_PD](index.html#features/obss)。
+- 省电、调度与链路包括 [TIM / DTIM](index.html#features/tim)、[U-APSD](index.html#features/uapsd)、[Trigger Frame](index.html#features/trigger)、[Sounding](index.html#features/sounding)、[Puncturing](index.html#features/puncture)、[EMLSR](index.html#features/emlsr)、[TID Mapping](index.html#features/tidmap)、[Rate Control](index.html#features/autorate)。
+- 交付、安全与测距包括 [PS-Poll](index.html#features/pspoll)、[ADDBA / DELBA](index.html#features/addba)、[802.1X](index.html#features/dot1x)、[OWE](index.html#features/owe)、[四次握手](index.html#features/fourway)、[GCR](index.html#features/gcr)、[802.11az](index.html#features/ranging)、[802.11ba](index.html#features/wur)。
+
+[EDCA 手机预览](preview/edca-mobile.png) · [OBSS_PD 实验](preview/obss-lab.png)
+
+还可以按以下方向了解相关机制。
 
 - 天线、信号与频谱包括 [Beamforming](index.html#features/beam)、[SMPS](index.html#features/smps)、[CFO](index.html#features/cfo)、[交织](index.html#features/interleave)、[EHT DUP](index.html#features/ehtdup) 和 [AFC](index.html#features/afc)。
 - 接入和调度包括 [CCA / NAV](index.html#features/cca)、[BSR / BSRP](index.html#features/bsr)、[上行功率控制](index.html#features/ulpower)、[FILS Authentication](index.html#features/fils) 和 [QoS 映射](index.html#features/qosmap)。
@@ -288,7 +311,7 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 | 时间轴、技术分组、正文和观察依据 | [src/content/](src/content/) | [data.js](src/content/data.js) · [topics.js](src/content/topics.js) · [observations.js](src/content/observations.js) |
 | 代际和场景筛选、技术卡片、详情布局 | [src/pages/](src/pages/) | [catalog.js](src/pages/catalog.js) · [explore.js](src/pages/explore.js) · [learn.js](src/pages/learn.js) · [learn.css](src/pages/learn.css) |
 | 分层演示、参数实验与过程 | [src/lessons/](src/lessons/) | [覆盖与交付](src/lessons/air.js) · [信号与编码](src/lessons/signals.js) · [接入与感知](src/lessons/services.js) · [模型与参数](src/lessons/engine.js) · [示例报文](src/frames/lesson-packets.js) · [测试](tests/lessons.test.cjs) |
-| 独立机制与技术专题 | [src/lessons/](src/lessons/) · [src/pages/](src/pages/) | [16 项机制](src/lessons/mechanisms.js) · [专题模型与页面](src/pages/stories.js) · [专题样式](src/pages/stories.css) |
+| 独立机制与技术专题 | [src/lessons/](src/lessons/) · [src/pages/](src/pages/) | [16 项机制](src/lessons/mechanisms.js) · [24 项机制](src/lessons/foundations.js) · [场景路径](src/pages/paths.js) · [专题分组与模型](src/pages/journeys.js) · [专题交互与页面](src/pages/stories.js) · [专题样式](src/pages/stories.css) |
 | 简明演示、概念对照与日常问法 | [src/content/](src/content/) · [src/pages/](src/pages/) | [示例数据](src/content/primers.js) · [交互](src/pages/primer.js) · [样式](src/pages/primer.css) · [搜索](src/pages/search.js) · [测试](tests/primers.test.cjs) |
 | 主实验、参数对照、信标差异 | [src/labs/](src/labs/) | [labs.js](src/labs/labs.js) · [studio.js](src/labs/studio.js) · [beacon.js](src/labs/beacon.js) |
 | 场景配套实验 | [src/cases/](src/cases/) | [case-models.js](src/cases/case-models.js) 计算，[case-view.js](src/cases/case-view.js) 绘制，[cases.css](src/cases/cases.css) 控制布局 |

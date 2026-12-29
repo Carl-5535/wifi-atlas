@@ -4,7 +4,7 @@ const {runInNewContext}=require('node:vm');
 const {readScripts,lessonFiles}=require('./site-files.cjs');
 const source=readScripts(
   'site/icons','content/data',...lessonFiles,'content/topics','labs/beacon','pages/explore','pages/catalog',
-  'labs/rate','labs/aggregation','labs/labs','content/observations'
+  'labs/rate','labs/aggregation','labs/labs','content/observations','pages/primer'
 );
 const {stageTopics,spectrumPlan,generationKeys,generationGroups,catalogHash,readCatalog,catalogIds,courseOrder,beaconTopics,
   studyPaths,scenarioIds,features,chapters,searchRoutes,pathContent,aggregationState,trafficLink,linkKey,pscChannels,pscPlace}=runInNewContext(
@@ -70,7 +70,7 @@ test('catalog filters and compact mode survive serialization for generation, top
   assert.equal(readCatalog('#features/path/bad').path,0);
   assert.equal(scenarioIds.length,studyPaths.length);
   for(const [, , ,ids] of studyPaths) for(const id of ids) assert.ok(chapters[id],id);
-  for(const item of searchRoutes()) assert.match(item[3],/^href="#features\/(gen|path)\//);
+  for(const item of searchRoutes()) assert.match(item[3],/^href="#(features\/gen|paths)\//);
 });
 test('5 GHz bonding examples and overlapping 6 GHz plans use separate grids',()=>{
   for (const [id,first,center,mhz,blocks] of [['bond',36,38,5190,4],['wide',36,50,5250,1],['psc',1,7,5985,14],['bw320',1,31,6105,6]]) {
@@ -111,7 +111,8 @@ test('each use case links to its canonical worked examples, including security a
   assert.deepEqual(new Set(Object.keys(trailIndex)),new Set(courseOrder));
   const expected={discovery:'bss',airtime:'csma',dense:'acs',signal:'mcs',users:'ofdma',sleep:'twt',
     roam:'roam',security:'rsn',links:'mlo',latency:'uhr',slow:'throughput',packets:'ampdu',
-    coverage:'budget',overlapping:'overlap',relay:'mesh',errors:'fec',wave:'sensing',join:'dpp'};
+    coverage:'budget',overlapping:'overlap',relay:'mesh',errors:'fec',wave:'sensing',join:'dpp',
+    missing6:'psc',offline:'bss',full:'cca',oneband:'emlsr',narrow:'puncture',late:'tim',cast:'direct',antennas:'mimo'};
   assert.deepEqual(new Set(scenarioIds),new Set(Object.keys(expected)));
   for(const [name,lesson] of Object.entries(expected)){
     const index=scenarioIds.indexOf(name);

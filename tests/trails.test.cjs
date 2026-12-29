@@ -48,7 +48,7 @@ test('a single 6 GHz UPR supplies the same access details as the later Beacon in
   }
 });
 test('walkthrough branches render all field offsets including partial frames and missing replies',()=>{
-  assert.equal(Object.keys(trailIndex).length,89);
+  assert.equal(Object.keys(trailIndex).length,113);
   for(const [id,[,build]] of Object.entries(trailIndex)){
     const initial=trailModel(id);
     assert.equal(initial.active,initial.steps[0],id);

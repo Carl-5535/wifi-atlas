@@ -10,14 +10,16 @@ async function checkStories(page,touch=false){
   const press=selector=>page.locator(selector).first()[touch?'tap':'click']();
   const chosen=()=>page.locator('.story-steps [aria-pressed=true]').getAttribute('data-story');
   await page.goto(url+'#stories');
-  assert.equal(await page.locator('.story-cards a').count(),5);
-  for(const id of ['connect','find6','send','upload','speed']){
+  assert.equal(await page.locator('.story-cards a').count(),25);
+  const stories=await page.evaluate(()=>storyDefs.map(d=>d.id));
+  for(const id of stories){
     await press('.story-cards [href="#stories/'+id+'"]');
     await page.waitForSelector('.story-stage');
     assert.equal(await chosen(),'go-0');
     await press('[data-story="next"]');
     assert.equal(await chosen(),'go-1');
-    await press('[data-story="pick-0-1"]');
+    const column=await page.locator('[data-story="pick-0-1"]').getAttribute('aria-pressed')==='true'?0:1;
+    await press('[data-story="pick-0-'+column+'"]');
     assert.equal(await chosen(),'go-0');
     await press('[data-story="go-2"]');
     const href=page.url();
@@ -29,6 +31,12 @@ async function checkStories(page,touch=false){
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await press('.story-back a');
   }
+  await page.goto(url+'#paths');
+  await press('.path-cards a[href="#paths/roam"]');
+  await press('.path-feature a[href="#features/neighbor"]');
+  await press('.crumbs a[href="#paths/roam"]');
+  await page.waitForSelector('.path-feature');
+  await press('nav a[href="#stories"]');
   await press('.story-drafts a');
   await page.waitForSelector('.story-page>h1');
   assert.match(await page.locator('.story-page>h1').innerText(),/NPCA/);
@@ -601,6 +609,8 @@ async function check() {
       },targets);
       assert.deepEqual(issues,[],JSON.stringify([width,issues.slice(0,4)]));
     }
+    // Reset the document after the synchronous route stress test.
+    await page.reload();
     for (const width of [390,1366]) {
       await page.setViewportSize({width,height:940});
       // The numbered route must stay intact across chapter boundaries, even at
@@ -645,7 +655,8 @@ async function check() {
       await find('.search-field input').fill('隔墙网速慢');
       await page.keyboard.press('Enter');
       await ready('.path-links a[href="#features/mcs"]');
-      assert.equal(page.url(),url+'#features/path/signal');
+      assert.equal(page.url(),url+'#paths/signal');
+      await open('/path/signal','.topic-card');
       await click('.topic-card[href="#features/mcs"]');
       await ready('[data-lesson=mcs]');
       assert.doesNotMatch(await find('.crumbs span').innerText(),/路径/);
@@ -653,7 +664,7 @@ async function check() {
       await click('.search-hints button');
       await page.keyboard.press('Enter');
       await ready('.path-links');
-      assert.equal(page.url(),url+'#features/path/slow');
+      assert.equal(page.url(),url+'#paths/slow');
       await click('.path-links a');
       await ready('[data-lesson=phy]');
       await expand('.experiment-level');
@@ -1101,10 +1112,11 @@ async function check() {
     await mobile.locator('.lesson-nav a').last().tap();
     await mobile.locator('[data-lesson=ampdu] .lesson-nav a').last().tap();
     await mobile.locator('.path-links').waitFor();
-    assert.equal(mobile.url(),url+'#features/path/slow');
+    assert.equal(mobile.url(),url+'#paths/slow');
     await mobile.goto(url+'#features');
     await mobile.locator('.ftm-card strong svg').tap();
     await mobile.locator('[data-lesson=ftm] .crumbs a').first().tap();
+    await mobile.locator('.path-quick>summary').tap();
     await mobile.getByRole('button',{name:'待机耗电',exact:true}).tap();
     await mobile.locator('.path-links a').first().tap();
     await mobile.locator('[data-lesson=twt] [data-brief="2"]').tap();

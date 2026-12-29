@@ -13,7 +13,8 @@ const groups=[
   'overlap budget pathloss interference fairness mesh retry macaddr multicast tsf',
   'preamble equalizer fec stbc dcm evm fading csi',
   'uora rtwt dpp passpoint privacy sensing',
-  'beam cca bsr ulpower fcs reorder fils qosmap smps hwmp cfo interleave ehtdup afc direct aware'
+  'beam cca bsr ulpower fcs reorder fils qosmap smps hwmp cfo interleave ehtdup afc direct aware',
+  'neighbor btm ft pmksa edca txop color obss tim uapsd trigger sounding puncture emlsr tidmap autorate pspoll addba dot1x owe fourway gcr ranging wur'
 ];
 const ids=groups.flatMap(s=>s.split(' '));
 const run=(id,i,v=extraLessons[id].setting,j)=>extraLessons[id].run(i,v,j);
@@ -21,11 +22,11 @@ const vals=(...args)=>Array.from(run(...args).stats,([,v])=>v);
 const frame=(id,condition,index)=>trailModel(id,{condition}).steps[index].frame;
 const bytes=(id,condition,index)=>Buffer.from(frame(id,condition,index).bytes);
 test('all three stages have distinct pages, visible experiment results, process and standards',()=>{
-  assert.equal(courseOrder.length,89);
-  assert.equal(new Set(courseOrder).size,89);
+  assert.equal(courseOrder.length,113);
+  assert.equal(new Set(courseOrder).size,113);
   assert.deepEqual(new Set(Object.keys(extraLessons)),new Set(ids));
-  assert.equal(studyPaths.length,18);
-  assert.equal(topicComparisons.length,38);
+  assert.equal(studyPaths.length,26);
+  assert.equal(topicComparisons.length,47);
   assert.equal(beaconTopics.size,22);
   for(const id of ids){
     const p=extraLessons[id];
@@ -99,7 +100,7 @@ test('search recognizes all new names, aliases, everyday questions and technical
   for(const [phrase,key] of Object.entries({
     '看到网络但发不出去':'coverage','1、6、11':'overlapping','Mesh 变慢':'relay','传输出错':'errors',
     '有人经过':'wave','自动入网':'join','怎么扫码配网':'join','地址变了':'join'
-  }))assert.equal(best(phrase),'#features/path/'+key,phrase);
+  }))assert.equal(best(phrase),'#paths/'+key,phrase);
   for(const [term,id] of Object.entries({'扫码配网':'dpp','BCC':'fec','LDPC':'fec','R-TWT':'rtwt','OBO':'uora','Hotspot 2.0':'passpoint','Wi-Fi Sensing':'sensing','802.11bf':'sensing','802.11bh':'privacy'})){
     assert.equal(best(term),'#features/'+id,term);
   }

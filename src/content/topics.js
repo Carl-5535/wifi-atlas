@@ -1,16 +1,16 @@
 // 学习目录按机制组织，时间轴继续保留每代的代表性技术。
 const syllabus = [
   ['discovery','6 GHz 发现','waves','终端去哪里找网络，在哪里收到线索？',['psc','rnr','fd','upr']],
-  ['location','定位与感知','locate','信号可以测量距离，也可以反映周围环境的变化。',['ftm','sensing']],
-  ['spectrum','信道与频谱','bandwidth','接入点可以根据干扰情况选择信道，换信道前可通过 CSA 通知终端。',['band6','bw320','dfs','csa','acs','band5','dual','bond','wide','overlap','interference','afc']],
-  ['access','网络与接入','home','从网络名称、速率集到终端接入和切换。',['bss','mbssid','legacy','compat','cca','csma','rts','roam','tsf','mesh','hwmp','fils','direct','aware']],
-  ['security','安全与认证','shield','区分身份认证、数据保护与管理帧保护。',['wpa2','wpa3','rsn','pmf','dpp','passpoint','privacy']],
-  ['spatial','天线与链路','layers','对照单链路、多链路和多条空间流。',['mlo','siso','mimo','mu','uhr','stbc','beam','smps']],
-  ['resource','多用户调度','chip','设备如何分享频率、空间和时间？',['ofdma','mru','twt','mapc','fairness','uora','rtwt','bsr','ulpower','qosmap']],
+  ['location','定位与感知','locate','信号可以测量距离，也可以反映周围环境的变化。',['ftm','sensing','ranging']],
+  ['spectrum','信道与频谱','bandwidth','接入点可以根据干扰情况选择信道，换信道前可通过 CSA 通知终端。',['band6','bw320','dfs','csa','acs','band5','dual','bond','wide','overlap','interference','afc','color','obss','puncture']],
+  ['access','网络与接入','home','从网络名称、速率集到终端接入和切换。',['bss','mbssid','legacy','compat','cca','csma','rts','roam','tsf','mesh','hwmp','fils','direct','aware','neighbor','btm','ft']],
+  ['security','安全与认证','shield','区分身份认证、数据保护与管理帧保护。',['wpa2','wpa3','rsn','pmf','dpp','passpoint','privacy','pmksa','dot1x','owe','fourway']],
+  ['spatial','天线与链路','layers','对照单链路、多链路和多条空间流。',['mlo','siso','mimo','mu','uhr','stbc','beam','smps','sounding','emlsr','tidmap']],
+  ['resource','多用户调度','chip','设备如何分享频率、空间和时间？',['ofdma','mru','twt','mapc','fairness','uora','rtwt','bsr','ulpower','qosmap','edca','txop','trigger','tim','pspoll','uapsd','wur']],
   ['modulation','调制与编码','grid','观察扩频、子载波和星座图怎样承载比特。',['dsss','cck','ofdm','qam64','qam256','qam1024','qam4096','fec','dcm','evm','interleave','ehtdup']],
   ['propagation','信号与传播','pulse','信号在路上怎样变化，接收机怎样还原它？',['budget','pathloss','fading','preamble','csi','equalizer','cfo']],
-  ['delivery','帧与交付','layers','看地址、确认与收件人，追踪一份消息的去向。',['macaddr','retry','multicast','fcs','reorder']],
-  ['rate','速率与吞吐量','speed','固定物理层速率，对照聚合、确认和重传分别占用多少时间。',['mcs','gi','nss','phy','amsdu','ampdu','blockack','throughput']]
+  ['delivery','帧与交付','layers','看地址、确认与收件人，追踪一份消息的去向。',['macaddr','retry','multicast','fcs','reorder','gcr','addba']],
+  ['rate','速率与吞吐量','speed','固定物理层速率，对照聚合、确认和重传分别占用多少时间。',['mcs','gi','nss','phy','amsdu','ampdu','blockack','throughput','autorate']]
 ];
 
 // 简称、标题、原理、读图提示、关联的时间轴节点、检索别名

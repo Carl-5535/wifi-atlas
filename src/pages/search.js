@@ -1,6 +1,14 @@
 // Common questions lead to an existing path and a few concrete mechanisms.
 // These patterns suggest reading, not a diagnosis of a network.
 const everydayQuestions=[
+  ['missing6',/6g.*(搜不到|看不到|找不到)|(搜不到|看不到|找不到).*6g/,['band6','rnr','psc','fd','upr','rsn']],
+  ['offline',/无互联网|没网|无法上网|不能上网|无网|没.*网络.*连接|连.*没有网络/,['bss','rsn','dot1x','owe','fourway','retry']],
+  ['full',/满格.*慢|慢.*满格/,['cca','interference','retry','autorate','throughput']],
+  ['oneband',/(wifi7|多链路|mlo).*(只有|没有|没用|一条|单链|没同时)/,['dual','mlo','tidmap','emlsr']],
+  ['narrow',/320.*(只|部分|缩|没|窄|降)/,['bw320','bond','puncture','mru']],
+  ['late',/(消息|通知|待机).*(慢|延迟|迟到|晚到)/,['tim','pspoll','uapsd','twt','wur']],
+  ['cast',/投屏|无线显示/,['direct','multicast','gcr','qosmap','edca','retry']],
+  ['antennas',/天线.*(翻倍|速度|增加|增多|没|多)|加.*天线/,['mimo','nss','sounding','csi','beam','stbc']],
   ['coverage',/双向覆盖|能连上.*不能传|上传慢|隔墙.*上行|发不出去|看得见.*连不上|看得到.*连不上|能搜到.*连不上|隔墙.*连不上|穿墙衰减|发射功率|手机回不去|上行弱|几堵墙/,['budget','pathloss','fading']],
   ['overlapping',/邻频|信道重叠|邻居.*干扰|信道.*互相|1[,，、]?6[,，、]?11/,['overlap','interference','acs']],
   ['relay',/中继|加了.*节点|回程|转发.*慢|组网.*慢|mesh.*慢|慢设备|拖累|拖慢/,['mesh','fairness','macaddr','multicast']],
@@ -29,6 +37,7 @@ function searchIndex() {
     ...courseOrder.map(id=>[features[id][2],features[id][0],features[id][1]+(caseIndex[id]?' · '+caseIndex[id][1]:''),`href="#features/${id}" data-dismiss`,
       [id,protocolTopics[id]?.[5],caseIndex[id]?.[2],trailKeywords[id],observationNotes[id][0],beaconTopics.has(id)?'Beacon 信标':'',primers[id].question,primers[id].intro].join(' '),[id,features[id][1],extraLessons[id]?.term].filter(Boolean)]),
     ...searchRoutes(),
+    ['场景路径','场景路径','按实际问题查找技术和专题','href="#paths" data-dismiss','使用场景',['场景路径']],
     ...(typeof storySearch==='function'?storySearch():[]),
     ...branches.map(b=>['应用分支',b.name,b.rows?.map(r=>r[0]).join(' · ')||b.headline,`href="#branches/${b.id}" data-dismiss`,b.rows?.flat().join(' ')||''])
   ];
@@ -39,7 +48,10 @@ function searchMatches(index,query) {
   const suggestions=new Set();
   for (const [path,re,ids] of everydayQuestions) {
     if(!re.test(term)) continue;
-    suggestions.add('#features/path/'+path);
+    suggestions.add('#paths/'+path);
+    if(typeof storyDefs!=='undefined')for(const def of storyDefs){
+      if(def.paths.includes(path))suggestions.add('#stories/'+def.id);
+    }
     ids.forEach(id=>suggestions.add('#features/'+id));
   }
   const ranked=Array.from(suggestions);

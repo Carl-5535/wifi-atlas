@@ -1,11 +1,11 @@
 // A story links decisions across individual lessons. Each step names the
 // actor, the visible event and the next consequence. No shared lab state.
 const storyDefs=[
-  {id:'connect',title:'手机如何连接 Wi-Fi？',tag:'从发现到传数据',icon:'bss',paths:['join','security'],
+  {id:'connect',title:'手机如何连接 Wi-Fi？',tag:'从发现到传数据',icon:'bss',paths:['join','security','offline'],
     intro:'看到网名之后还要做什么？试着输错口令，对比两种网络各停在哪一步。',
-    subjects:'bss rsn wpa2 wpa3 pmf',controls:[['个人网络','WPA2','WPA3'],['口令','一致','不一致']],model:connectionStory,
+    subjects:'bss rsn wpa2 wpa3 pmf fourway',controls:[['个人网络','WPA2','WPA3'],['口令','一致','不一致']],model:connectionStory,
     note:'以 5 GHz 首次接入为例，双方能力匹配，不使用缓存。终点是无线链路可传受保护的数据，未判断能否访问互联网。'},
-  {id:'find6',title:'手机如何发现 6 GHz 网络？',tag:'从邻居线索到完整信息',icon:'rnr',paths:['discovery'],
+  {id:'find6',title:'手机如何发现 6 GHz 网络？',tag:'从邻居线索到完整信息',icon:'rnr',paths:['discovery','missing6'],
     intro:'找网络有两段等待。先找到对的信道，再等一份说清接入条件的消息。分别改变这两段，看看省在哪里。',
     subjects:'band6 psc rnr fd upr rsn bss',controls:[['找信道','有 RNR','只扫 PSC'],['目标广播','仅信标','FD + 信标','UPR + 信标']],initial:[0,1],model:discoveryStory,
     note:'目标在 CH 37。只扫 PSC 时假设前两条各听 100 TU。为分开观察两段时间，抵达目标均设为其周期内第 37 TU。忽略换台和报文自身时长。'},
@@ -15,8 +15,8 @@ const storyDefs=[
     note:'普通单播、序号 37，先等信道空闲。最多重试一次，假设第二次成功。可选预约本例总能完成。图中格子表示事件顺序，不按耗时缩放。'},
   {id:'upload',title:'多台手机如何同时上传数据？',tag:'从排队量到多用户确认',icon:'ofdma',paths:['users'],
     intro:'甲、乙、丙都想上传。路由器先弄清谁有多少数据，再分配频率，最后逐台确认。试着让其中一台漏听通知。',
-    subjects:'csma bsr ofdma ulpower fcs blockack',controls:[['乙的情况','正常','漏听触发','校验失败'],['甲待发','600 B','1200 B','1800 B']],initial:[0,1],model:uploadStory,
-    note:'三台都成功报告。示例将一个发送机会画成四格等量资源，每格可送 300 B。乙、丙各保留一格，甲最多两格。这是教学调度规则，实际 RU 有规定的规格和组合。'},
+    subjects:'csma bsr ofdma trigger ulpower fcs blockack',controls:[['乙的情况','正常','漏听触发','校验失败'],['甲待发','600 B','1200 B','1800 B'],['乙 / 丙待发（B）','75 / 75','300 / 300','600 / 150'],['每格容量','150 B','300 B','600 B']],initial:[0,1,1,1],model:uploadStory,
+    note:'三台成功报告。示例按 2∶1∶1 分四格频谱，100 μs 可送满一格。轮流每人用全带，另付 30 μs。并行统一付 60 μs，时长按最慢用户对齐。仅比较指定条件，不代表实际 RU 规格。'},
   {id:'speed',title:'连接速率 1201 Mbps，实际为什么跑不到？',tag:'从标称速率到有效载荷',icon:'throughput',paths:['slow'],
     intro:'八份数据（A 到 H）走同一条无线链路。试试一起发、逐份发、出错后补发，找出本轮最花时间的环节。',
     subjects:'phy macaddr csma mcs nss gi amsdu ampdu blockack retry throughput',controls:[['发送方式','逐份发','A-MSDU','A-MPDU'],['首次损坏','无','仅 C','C 和 G']],initial:[2,0],model:speedStory,
@@ -37,7 +37,7 @@ function connectionStory(sae,bad){
   ];
   if(!sae||!bad)list.push(
     storyStep('关联','双方','交换请求与响应','Association','手机带上选定的能力和安全参数。AP 接受并分配关联标识，数据保护还没有就绪。','bss'),
-    storyStep('握手','双方','确认密钥',bad?'四次握手失败':'四次握手完成',bad?'两端凭据不一致，不能完成握手。已经关联也不能正常传受保护的数据。':'双方通过四次握手确认并安装本次连接所需的密钥。'+(sae?'前面完成的 SAE 不能替代这一步。':''),method,!!bad));
+    storyStep('握手','双方','确认密钥',bad?'四次握手失败':'四次握手完成',bad?'两端凭据不一致，不能完成握手。已经关联也不能正常传受保护的数据。':'双方通过四次握手确认并安装本次连接所需的密钥。'+(sae?'前面完成的 SAE 不能替代这一步。':''),'fourway',!!bad));
   if(!bad)list.push(storyStep('放行','手机','路由器','受保护的数据','现在可以在这条无线链路上传数据。后面还可能需要获取网络地址。',method));
   const ok=['通过','ok'],skip=['未到','skip'],stop=['停止','bad'];
   return {list,figure:storyMatrix(['个人网络','认证','关联','握手','数据'],[
@@ -57,37 +57,37 @@ function discoveryStory(scan,mode){
     const d=discoverySchedule('fd',{mode:j});
     return [name,[[search,'extra'],[d.next-arrival,'gain'],[d.ready-d.next,'cost']],search+d.ready-arrival+' TU'];
   });
-  return {list,figure:measuredRows(rows,263,mode),caption:'蓝色找信道，绿色等第一帧，橙色等补充信标。FD 先给线索，UPR 在本例中一次给齐。1 TU = 1.024 ms。',
+  return {list,figure:ticks([['低频',scan?['无提示','·','·']:['RNR','·','·']],['6 GHz',scan?['5','21','37']:['·','·','37']]])+measuredRows(rows,263,mode),caption:'蓝色找信道，绿色等第一帧，橙色等补充信标。FD 先给线索，UPR 在本例中一次给齐。1 TU = 1.024 ms。',
     result:'找信道 '+search+' TU + 等齐信息 '+(ready-arrival)+' TU = '+elapsed+' TU（'+concise(elapsed*1.024,3)+' ms）。'};
 }
 function deliveryStory(loss,protect){
   const list=[
     storyStep('进队','应用','手机','普通数据队列','这份数据按普通业务进入发送队列。队列准备好了，还要检查信道。','qosmap'),
     storyStep('听信道','手机','本地核对','侦听空闲，预约结束','先核对能不能听到其他发送，再看已有的 NAV 预约是否结束。两项都空闲才能继续竞争。','cca'),
-    storyStep('倒数','手机','信道','退避 2 → 1 → 0','等待规定的空闲间隔，抽到两个退避时隙。本例中间没有其他人抢先发。','csma')];
+    storyStep('倒数','手机','信道','2 → 1 → 暂停 → 0','等待规定的空闲间隔，抽到两个退避时隙。倒到 1 时别人先发，暂停倒数。信道重新满足空闲间隔后，再倒完剩下的一格。','csma')];
   if(protect)list.push(storyStep('预约','手机','路由器','RTS → CTS','手机先发短请求，路由器回复允许。能听懂预约的邻居按时长退让，仍要检查随后到来的数据。','rts'));
   list.push(storyStep('发数据','手机','路由器','序号 37',loss===1?'数据在路上损坏，路由器算出的校验值不一致，丢弃该帧。':'路由器检查通过，首次收到这份数据，向上交付一次。','fcs',loss===1),
     storyStep('等确认','路由器','手机',['ACK 到达','没有 ACK','ACK 丢失'][loss],['收到确认，发送方可以结束本次交换。','坏帧没有被确认。手机只知道等到了超时。','路由器已经交付并发出确认，手机没听到，同样只看到超时。'][loss],'retry',!!loss));
   if(loss)list.push(storyStep('再发','手机','路由器','仍用序号 37','重新竞争'+(protect?'并完成预约':'')+'后重试。'+(loss===2?'路由器认出重复帧，不再交付，仍回复 ACK。':'这次校验通过，路由器首次交付并回复 ACK。')+'本次确认到达。','retry'));
   const rows=['正常','坏帧','丢回复'].map((x,k)=>[x,...(protect?[[ '预约','blue']]:[]),k===1?['坏','bad']:['收','ok'],k?[k===1?'没回':'回丢','bad']:['收到','ok'],k?['再发','blue']:['—','skip'],['1 份','ok']]);
-  return {list,figure:storyMatrix(['首次',...(protect?['保护']:[]),'数据','确认','重试','交付'],rows,loss),
-    caption:'数据损坏时路由器没回，确认丢失时回了却没到。手机两次都只能看到超时。',result:'手机发送 '+(loss?2:1)+' 次，路由器交付 1 次。'+(loss===2?'第二份被识别为重复。':'')};
+  const track=['等','1',['忙','bad'],'等','0',...(protect?['约']:[]),'发',loss?['超','bad']:'回'];
+  const axis=ticks([['首轮',track],...(loss?[['重试',Array(track.length-4).fill('·').concat(['争',protect?'约':'等','发','回'])]]:[])]);
+  return {list,figure:axis+storyMatrix(['首次',...(protect?['保护']:[]),'数据','确认','重试','交付'],rows,loss),
+    caption:'先读首轮，再读重试。忙时冻结退避，约为 RTS/CTS，超为等确认超时。坏帧没回复，确认丢失时回了却没到。',result:'手机发送 '+(loss?2:1)+' 次，路由器交付 1 次。'+(loss===2?'第二份被识别为重复。':'')};
 }
-function uploadStory(issue,load){
-  const bytes=(load+1)*600,grant=Math.min(bytes,600),delivered=grant+(issue?0:300)+300,pending=bytes+600-delivered;
+function uploadStory(issue,load,other=1,capacity=1){
+  const round=uploadRound(issue,load,other,capacity);
+  const {bytes,b,c,grant,ok,third,size}=round;
   const list=[
     storyStep('争用','路由器','信道','取得发送机会','AP 先竞争信道。赢得机会后，才安排接下来的上行交换。','csma'),
     storyStep('询问','路由器','三台手机','BSRP Trigger','AP 先问大家各有多少数据。这里分配的是回复排队情况的机会。','bsr'),
-    storyStep('上报','三台手机','路由器',bytes+' / 300 / 300 B','甲、乙、丙分别返回队列信息。报告只表示需求，不代表这些数据已经传完。','bsr'),
-    storyStep('分资源','路由器','调度器','甲两格，乙丙各一格','本例留给甲 600 B，乙丙各 300 B。甲若还有剩余，只能留到下一轮。','ofdma'),
-    storyStep('发通知','路由器',issue===1?'乙':'三台手机','Basic Trigger',issue===1?'乙没有听到这一次数据发送通知，虽然先前报了需求，也不能自行发。':'通知每台手机使用哪些资源、发多久、希望信号到达时多强。','ofdma',issue===1),
+    storyStep('上报','三台手机','路由器',[bytes,b,c].join(' / ')+' B','甲、乙、丙分别返回队列信息。报告只表示需求，不代表这些数据已经传完。','bsr'),
+    storyStep('分资源','路由器','调度器','甲两格，乙丙各一格','上限分别为 '+2*size+'、'+size+'、'+size+' B。超出的部分留到下一轮。','ofdma'),
+    storyStep('发通知','路由器',issue===1?'乙':'三台手机','Basic Trigger',issue===1?'乙没有听到这一次数据发送通知，虽然先前报了需求，也不能自行发。':'通知每台手机使用哪些资源、发多久、希望信号到达时多强。','trigger',issue===1),
     storyStep('调功率','获准的手机','本地估算','目标 −60 dBm','例如甲估计路上损耗 75 dB，要发 15 dBm 才能达到目标。其他手机各自估算。','ulpower'),
     storyStep('并行发',['甲乙丙','甲和丙','乙'][issue],'路由器',issue===2?'乙的数据损坏':'同一时段，不同频率',['三台同时上传，路由器逐份检查。','乙的资源空着，甲不能临时拿走。','乙按时发了，路由器却没有通过这份数据的校验。'][issue],issue===1?'ofdma':'fcs',issue===2),
-    storyStep('确认','路由器','手机','Multi-STA Block ACK','逐台看确认结果。'+(issue?'乙还剩 300 B。':'乙和丙都发完了。')+'甲还剩 '+(bytes-grant)+' B。','blockack')];
-  return {list,figure:storyMatrix(['手机','待发 B','占格','本轮','剩余 B'],[
-    ['甲',[bytes],['••','blue'],['600 B','ok'],[bytes-grant]],['乙',[300],['•','blue'],[issue===1?'未发':issue?'损坏':'300 B',issue?'bad':'ok'],[issue?300:0]],['丙',[300],['•','blue'],['300 B','ok'],[0]]],1)+
-    '<div class="story-ru"><b>甲 · 600 B</b><b class="'+(['','vacant','bad'][issue])+'">'+['乙','空闲','乙受损'][issue]+'</b><b>丙</b></div>',
-    caption:'同一轮的频率分配。每格代表 300 B 发送能力，同一时段内各用各的部分。',result:'一共排队 '+(bytes+600)+' B，本轮交付 '+delivered+' B，剩 '+pending+' B。'};
+    storyStep('确认','路由器','手机','Multi-STA Block ACK','逐台核对确认。甲、乙、丙分别还剩 '+[bytes-grant,b-ok,c-third].join('、')+' B。','blockack')];
+  return {list,figure:round.figure,caption:round.caption,result:round.result};
 }
 function speedStory(mode,damage){
   const state={...trafficDefault,speed:2,mode,loss:[0,4,68][damage],tcp:0};
@@ -106,8 +106,9 @@ function speedStory(mode,damage){
     storyStep('补发','发送端','接收端',damage?m.actual.resent+' B 补发成功':'无需补发',damage?
       (mode===1?'八份共用一个校验，整包重发。':'只重发损坏的 '+(damage===1?'C。':'C 和 G。'))+'出错与补发多花 '+num(m.errorTime)+' μs，最终交付的内容没有增加。':'八份都在首轮送达。试试把 C 损坏，比较每种打包方式需要补多少。','retry'),
     storyStep('算到手','接收端','应用',num(m.app)+' Mbps','每份 512 B 减去 36 B 协议头，八份共 '+m.bits/8+' B。用 '+m.bits+' bit 除以总耗时 '+num(m.time)+' μs 得到应用速率。','throughput')];
-  return {list,figure:measuredRows(models.map((x,j)=>[['逐份发','A-MSDU','A-MPDU'][j],[[x.app,'gain']],num(x.app)+' Mbps']),m.phy.mbps,mode)+budget,
-    caption:'上图用 '+num(m.phy.mbps)+' Mbps 作满格。下图拆开本轮耗时，传数据包含帧头和填充。',result:'本轮用 '+num(m.time)+' μs，应用到手 '+num(m.app)+' Mbps，占标称速率 '+num(m.app/m.phy.mbps*100)+'%。',
+  const ladder=ticks([['阶段',['标称','含接入','含确认','含补发','应用']],['Mbps',[num(m.phy.mbps),...['access','response','retry'].map(key=>num(m.rows.find(r=>r.id===key).rate)),num(m.app)]]]);
+  return {list,figure:measuredRows(models.map((x,j)=>[['逐份发','A-MSDU','A-MPDU'][j],[[x.app,'gain']],num(x.app)+' Mbps']),m.phy.mbps,mode)+budget+ladder,
+    caption:'上图用 '+num(m.phy.mbps)+' Mbps 作满格。彩条拆开耗时，下表逐步加入开销，最后扣除上层协议头。',result:'本轮用 '+num(m.time)+' μs，应用到手 '+num(m.app)+' Mbps，占标称速率 '+num(m.app/m.phy.mbps*100)+'%。',
     link:aggregationHash('throughput',state)};
 }
 // Research notes stay out of courseOrder and the lesson count.
@@ -119,7 +120,7 @@ const storyDrafts=[
 function storySearch(){
   const entry=(group,name,text,id,keys,exact)=>[group,name,text,'href="#stories'+id+'" data-dismiss',keys,exact];
   return [entry('专题','技术专题','看多项技术如何配合','','流程',['技术专题']),
-    ...storyDefs.map(d=>entry('技术专题',d.title,d.tag,'/'+d.id,d.intro+' '+d.controls.flat().join(' ')+' '+d.subjects.split(' ').map(x=>features[x][0]).join(' '),[d.title])),
+    ...storyDefs.map(d=>entry('技术专题',d.title,d.tag,'/'+d.id,d.intro+' '+d.paths.join(' ')+' '+d.controls.flat().join(' ')+' '+d.subjects.split(' ').map(x=>features[x][0]).join(' '),[d.title])),
     ...storyDrafts.map(([key,name,text],i)=>entry('Wi-Fi 8 草案储备',key+' · '+name,text,'/research/'+i,'802.11bn Wi-Fi 8 '+storyDrafts[i][5],[key,name]))];
 }
 function storyLinks(defs){
@@ -129,10 +130,18 @@ function storyLinks(defs){
 function storyRelated(id){return storyLinks(storyDefs.filter(d=>d.subjects.split(' ').includes(id)))}
 function storyPathLink(i){return storyLinks(storyDefs.filter(d=>d.paths.includes(scenarioIds[i])))}
 function storyHub(){
-  return `<header><h1>技术专题</h1><p>选一个问题，换个条件，逐步看手机和路由器怎样配合。</p></header>
-    <div class="story-cards">${storyDefs.map((d,i)=>`<a href="#stories/${d.id}">
-      <span>${icon(d.icon,29)}</span><div><small>${pad(i+1)}　${d.tag}</small><h2>${d.title}</h2><p>${d.intro}</p></div>${icon('right',20)}</a>`).join('')}</div>
-    <section class="story-drafts"><h2>Wi-Fi 8 草案储备</h2>
+  let number=0;
+  const groups=journeyGroups.map(([name,keys],j)=>{
+    const cards=keys.split(' ').map(key=>{
+      const d=storyDefs.find(item=>item.id===key);
+      return `<a href="#stories/${d.id}"><span>${icon(d.icon,27)}</span><div><small>${pad(++number)}　${d.tag}</small><h2>${d.title}</h2><p>${d.intro}</p></div>${icon('right',18)}</a>`;
+    }).join('');
+    return `<section class="journey-group" id="journey-${j}"><h2>${name}</h2><div class="story-cards">${cards}</div></section>`;
+  }).join('');
+  return `<header><h1>技术专题</h1><p>选一个问题，换个条件，逐步看多项技术怎样配合。</p></header>
+    <div class="story-topics">${journeyGroups.map(([name],i)=>'<button data-jump="'+i+'">'+name+'</button>').join('')}<button data-jump="drafts">Wi-Fi 8 储备</button></div>
+    ${groups}
+    <section id="journey-drafts" class="story-drafts"><h2>Wi-Fi 8 草案储备</h2>
       <p>以下三项仍在标准化中，仅介绍研究方向，暂不计入技术图谱。具体条件与流程以正式标准为准。</p>
       <div>${storyDrafts.map(([key,name,text],i)=>`<a href="#stories/research/${i}"><b>${key} · ${name}</b><p>${text}</p></a>`).join('')}</div>
     </section>`;
@@ -153,12 +162,16 @@ function storyState(hash){
   if(id==='research'&&/^[012]$/.test(params))return {draft:Number(params),hash:'#stories/research/'+params};
   const def=storyDefs.find(d=>d.id===id);
   if(!def)return {};
-  const numbers=/^\d-\d-\d$/.test(params)?params.split('-').map(Number):[];
-  const choice=def.controls.map((group,i)=>numbers[i]<group.length-1?numbers[i]:def.initial?.[i]??0);
+  const parts=/^\d-\d-\d(?:-\d-\d)?$/.test(params)?params.split('-').map(Number):[];
+  const numbers=parts.length===def.controls.length+1||parts.length===3?parts:[];
+  const choice=def.controls.map((group,i)=>{
+    const n=numbers[i<2?i:i+1];
+    return n<group.length-1?n:def.initial?.[i]??0;
+  });
   const model=def.model(...choice),index=numbers[2]<model.list.length?numbers[2]:0;
   return {def,model,choice,index,hash:storyHash(def,choice,index)};
 }
-function storyHash(def,choice,index){return '#stories/'+def.id+'/'+choice.join('-')+'-'+index}
+function storyHash(def,choice,index){return '#stories/'+def.id+'/'+[...choice.slice(0,2),index,...choice.slice(2)].join('-')}
 function storyReturn(origin){
   const {hash}=storyState(origin);
   return '<a href="'+(hash||'#stories')+'">'+icon('left',13)+' 返回专题</a>';
@@ -171,8 +184,9 @@ function storyActor(name){
 function storyBody({def,model,choice,index}){
   const {list,figure,result,caption,link}=model,step=list[index];
   const last=index===list.length-1;
-  return `<div class="story-settings">${def.controls.map(([label,...options],i)=>`<div role="group" aria-label="${label}"><b>${label}</b>
+  return `<div class="story-settings" id="journey-controls">${def.controls.map(([label,...options],i)=>`<div role="group" aria-label="${label}"><b>${label}</b>
     ${options.map((value,j)=>`<button data-story="pick-${i}-${j}" aria-pressed="${choice[i]===j}">${value}</button>`).join('')}</div>`).join('')}</div>
+    <button data-jump="result" class="story-result-jump">查看整轮对照 ↓</button>
     <div class="story-grid">
       <section class="story-box">
         <div class="story-steps" role="group" aria-label="流程步骤">${list.map((s,j)=>`<button data-story="go-${j}" aria-pressed="${index===j}"><small>${pad(j+1)}</small>${s.title}</button>`).join('')}</div>
@@ -183,10 +197,11 @@ function storyBody({def,model,choice,index}){
         </div>
         <div class="story-actions"><button data-story="prev" ${index?'':'disabled'}>${icon('left',15)}上一步</button><b>${pad(index+1)} / ${pad(list.length)}</b><button data-story="next">${last?'从头看':'下一步'}${icon('right',15)}</button></div>
       </section>
-      <section class="story-box story-results"><h2>整轮对照</h2>${figure}<p>${caption}</p>
+      <section class="story-box story-results" id="journey-result"><h2>整轮对照</h2>${def.id==='connect'?connectSequence(list,index):''}${figure}<p>${caption}</p>
         <div class="story-total" aria-live="polite">${result}</div>
-        ${link?`<a class="story-more" href="${link}">带着这组条件看耗时明细 ${icon('right',14)}</a>`:''}</section>
-    </div>`;
+        ${link?`<a class="story-more" href="${link}">带着这组条件看耗时明细 ${icon('right',14)}</a>`:''}<button data-jump="controls" class="story-result-jump">↑ 返回条件和步骤</button></section>
+    </div>
+    ${['encode','receive'].includes(def.id)?'<div class="story-links"><a href="#stories/'+(def.id==='encode'?'receive':'encode')+'/'+choice[0]+'-0-0">用相同输入看'+(def.id==='encode'?'接收还原':'发送编码')+' →</a></div>':''}`;
 }
 function storiesPage(){
   const state=storyState(location.hash),{def,draft}=state;
