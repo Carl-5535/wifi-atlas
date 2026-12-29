@@ -1,7 +1,8 @@
 // All three reading levels draw from the same model. The primer and trace
 // use fixed inputs, so exploring either leaves the live experiment untouched.
-const extraLessons={...airLessons,...signalLessons,...serviceLessons};
+const extraLessons={...airLessons,...signalLessons,...serviceLessons,...mechanismLessons};
 const extraRefs={
+  ...mechanismRefs,
   preamble:['MathWorks · 非 HT 前导结构','https://www.mathworks.com/help/wlan/gs/non-ht-ppdu-structure.html'],
   stbc:['MathWorks · 正交空时编码矩阵','https://www.mathworks.com/help/comm/ref/comm.ostbcencoder-system-object.html'],
   radiotap:['Radiotap · HE 字段','https://radiotap.org/fields/HE'],
@@ -222,8 +223,8 @@ function extraLab(p) {
 function lessonProcess(p,condition=p.start??1) {
   const m=p.run(condition,p.setting);
   const coding=p===signalLessons.fec;
-  const sequence=m.trace.map(([label,role,value,note,frame,key,warn])=>trailStep(label,role,value,note,
-    frame?lessonPacket(...frame):null,key,warn));
+  const sequence=m.trace.map(([label,role,value,note,frame,key,warn],index)=>trailStep(label,role,value,note,
+    frame?lessonPacket(...frame):p.packet?.(index)??null,key,warn));
   return {modes:[p.heading],conditions:coding?[]:p.options,condition,scope:p.scope,
     ledger:true,figure:coding?'两份独立的 HE 接收记录':p.ledger??m.result,steps:sequence,calculation:!sequence.some(s=>s.frame),
     result:p.check,limit:p.limit,basis:p.basis,refs:Object.fromEntries(p.refs.map(ref=>extraRefs[ref]))};

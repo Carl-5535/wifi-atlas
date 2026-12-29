@@ -11,5 +11,5 @@ function sourceFiles(){
     .map(file=>'src/'+file.split(sep).join('/'));
 }
 
-const lessonFiles=['lessons/air', 'lessons/signals', 'lessons/services', 'lessons/engine'];
+const lessonFiles=['lessons/air', 'lessons/signals', 'lessons/services', 'lessons/mechanisms', 'lessons/engine'];
 module.exports={lessonFiles,root,readSiteFile,readScripts,sourceFiles};

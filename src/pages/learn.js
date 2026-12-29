@@ -94,6 +94,7 @@ function lesson(id,linked) {
       <div class="lesson-copy"><h2>${icon('book',19)}原理与应用</h2><p>${example}</p>
       ${related.length?`<div class="milestones">相关节点 ${related.map(g=>`<a href="#timeline/${g.id}">${g.name} ${icon('external',13)}</a>`).join('')}</div>`:''}</div>
     </details>
+    ${typeof storyRelated==='function'?storyRelated(id):''}
     ${lessonNavigation(id)}
   </article>`;
 }

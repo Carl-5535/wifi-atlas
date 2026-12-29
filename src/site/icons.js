@@ -11,6 +11,22 @@ function constellationMark(side) {
   }).join('');
 }
 const topicIcons = {
+  beam:motif('M4 5v14m3-12 14-5M7 12h14M7 17l14 5','M11 9q3 3 0 6'),
+  cca:motif('M2 6h9l4 4h7M2 18h4l4-4h12','M9 4v16m7-16v16'),
+  bsr:motif('M4 19V9h4v10m3 0V5h4v14m3 0v-7h3v7','M2 21h20'),
+  ulpower:motif('M3 20V15h4v5m3 0V10h4v10m3 0V4h4v16','M3 9l6-6M3 3h6v6'),
+  fcs:motif('M3 6h18v12H3zM8 6v12','M11 12l3 3 4-6'),
+  reorder:motif('M3 5h6v5H3zM15 14h6v5h-6z','M12 5h9l-3-3M12 19H3l3 3'),
+  fils:motif('M2 7h7m-7 5h5m-5 5h7','M16 2 9 13h5l-1 9 9-13h-6z'),
+  qosmap:motif('M2 6h6m-6 6h10M2 18h14','M14 6h8l-3-3m3 3-3 3'),
+  smps:motif('M6 6v15m12-15v15M2 2q4 7 8 0','M14 2q4 7 8 0m-8 10 8 7'),
+  hwmp:motif('M3 18 12 4l9 14H3Z','M10 4h4v4h-4zM3 16v4m18-4v4'),
+  cfo:motif('M3 12a9 9 0 1 0 9-9M12 3v9h9','M12 12 5 5'),
+  interleave:motif('M3 5h4l10 14h4M3 19h4L17 5h4','M3 12h18'),
+  ehtdup:motif('M2 17h20M3 14l3-9 3 9','M15 14l3-9 3 9'),
+  afc:motif('M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13Z','M9 9l2 2 4-4'),
+  direct:motif('M2 4h6v16H2zM16 4h6v16h-6z','M9 9h6l-2-2m2 8H9l2 2'),
+  aware:motif('M4 12a8 8 0 1 0 8-8v8l7-7','M8 11a4 4 0 0 0 5 5'),
   overlap:motif('M2 18h20M3 15l3-9h5l3 9','M10 15l3-9h5l3 9'),
   interference:motif('M2 18h20M2 12l4-5 4 5 4-5 4 5 4-5','M12 3v8m0 3v1'),
   budget:motif('M2 7h19l-3-3m4 13H3l3 3','M8 11h8m-4-2v4'),

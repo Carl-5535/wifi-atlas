@@ -44,9 +44,9 @@
 .article-note summary{font-size:14px;color:#146e60;cursor:pointer;margin-bottom:8px}
 /* Let the question and its explanation stay together on phones. */
 .catalog .lead-course p{display:block;line-height:1.7;text-wrap:pretty}
-.catalog .path-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(143px,1fr));gap:4px 12px;margin-top:10px}
+.catalog .path-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:4px 12px;margin-top:10px}
 .catalog .path-links a{display:grid;grid-template-columns:auto 1fr auto;gap:0 6px;line-height:1.45;padding:6px 0;align-content:start;justify-items:start}
-.catalog .path-links a b{display:flex;margin:0;font-size:inherit;align-items:center;gap:4px;font-weight:600}
+.catalog .path-links a b{display:flex;white-space:normal;overflow-wrap:anywhere;margin:0;font-size:inherit;align-items:center;gap:4px;font-weight:600}
 .path-links a span{grid-area:2/2;color:var(--muted);font-weight:400;font-size:13px}
 .path-links a>svg{grid-area:1/3}
 .search-hints:not([hidden]){display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}
@@ -61,7 +61,6 @@
  .catalog .path-links{gap:2px 9px}
  .catalog .path-links a{grid-template-columns:auto 1fr;font-size:12px}
  .catalog .path-links a>svg{display:none}
- .catalog .path-links a b{white-space:normal;overflow-wrap:anywhere}
  .catalog .path-links a b svg{width:15px}
 }
 @container(max-width:275px){

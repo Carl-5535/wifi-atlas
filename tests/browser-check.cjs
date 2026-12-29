@@ -6,6 +6,34 @@ const assert=require('node:assert/strict');
 const {checkInventory}=require('./check-sources.cjs');
 const url=pathToFileURL(join(__dirname,'..','index.html')).href;
 
+async function checkStories(page,touch=false){
+  const press=selector=>page.locator(selector).first()[touch?'tap':'click']();
+  const chosen=()=>page.locator('.story-steps [aria-pressed=true]').getAttribute('data-story');
+  await page.goto(url+'#stories');
+  assert.equal(await page.locator('.story-cards a').count(),5);
+  for(const id of ['connect','find6','send','upload','speed']){
+    await press('.story-cards [href="#stories/'+id+'"]');
+    await page.waitForSelector('.story-stage');
+    assert.equal(await chosen(),'go-0');
+    await press('[data-story="next"]');
+    assert.equal(await chosen(),'go-1');
+    await press('[data-story="pick-0-1"]');
+    assert.equal(await chosen(),'go-0');
+    await press('[data-story="go-2"]');
+    const href=page.url();
+    await press('.story-event a');
+    await press('.crumbs a[href^="#stories/"]');
+    await page.waitForSelector('.story-stage');
+    assert.equal(page.url(),href);
+    assert.equal(await chosen(),'go-2');
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await press('.story-back a');
+  }
+  await press('.story-drafts a');
+  await page.waitForSelector('.story-page>h1');
+  assert.match(await page.locator('.story-page>h1').innerText(),/NPCA/);
+}
+
 // Use fixed viewport coordinates: locator.click() can scroll the target back
 // into view and hide a jump between two clicks on the same button.
 async function checkTrailPosition(page,touch=false) {
@@ -402,6 +430,7 @@ async function check() {
       }
       await ready(selector);
     };
+    await checkStories(page);
     await checkCsaStart(page);
     await checkGuidedLessons(page);
     await checkScenarioTables(page);
@@ -1041,6 +1070,7 @@ async function check() {
     const mobile=await browser.newPage({offline:true,isMobile:true,hasTouch:true,reducedMotion:'reduce',viewport:{width:390,height:844}});
     mobile.on('pageerror',e=>errors.push(e.message));
     mobile.setDefaultTimeout(6500);
+    await checkStories(mobile,true);
     await checkCsaStart(mobile,true);
     await checkGuidedLessons(mobile,true);
     await checkScenarioTables(mobile,true);

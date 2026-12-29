@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {runInNewContext}=require('node:vm');
 const {readScripts,lessonFiles}=require('./site-files.cjs');
 const {trailModel,wireTreeModel,wifiCrc}=require('./trail-samples.cjs');
-const source=readScripts('site/icons','content/data',...lessonFiles,'content/topics',
+const source=readScripts('frames/frames','site/icons','content/data',...lessonFiles,'content/topics',
   'labs/labs','labs/rate','labs/aggregation','labs/throughput','labs/multiuser',
   'labs/beacon','content/observations','pages/explore','pages/catalog','pages/primer','content/primers','pages/search');
 const {lessonSettings,extraLessons,trialFigure,linkPlan,dcmObservation,dcmMasks,allocationTrial,courseOrder,primers,studyPaths,searchIndex,searchMatches,catalogIds,beaconTopics,topicComparisons}=
@@ -12,7 +12,8 @@ const {lessonSettings,extraLessons,trialFigure,linkPlan,dcmObservation,dcmMasks,
 const groups=[
   'overlap budget pathloss interference fairness mesh retry macaddr multicast tsf',
   'preamble equalizer fec stbc dcm evm fading csi',
-  'uora rtwt dpp passpoint privacy sensing'
+  'uora rtwt dpp passpoint privacy sensing',
+  'beam cca bsr ulpower fcs reorder fils qosmap smps hwmp cfo interleave ehtdup afc direct aware'
 ];
 const ids=groups.flatMap(s=>s.split(' '));
 const run=(id,i,v=extraLessons[id].setting,j)=>extraLessons[id].run(i,v,j);
@@ -20,11 +21,11 @@ const vals=(...args)=>Array.from(run(...args).stats,([,v])=>v);
 const frame=(id,condition,index)=>trailModel(id,{condition}).steps[index].frame;
 const bytes=(id,condition,index)=>Buffer.from(frame(id,condition,index).bytes);
 test('all three stages have distinct pages, visible experiment results, process and standards',()=>{
-  assert.equal(courseOrder.length,73);
-  assert.equal(new Set(courseOrder).size,73);
+  assert.equal(courseOrder.length,89);
+  assert.equal(new Set(courseOrder).size,89);
   assert.deepEqual(new Set(Object.keys(extraLessons)),new Set(ids));
   assert.equal(studyPaths.length,18);
-  assert.equal(topicComparisons.length,31);
+  assert.equal(topicComparisons.length,38);
   assert.equal(beaconTopics.size,22);
   for(const id of ids){
     const p=extraLessons[id];

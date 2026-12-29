@@ -10,7 +10,7 @@ if (/Mac/.test(navigator.platform)) document.querySelector('kbd').textContent = 
 let page, current = initial, playTimer = null, paused = false;
 let compareIds = ['ax', 'be'];
 let branch = branches[0];
-const pageNames = {timeline: '演进历程', features: '技术图谱', compare: '代际对比', branches: '应用分支'};
+const pageNames = {timeline: '演进历程', features: '技术图谱', stories: '技术专题', compare: '代际对比', branches: '应用分支'};
 const sprite = g => `<span class="device sprite-${g.art}" style="--x:${g.art%3*50}%;--y:${Math.floor(g.art/3)*50}%" aria-hidden="true"></span>`;
 const hotPositions = [
   [[327,175],[474,182],[412,306]], [[319,242],[466,193],[378,309]],
@@ -284,7 +284,7 @@ function searchPanel() {
   filterResults();
 }
 
-const render = {timeline: timelinePage, features: featuresPage, compare: comparePage, branches: branchesPage};
+const render = {timeline: timelinePage, features: featuresPage, stories: storiesPage, compare: comparePage, branches: branchesPage};
 function route() {
   stopCsma();
   stopMu();

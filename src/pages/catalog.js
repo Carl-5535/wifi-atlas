@@ -2,23 +2,23 @@
 // The topic ID and its model stay unique across every route.
 const generationGuide={
   n:{name:'Wi-Fi 4',standard:'802.11n',summary:'一个终端可同时接收多条空间流。合并相邻信道增加带宽，聚合报文分摊每次发送的固定开销。',
-    first:['stbc','mimo','bond','amsdu','ampdu','mcs','nss'],enhanced:['gi','blockack']},
+    first:['beam','smps','stbc','mimo','bond','amsdu','ampdu','mcs','nss'],enhanced:['gi','blockack']},
   ac:{name:'Wi-Fi 5',standard:'802.11ac',summary:'5 GHz 支持 80 MHz、可选 160 MHz 和 256-QAM。下行 MU-MIMO 让 AP 同时向多台终端发送数据。',
-    first:['wide','qam256','mu'],enhanced:['mimo','ampdu','mcs','nss']},
+    first:['wide','qam256','mu'],enhanced:['beam','mimo','ampdu','mcs','nss']},
   ax:{name:'Wi-Fi 6',standard:'802.11ax',summary:'OFDMA 按频率分配资源。MU-MIMO 增加上行方向，AP 也可以同时接收多台终端的数据。TWT 把约定唤醒的机制带到更多网络。',
-    first:['ofdma','qam1024','uora','dcm'],enhanced:['mu','twt','gi','mbssid','mcs']},
+    first:['ofdma','qam1024','uora','dcm','bsr','ulpower'],enhanced:['mu','twt','gi','mbssid','mcs']},
   axe:{name:'Wi-Fi 6E',standard:'802.11ax',summary:'沿用 Wi-Fi 6 的物理层，扩展到 6 GHz。先用 PSC 缩小扫描范围，结合低频段 RNR 和目标信道上的发现帧寻找网络。',
     first:['band6','psc','upr'],enhanced:['rnr','fd','mbssid']},
   be:{name:'Wi-Fi 7',standard:'802.11be',summary:'多链路操作把多条链路纳入同一次连接。320 MHz 扩展带宽，4096-QAM 提高每个符号的比特数，Multi-RU 允许一个用户使用多个资源单元。',
-    first:['mlo','bw320','qam4096','mru','rtwt'],enhanced:['ofdma','mcs','ampdu']},
+    first:['mlo','bw320','qam4096','mru','rtwt','ehtdup'],enhanced:['ofdma','mcs','ampdu']},
   bn:{name:'Wi-Fi 8',standard:'P802.11bn',summary:'研究重点是减少丢包和偶发长延迟。多 AP 协同示例用简化时隙解释思路，具体行为须以正式标准为准。',
     first:['uhr','mapc'],enhanced:[],draft:true}
 };
 const sharedMechanisms=['bss','roam','csma','rts','phy','throughput','ofdm','siso','qam64','acs','dfs','csa','band5','dual','rsn','wpa2','legacy','compat','dsss','cck',
   'budget','pathloss','overlap','interference','fairness','mesh','tsf','retry','macaddr','multicast',
-  'preamble','equalizer','fec','evm','fading','csi'];
+  'preamble','equalizer','fec','evm','fading','csi','cca','fcs','reorder','qosmap','hwmp','cfo','interleave','direct','aware'];
 // Companion amendments and security profiles are not inventions of a PHY generation.
-const companionTopics={n:['pmf'],ac:['ftm','passpoint'],ax:['wpa3','dpp'],be:['privacy','sensing']};
+const companionTopics={n:['pmf'],ac:['ftm','passpoint','fils'],ax:['wpa3','dpp'],axe:['afc'],be:['privacy','sensing']};
 const generationKeys=Object.keys(generationGuide);
 const generationRefs={
   n:['IEEE 802.11n-2009','https://standards.ieee.org/ieee/802.11n/3952/'],
@@ -68,7 +68,7 @@ function catalogHeader(state) {
   const nav=section?'':`<nav class="gen-select" aria-label="按代际查找">${links.map(([id,title])=>
     `<a href="${catalogHash({...state,gen:id,path:0,explicit:false})}" ${id===gen?'aria-current="page"':''}>${title}</a>`).join('')}</nav>`;
   const intro=g?`<section class="gen-intro"><h2>${g.name} · ${g.standard}${g.draft?' · 草案':''}</h2>
-    <p>${g.summary}</p><small>${g.draft?draftNotice:`按相邻代际比较。设备是否支持各项功能需单独核对。 <a target="_blank" rel="noopener noreferrer" href="${generationRefs[gen][1]}">${generationRefs[gen][0]} ${icon('external',13)}</a>`}</small></section>`:section?'':`<section class="lead-course">
+    <p>${g.summary}</p><small>${g.draft?draftNotice:`按相邻代际比较。设备是否支持各项功能需单独核对。 <a target="_blank" rel="noopener noreferrer" href="${generationRefs[gen][1]}">${generationRefs[gen][0]} ${icon('external',13)}</a>`}</small>${gen==='bn'?'<a class="story-more" href="#stories/research/0">查看 Wi-Fi 8 草案储备 →</a>':''}</section>`:section?'':`<section class="lead-course">
     <div class="path-select" role="group" aria-label="选择使用场景">${studyPaths.map(([title],i)=>`<button data-path="${i}" aria-pressed="${i===path}">${icon(scenarioIcons[scenarioIds[i]],17)}${title}</button>`).join('')}</div>
     <div class="path-content" aria-live="polite">${pathContent(path)}</div>
     <div class="lead-art" aria-hidden="true"><span class="device sprite-6" style="--x:0%;--y:100%"></span>${icon('waves',105)}</div>
@@ -122,7 +122,7 @@ document.addEventListener('click',event=>{
   const catalog=a.closest('.catalog');
   const fromPath=!!a.closest('.path-links');
   const path=fromPath?readCatalog(location.hash).path:a.closest('.lesson,.brief-compare')?currentPath:-1;
-  const origin=catalog?catalog.dataset.origin:a.closest('.lesson,.brief-compare')?catalogOrigin:'';
+  const origin=a.closest('.story-page')?location.hash:catalog?catalog.dataset.origin:a.closest('.lesson,.brief-compare')?catalogOrigin:'';
   nextLesson={hash:a.hash,origin:fromPath&&!origin?'#features/path/'+scenarioIds[path]:origin,
     path:studyPaths[path]?.[3].includes(id)?path:-1};
 });
@@ -137,6 +137,7 @@ function enterLesson(id) {
 }
 function catalogReturn() {
   if (!catalogOrigin) return '<a href="#features">技术图谱</a>';
+  if (catalogOrigin.startsWith('#stories/')) return storyReturn(catalogOrigin);
   const {gen,section,path,beacon}=readCatalog(catalogOrigin);
   const title=gen?catalogTitle(gen):section?.[1]||(currentPath>=0?studyPaths[path][0]:'技术图谱');
   return `<a href="${catalogOrigin}">${icon('left',13)} ${title}${beacon?' · Beacon':''}</a>`;

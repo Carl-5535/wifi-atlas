@@ -29,6 +29,7 @@ function searchIndex() {
     ...courseOrder.map(id=>[features[id][2],features[id][0],features[id][1]+(caseIndex[id]?' · '+caseIndex[id][1]:''),`href="#features/${id}" data-dismiss`,
       [id,protocolTopics[id]?.[5],caseIndex[id]?.[2],trailKeywords[id],observationNotes[id][0],beaconTopics.has(id)?'Beacon 信标':'',primers[id].question,primers[id].intro].join(' '),[id,features[id][1],extraLessons[id]?.term].filter(Boolean)]),
     ...searchRoutes(),
+    ...(typeof storySearch==='function'?storySearch():[]),
     ...branches.map(b=>['应用分支',b.name,b.rows?.map(r=>r[0]).join(' · ')||b.headline,`href="#branches/${b.id}" data-dismiss`,b.rows?.flat().join(' ')||''])
   ];
 }

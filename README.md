@@ -2,7 +2,7 @@
 
 下载并解压完整项目，双击 [index.html](index.html) 即可离线浏览，无需安装依赖或启动服务器。复制站点时，请把 [src/](src/)、[assets/](assets/) 和[原始海报 PDF](The-history-and-future-of-Wi-Fi_po_en_3609-6206-82_v0300.pdf) 与入口文件放在同一目录。只有打开外部参考链接时才需要联网。
 
-[页面架构](#页面架构) · [交互式技术页](#交互式技术页) · [项目结构](#项目结构) · [继续扩充内容](#继续扩充内容) · [运行检查](#运行检查)
+[页面架构](#页面架构) · [技术专题](#技术专题) · [交互式技术页](#交互式技术页) · [项目结构](#项目结构) · [继续扩充内容](#继续扩充内容) · [运行检查](#运行检查)
 
 [桌面预览](preview/desktop.png) · [手机预览](preview/mobile.png) · [技术图谱预览](preview/topics.png) · [信标对照预览](preview/beacon.png)
 
@@ -13,15 +13,30 @@
 | 页面 | 直接打开的示例 | 读者可以做什么 |
 | --- | --- | --- |
 | 演进历程 | [从 1997 年开始](index.html#timeline/legacy) | 切换到[规格趋势](preview/trend.png)，点选柱条查看对应年代的设备和技术 |
-| 技术图谱 | [全部技术](index.html#features) | 按 11 个分类浏览 73 个条目，切换紧凑列表，筛选 22 个带信标对照的条目 |
+| 技术图谱 | [全部技术](index.html#features) | 按 11 个分类浏览 89 个条目，切换紧凑列表，筛选 22 个带信标对照的条目 |
+| 技术专题 | [五个问题](index.html#stories) | 切换条件，沿一条流程看多项机制怎样配合，随时回到单项页核对 |
 | 代际对比 | [Wi-Fi 6 与 Wi-Fi 7](index.html#compare/ax,be) | 选取常用组合、交换位置、对比[峰值和带宽](preview/compare.png)，也可只看差异 |
 | 应用分支 | [物联网](index.html#branches/iot) | 在四种[应用场景](preview/branches.png)中挑选感兴趣的问题，跳转到相关技术页 |
 
 首页从 Wi-Fi 7 开始，点击「自动播放」可从 1997 年顺序浏览。在时间轴页面使用左右方向键或在主图上左右滑动可切换年代。按 Ctrl K 或 ⌘ K 搜索，回车打开第一项，Esc 关闭弹窗。
 
+## 技术专题
+
+[专题目录](preview/stories.png)把一个日常问题拆成几步。换条件从第 01 步看起，也可以直接点步骤。通过「单项原理」进入技术页后，点击「返回专题」会恢复条件和进度。
+
+| 专题 | 试一试 | 预览 |
+| --- | --- | --- |
+| [手机如何连接 Wi-Fi](index.html#stories/connect) | 选「不一致」，看 WPA2 与 WPA3 在哪一步停下 | [认证](preview/story-connect.png) |
+| [发现 6 GHz 网络](index.html#stories/find6) | 先改变找信道的方法，再比较提前收到短提示和直接得到完整信息 | [手机](preview/story-find6-mobile.png) |
+| [一份数据怎么发出去](index.html#stories/send) | 比较数据损坏与确认丢失，数清重发和交付次数 | [重试](preview/story-delivery.png) |
+| [多台手机同时上传](index.html#stories/upload) | 加大甲的队列，让乙漏听触发，看别人能否临时占用空出来的资源 | [资源分配](preview/story-upload.png) |
+| [连接速率与实际吞吐量](index.html#stories/speed) | 让 C 损坏，比较三种打包方式，再用相同条件打开吞吐量页 | [桌面](preview/story-speed.png) · [手机](preview/story-speed-mobile.png) |
+
+Wi-Fi 8 的 [NPCA](index.html#stories/research/0)、[DSO](index.html#stories/research/1) 和 [Co-BF](index.html#stories/research/2) 只作草案储备，独立于技术页计数。
+
 ## 交互式技术页
 
-73 个技术页都可以先看一个小例子，共有 166 种演示条件和 31 组概念对照。打开 [OFDMA](index.html#features/ofdma)，切换「轮流发」和「同时发」，看三台手机收到各自的消息需要几轮。点「概念对照」可比较 OFDM、OFDMA、MU-MIMO 和 Multi-RU。图下的追问解释少发几轮为什么不保证更快。
+89 个技术页都可以先看一个小例子，共有 217 种演示条件和 38 组概念对照。打开 [OFDMA](index.html#features/ofdma)，切换「轮流发」和「同时发」，看三台手机收到各自的消息需要几轮。点「概念对照」可比较 OFDM、OFDMA、MU-MIMO 和 Multi-RU。图下的追问解释少发几轮为什么不保证更快。
 
 [桌面首屏](preview/intro-ofdma.png) · [手机首屏](preview/intro-ofdma-mobile.png) · [信号变弱与降档](preview/intro-mcs-mobile.png) · [概念对照](preview/concepts-mobile.png) · [按问题搜索](preview/search-mobile.png)
 
@@ -72,7 +87,7 @@
 
 ### 逐步核对一次收发或计算
 
-全部 73 个技术页在过程层开头提供逐步讲解。首次展开、重置过程和切换过程模式或条件后，从第 01 步开始。手动选择步骤后，收起再展开会保留进度。以 [CSA](index.html#features/csa) 为例，先看「原信道」，再进入「宣布切换」。[桌面预览](preview/trail-csa.png) · [手机预览](preview/trail-csa-mobile.png)
+全部 89 个技术页在过程层开头提供逐步讲解。首次展开、重置过程和切换过程模式或条件后，从第 01 步开始。手动选择步骤后，收起再展开会保留进度。以 [CSA](index.html#features/csa) 为例，先看「原信道」，再进入「宣布切换」。[桌面预览](preview/trail-csa.png) · [手机预览](preview/trail-csa-mobile.png)
 
 | 对照问题 | 本地演示 |
 | --- | --- |
@@ -163,7 +178,15 @@ RNR 的参数实验对照两个频段的网名和信道提示，信标表区分�
 
 拖动 [PSC 频块](index.html#features/psc) 或 [FTM 手机距离](index.html#features/ftm) 可连续查看数值变化。[256-QAM](index.html#features/qam256) 支持点选星座图和方向键移动。[漫游](index.html#features/roam) 的路线、信号变化和切换位置是教学示例，实际行为取决于终端策略和环境。
 
-当前共有 11 类、73 项技术。每项都有独立地址，可直接在浏览器收藏或分享。示意图根据本地选择即时更新，不读取真实网络数据。
+当前共有 11 类、89 项技术。每项都有独立地址，可直接在浏览器收藏或分享。示意图根据本地选择即时更新，不读取真实网络数据。
+
+新加入的单项机制可以分组阅读。
+
+- 天线、信号与频谱包括 [Beamforming](index.html#features/beam)、[SMPS](index.html#features/smps)、[CFO](index.html#features/cfo)、[交织](index.html#features/interleave)、[EHT DUP](index.html#features/ehtdup) 和 [AFC](index.html#features/afc)。
+- 接入和调度包括 [CCA / NAV](index.html#features/cca)、[BSR / BSRP](index.html#features/bsr)、[上行功率控制](index.html#features/ulpower)、[FILS Authentication](index.html#features/fils) 和 [QoS 映射](index.html#features/qosmap)。
+- 交付与组网包括 [FCS](index.html#features/fcs)、[接收重排](index.html#features/reorder)、[HWMP](index.html#features/hwmp)、[Wi-Fi Direct](index.html#features/direct) 和 [Wi-Fi Aware](index.html#features/aware)。
+
+[波束叠加](preview/beam-brief.png) · [队列上报](preview/bsr-brief.png) · [上行功率实验](preview/ulpower-lab.png) · [快速认证](preview/fils-brief.png) · [重排等待](preview/reorder-brief.png)
 
 - [6 GHz 发现](index.html#features/group/discovery) 包含 PSC、RNR、FILS Discovery 和 UPR。
 - [定位与感知](index.html#features/group/location) 通过 [802.11mc · FTM](index.html#features/ftm) 演示往返时间与距离的关系，区分模拟测距和匿名信标样本。[查看测距预览](preview/ftm.png)
@@ -265,6 +288,7 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 | 时间轴、技术分组、正文和观察依据 | [src/content/](src/content/) | [data.js](src/content/data.js) · [topics.js](src/content/topics.js) · [observations.js](src/content/observations.js) |
 | 代际和场景筛选、技术卡片、详情布局 | [src/pages/](src/pages/) | [catalog.js](src/pages/catalog.js) · [explore.js](src/pages/explore.js) · [learn.js](src/pages/learn.js) · [learn.css](src/pages/learn.css) |
 | 分层演示、参数实验与过程 | [src/lessons/](src/lessons/) | [覆盖与交付](src/lessons/air.js) · [信号与编码](src/lessons/signals.js) · [接入与感知](src/lessons/services.js) · [模型与参数](src/lessons/engine.js) · [示例报文](src/frames/lesson-packets.js) · [测试](tests/lessons.test.cjs) |
+| 独立机制与技术专题 | [src/lessons/](src/lessons/) · [src/pages/](src/pages/) | [16 项机制](src/lessons/mechanisms.js) · [专题模型与页面](src/pages/stories.js) · [专题样式](src/pages/stories.css) |
 | 简明演示、概念对照与日常问法 | [src/content/](src/content/) · [src/pages/](src/pages/) | [示例数据](src/content/primers.js) · [交互](src/pages/primer.js) · [样式](src/pages/primer.css) · [搜索](src/pages/search.js) · [测试](tests/primers.test.cjs) |
 | 主实验、参数对照、信标差异 | [src/labs/](src/labs/) | [labs.js](src/labs/labs.js) · [studio.js](src/labs/studio.js) · [beacon.js](src/labs/beacon.js) |
 | 场景配套实验 | [src/cases/](src/cases/) | [case-models.js](src/cases/case-models.js) 计算，[case-view.js](src/cases/case-view.js) 绘制，[cases.css](src/cases/cases.css) 控制布局 |
