@@ -525,3 +525,12 @@ dialog::backdrop{background:#17171555;backdrop-filter:blur(4px)}
   .links i:nth-child(2){left:40%}
   .links i:nth-child(3){left:80%}
 }
+
+#app button.term-link{display:inline;min-height:0;font:inherit;color:#116856;text-decoration:underline dotted;text-underline-offset:4px;background:none;border:0;padding:0;vertical-align:baseline}
+#app button.term-link:hover{color:var(--hot);text-decoration-style:solid}
+#panel.term-panel{max-width:min(460px,92vw)}
+.term-panel .inline-link{display:flex;margin-top:22px;width:fit-content}
+.term-panel .ru-sample{display:flex;gap:3px;margin:18px 0 8px}
+.ru-sample b{flex:106;text-align:center;background:#d7efe6;color:#105949;border-radius:6px;line-height:46px;font-size:14px}
+.ru-sample b:nth-child(2){flex:26;background:#ffdfc9;color:#852b03}
+.ru-sample b:last-child{background:#e5eaf9;color:#31437d}

@@ -387,3 +387,14 @@
   .bss-cards small{font-size:10px}
   .lab-head h2{font-size:15px}
 }
+
+.reading-bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:4px;padding:5px 0;background:var(--paper);border-block:1px solid var(--line);margin-bottom:16px}
+.reading-bar button{font-size:14px;font-weight:550;min-height:38px;padding:5px 12px;border-radius:8px;color:var(--teal)}
+.reading-bar button:last-child{margin-left:auto;font-size:18px}
+.reading-bar button:is(:hover,:focus-visible){background:#e5f2ed}
+.lesson :is(.brief,.lesson-level,.protocol-trail,.trail-reader,.worked-example,.wire-raw,button,summary){scroll-margin-top:60px}
+@media(max-width:600px){
+  .reading-bar{gap:0}
+  .reading-bar button{flex:auto;padding:4px 1px;font-size:clamp(11px,3.4vw,14px)}
+  .reading-bar button:last-child{flex:none;min-width:30px}
+}

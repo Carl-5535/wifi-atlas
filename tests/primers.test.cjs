@@ -10,6 +10,23 @@ const api=runInNewContext(source+'\n({features,comparisonMatch,wakeSchedule,neig
   {document:{addEventListener(){}},trailKeywords:{},labState:Object.freeze({})});
 const {primers,courseOrder,primerView,primerScene,comparisonFor,topicComparisons,studyPaths,pathSteps,scenarioIds,pathLink}=api;
 
+test('首屏先展示题目要求观察的条件，收发步骤独立',()=>{
+  for(const [id,pattern] of Object.entries({
+    rsn:/缺少共同/,wpa2:/停在握手/,wpa3:/关联前/,fourway:/等 M4/,roam:/从 A 切到 B/,
+    mlo:/改走 6 GHz/,trigger:/不发/,obss:/通过门限.*仍要等/,tsf:/204.8/,csa:/换到 44/,
+    ft:/60 ms/,pmf:/无法满足/,dpp:/只认出设备/,edca:/下载先/,color:/同色/,uora:/0 台/,
+    bsr:/已知 3 份/,sounding:/再探测/,beam:/幅度 0/,preamble:/没找到/,tidmap:/等待/,reorder:/已交 2/
+  })){
+    const p=primers[id],scene=p.show(p.start);
+    assert.match(scene.result,pattern,id);
+  }
+  for(const [id,words] of Object.entries({tsf:['102.4','204.8','307.2','漏听'],mlo:['未建链','此类禁用','走 6 GHz'],
+    trigger:['AID 3','左块','右块','不发'],csa:['只收信标','全部漏收','重找'],obss:['无预约','预约未到期','仍等待']})){
+    const p=primers[id];
+    for(const word of words)assert.ok(p.show(p.start).diagram.includes(word),id+' '+word);
+  }
+});
+
 test('all 113 introductions include a distinct usable drawing, feedback and a boundary',()=>{
   assert.deepEqual(new Set(Object.keys(primers)),new Set(courseOrder));
   for(const id of courseOrder) {

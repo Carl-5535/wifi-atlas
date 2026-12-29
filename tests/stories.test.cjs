@@ -5,10 +5,10 @@ const {readScripts,lessonFiles}=require('./site-files.cjs');
 const source=readScripts('site/icons','content/data',...lessonFiles,'content/topics','labs/labs',
   'labs/multiuser','labs/beacon','labs/rate','labs/aggregation','labs/throughput','frames/frames','cases/case-models','pages/primer','pages/stories','pages/journeys','content/scenarios','pages/explore','pages/catalog','pages/paths','content/observations','content/primers','pages/search');
 const {storyDefs,storyDrafts,storyState,storyHash,storyBody,storyReturn,storySearch,storyResearch,
-  starterStages,starterGuide,studySource,
+  topicGroups,studyModel,studyChoices,searchConcepts,phyRate,starterStages,starterGuide,studySource,
   syllabus,courseOrder,searchMatches,searchIndex,scenarios,pathsForStory,pathStories,readingOrder,scenarioHash,journeyGroups,pathCategories,studyPaths,scenarioIds,conceptLessons,features,mechanismLessons,throughputModel,aggregationState}=runInNewContext(source+`
   ({storyDefs,storyDrafts,storyState,storyHash,storyBody,storyReturn,storySearch,storyResearch,
-    starterStages,starterGuide,studySource,
+    topicGroups,studyModel,studyChoices,searchConcepts,phyRate,starterStages,starterGuide,studySource,
     syllabus,courseOrder,searchMatches,searchIndex,scenarios,pathsForStory,pathStories,readingOrder,scenarioHash,journeyGroups,pathCategories,studyPaths,scenarioIds,conceptLessons,features,mechanismLessons,throughputModel,aggregationState})`,
   {trailKeywords:{},document:{addEventListener(){}},pad:n=>String(n).padStart(2,'0')});
 
@@ -23,7 +23,7 @@ test('每条专题分支都可定位，步骤链接对应独立技术，非法�
     for(const choice of combinations){
       branches++;
       const {list,flow}=def.model(...choice);
-      if(['send','find6','roam','upload','downlink','recover','voice','links','sleep','delay','legacyair','bands','quickjoin','evolution','denseqam','nearby'].includes(def.id)){
+      if(def.id!=='connect'){
         const pictures=list.map((_,i)=>flow(i));
         for(const frame of pictures)assert.match(frame,/aria-current="step"/,def.id);
         assert.equal(new Set(pictures).size,list.length,def.id+' '+choice);
@@ -39,7 +39,7 @@ test('每条专题分支都可定位，步骤链接对应独立技术，非法�
       });
     }
   }
-  assert.equal(branches,338);
+  assert.equal(branches,365);
   assert.doesNotMatch(storyReturn('#stories/connect/"onclick='),/onclick/);
 });
 test('81 组上行参数的每轮交付量守恒，总耗时包含后续轮次',()=>{
@@ -69,6 +69,51 @@ test('三项草案储备可查找且不进入技术图谱',()=>{
 });
 
 const model=(id,...args)=>storyDefs.find(d=>d.id===id).model(...args);
+test('每个专题的本轮技术、其他条件与延伸阅读互斥且完整',()=>{
+  const used=new Set();
+  for(const def of storyDefs){
+    const {model}=storyState('#stories/'+def.id);
+    const groups=topicGroups(def,model);
+    assert.deepEqual(groups.flat().sort().join(' '),def.subjects.split(' ').sort().join(' '),def.id);
+    for(const id of groups[0])assert.ok(model.list.some(s=>s.topic===id));
+    for(const id of [...groups[0],...groups[1]])used.add(id);
+    if(def.id==='encode')assert.ok(groups[2].includes('qam64'));
+  }
+  for(const id of ['dpp','passpoint','overlap'])assert.ok(used.has(id),id);
+  for(const id of ['sensing','addba','uora'])assert.ok(!used.has(id),id);
+});
+test('代际与分支图形随条件改变，速率和技术页使用同一配置',()=>{
+  assert.equal(Object.keys(studyChoices).length,9);
+  for(const [key,[,...options]] of Object.entries(studyChoices)){
+    const figures=options.map((_,i)=>{
+      const [rows,copy,note]=studyModel(key,i);
+      assert.ok(copy&&note);
+      assert.equal(rows.length,2);
+      for(const [name,parts,result,max] of rows){
+        assert.ok(name&&result);
+        assert.ok(parts.reduce((n,p)=>n+p[0],0)<=max);
+      }
+      return JSON.stringify(rows);
+    });
+    assert.equal(new Set(figures).size,options.length,key);
+  }
+  for(const [i,bw,mcs] of [[0,80,11],[1,320,11],[2,320,13]]){
+    const mbps=phyRate({bw,mcs,nss:2,gi:0.8}).mbps;
+    assert.equal(studyModel('ax-be',i)[0][1][1][0][0],+mbps.toFixed(1));
+  }
+  assert.match(studyModel('be-bn',1)[2],/草案/);
+});
+test('术语有可用目的地，搜索明确标注草案',()=>{
+  const index=searchIndex();
+  assert.ok(searchConcepts.length>=48);
+  for(const [name,label,id,explanation] of searchConcepts){
+    assert.ok(features[id]&&explanation&&label,name);
+    assert.ok(searchMatches(index,'什么是'+name).length,name);
+  }
+  for(const route of ['timeline/bn','features/uhr','features/mapc']){
+    assert.match(index.find(row=>row[3].includes('"#'+route+'"'))[2],/草案/);
+  }
+});
 test('错误口令在两种流程中停止的位置不同，找信道和等齐信息可分别计时',()=>{
   assert.equal(model('connect',0,1).list.at(-1).title,'握手');
   assert.equal(model('connect',1,1).list.at(-1).title,'认证');
@@ -197,6 +242,68 @@ test('新手阶段只使用现有技术和专题，并保留阶段和筛选条�
   }
   assert.equal(lessons.size,23);
   for(const n of ['0','-1','7','1e0','__proto__','1"onclick='])assert.equal(studySource('#features/start/'+n),'');
+});
+test('113 项技术的口语问法都保留准确目的地',()=>{
+  const index=searchIndex();
+  const first=q=>searchMatches(index,q)[0]?.[3].split('"')[1];
+  for(const id of courseOrder){
+    const name=features[id][0];
+    for(const q of [name+'是什么','什么是 '+name,name+' 有什么用？',name+'原理',name+'是怎么工作的','为什么需要'+name]){
+      assert.equal(first(q),'#features/'+id,q);
+    }
+  }
+  for(const [q,id] of Object.entries({AP:'bss',STA:'bss',BSSID:'bss',RSSI:'budget',SNR:'autorate',SINR:'autorate',RU:'ofdma',信道:'overlap'})){
+    const rows=searchMatches(index,'什么是'+q);
+    assert.equal(rows[0][0],'基础概念');
+    assert.equal(first(q),'#features/'+id);
+    assert.equal(new Set(rows.map(r=>r[3])).size,rows.length);
+  }
+  for(const [q,href] of Object.entries({
+    'WiFi 7 有多快':'features/gen/be','Wi-Fi 7 需要 6G 吗':'features/gen/be','WiFi怎么学':'features/start/1',
+    '2.4G 和 5G 哪个好':'stories/bands','什么是 Target Wake Time':'features/twt','正交频分多址':'features/ofdma',
+    '弱信号':'paths/signal','手机怎么连wifi':'stories/connect','只有一条链路':'paths/oneband','断音':'paths/roam/2'
+  }))assert.equal(first(q),'#'+href,q);
+  for(const {branches} of Object.values(scenarios))for(const {label,story} of branches){
+    if(story.includes('/'))assert.ok(searchMatches(index,label).some(r=>r[3].includes('"#stories/'+story+'"')),label);
+  }
+});
+
+test('78 个分支的第一帧设置和整轮结果都符合现象',()=>{
+  // Independently check the observable outcome, even if the default choices change later.
+  const expect={
+    packets:['4096 B','1024 B','暂存 5 份'],airtime:['语音在','碰撞','RTS → CTS'],
+    users:['共用 3 格','共 2 轮','多等'],discovery:['未发现','停在四次握手','未发现'],
+    roam:['100 ms','仍关联 A','缺口 19 ms'],sleep:['共醒 4 格','第 3 格收到','仍醒 8 格'],
+    dense:['忙时更长','并发成功','需要重发'],slow:['占标称速率','114.7 Mbps','采用 24 Mbps'],
+    signal:['有效速率 12','退到一流','听不清手机'],security:['PSK','EAP','身份仍未核实'],
+    links:['等 0 格','使用链路 0','等 3 格'],latency:['2 份迟到','下载在','缺口 19 ms'],
+    coverage:['听不清手机',null,'占用 6 格'],overlapping:['重叠约 10 MHz','等邻居','240 MHz'],
+    relay:['占用 6 格','占用 4 格','分别发四份'],errors:['恢复成功','1 路受扰','补发 1024 B'],
+    wave:['多数表决',null,'误差 2 m'],join:['DPP 已交付配置','Passpoint 匹配','Direct'],
+    missing6:['未发现目标','再等 60 TU','未见 M4'],offline:['已关联，停在','缺少最后确认','ACK 到达'],
+    full:['多等 12000','需要重发','采用 24 Mbps'],oneband:['只建立链路 0','使用链路 0','等 3 格'],
+    narrow:['240 MHz','共用 5 格','检测到雷达'],late:['多等 1 格','第 6 格收到','共 5 格'],
+    cast:['2 份迟到','下载在','送达 3 / 4 台'],antennas:['退到一流','调整权重','共用 3 格']
+  };
+  assert.equal(scenarioIds.length,26);
+  for(const key of scenarioIds)for(const [n,b] of scenarios[key].branches.entries()){
+    const outcome=expect[key][n];
+    if(outcome===null){
+      assert.equal(b.story,'');
+      assert.ok(b.topics.includes(key==='wave'?'sensing':'fading'));
+      continue;
+    }
+    const {model:m,index}=storyState('#stories/'+b.story);
+    assert.equal(index,0);
+    assert.ok([m.result,...m.list.map(s=>s.event)].join(' ').includes(outcome),key+' '+b.label+' '+outcome);
+  }
+  assert.ok(model('connect',2,1).result.includes('停在四次握手'));
+  assert.match(model('links',3,2).result,/无法发送/);
+  for(const i of [0,1,2]){
+    assert.match(model('find6',2,i).result,/未发现/);
+    assert.equal(model('find6',3,i).list[1].event,'直接去 9');
+    assert.equal(model('find6',3,i).result,model('find6',0,i).result);
+  }
 });
 test('主分类唯一，全部场景分支和技术名都可通过检索返回',()=>{
   assert.equal(syllabus.length,16);

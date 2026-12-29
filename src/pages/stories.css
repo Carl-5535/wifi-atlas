@@ -58,8 +58,10 @@
 @container(max-width:315px){.story-legend{grid-template-columns:1fr}}
 .story-page .story-note{margin-top:18px}
 .story-total{background:#f3f2ec;padding:14px 16px;border-radius:10px;font-size:16px;font-weight:600;line-height:1.65}
-.story-matrix{border-collapse:separate;border-spacing:3px;width:100%;font-size:14px;text-align:center;font-variant-numeric:tabular-nums}
-.story-matrix th,.story-matrix td{padding:9px 2px;border-radius:5px}
+.story-matrix{table-layout:auto;border-collapse:separate;border-spacing:3px;width:100%;font-size:14px;text-align:center;font-variant-numeric:tabular-nums}
+.story-matrix th,.story-matrix td{padding:9px 2px;border-radius:5px;font-size:inherit;overflow-wrap:normal}
+/* Override the generation comparison table's three-column widths. */
+.story-matrix thead th:nth-child(n),.story-matrix tbody th{width:auto}
 .story-matrix thead{color:var(--muted)}
 .story-matrix td{background:#f3f2ed}
 .story-matrix tbody th{white-space:nowrap}
@@ -259,3 +261,6 @@
   .flow-lane,.flow-bar{gap:3px;font-size:12px}
   .flow-lane b,.flow-bar b{width:4em}
 }
+.story-aside{margin-block:12px;padding:15px 18px;background:#edf4f0;border-radius:10px;font-size:14px;line-height:1.7}
+.story-aside ol{margin:6px 0 0;padding-left:1.5em;list-style:decimal}
+.flow-map .lesson-plot{overflow:hidden}

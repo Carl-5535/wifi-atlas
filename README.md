@@ -22,8 +22,8 @@
 | 技术图谱 | [全部技术](index.html#features) | 按 16 个分类浏览 113 个条目，切换紧凑列表，筛选 22 个带信标对照的条目 |
 | 技术专题 | [31 个问题](index.html#stories) | 切换条件，沿一条流程看多项机制怎样配合，随时回到单项页核对 |
 | 场景路径 | [26 个场景](index.html#paths) | 从 78 种现象中选择最接近的一种，再看可能原因和阅读顺序 |
-| 代际对比 | [Wi-Fi 6 与 Wi-Fi 7](index.html#compare/ax,be) | 选取常用组合、交换位置、对比[峰值和带宽](preview/compare.png)，也可只看差异 |
-| 应用分支 | [物联网](index.html#branches/iot) | 在四种[应用场景](preview/branches.png)中挑选感兴趣的问题，跳转到相关技术页 |
+| 代际对比 | [Wi-Fi 6 与 Wi-Fi 7](index.html#compare/ax,be) | 选取常用组合、交换位置、对比[峰值和带宽](preview/compare.png)，五组常用代际还可以切换[传输条件](preview/rate-study.png) |
+| 应用分支 | [物联网](index.html#branches/iot) | 在四种[应用场景](preview/branches.png)中挑选感兴趣的问题，看[家庭回程](preview/home-slots.png)、唤醒、遮挡与车辆交会，再跳转到单项机制 |
 
 首页从 Wi-Fi 7 开始，点击「自动播放」可从 1997 年顺序浏览。在时间轴页面使用左右方向键或在主图上左右滑动可切换年代。按 Ctrl K 或 ⌘ K 搜索，回车打开第一项，Esc 关闭弹窗。
 
@@ -48,7 +48,11 @@
 
 [专题目录](preview/stories.png)按五组问题组织。换条件从第 01 步看起，也可以直接点步骤。通过「单项原理」进入技术页后，点击「返回专题」会恢复条件和进度。
 
-31 个专题共 338 组条件，其中 16 个专题会在图中标出当前步骤的位置。桌面左右对照，手机先看步骤与图，再看整轮结果。比如[两台手机同时下载](preview/journey-downlink.png)时，沿同一列看两台是否同时接收。看[尾部时延](preview/journey-delay-mobile.png)时，虚线是 20 ms 播放期限。
+31 个专题共 365 组条件，30 个专题配有分步图，首次连接使用专用时序图，均随当前步骤更新。桌面左右对照，手机先看步骤与图，再看整轮结果。比如[两台手机同时下载](preview/journey-downlink.png)时，沿同一列看两台是否同时接收。看[尾部时延](preview/journey-delay-mobile.png)时，虚线是 20 ms 播放期限。
+
+[发送编码](preview/encode-flow.png)把三个频率的波相加，切到接收专题可以用同一输入核对判决。[测距定位](preview/locate-end.png)逐步加入距离圆，最后比较真实位置与估计位置。单项链接按本轮步骤、其他条件、延伸阅读分组。
+
+技术正文和搜索共用 48 个基础概念。在 [OFDMA](index.html#features/ofdma) 开头点 [RU](preview/ru-note.png) 看分块。长页顶部的定位栏可以直接打开实验、过程和[报文解析](preview/reading-packet.png)，并保留原链接参数。
 
 | 分类 | 按演示顺序打开 |
 | --- | --- |
@@ -87,11 +91,14 @@ Wi-Fi 8 的 [NPCA](index.html#stories/research/0)、[DSO](index.html#stories/res
 - 展开「参数实验」可修改主实验、保存对照或切换关联技术。简明演示使用独立的教学条件。直接打开带参数的旧链接会定位到实验。
 - 展开「收发过程与报文」或「过程与依据」可查看逐步过程、配套计算、字段、原理与出处。部分时长计算与收发过程共用同一组条件，点「展开时间计算和假设」查看。
 - 在搜索框输入「隔墙网速慢」「走动掉线」「手机耗电」等日常说法，可以先找场景，再看相关技术。也可直接输入 OFDMA、802.11mc 或具体字段名。
+- 输入「什么是 TWT」「OFDMA 有什么用」可直达技术页。搜[「RU 是什么」](preview/search-mobile.png)会先解释资源单元，再指向 OFDMA。
 - 搜索「OFDM 和 OFDMA 的区别」「TWT 和 R-TWT 的区别」或「WPA2 vs WPA3」，回车打开对应对照。搜[「FILS 和 UPR 的区别」](preview/search-compare-mobile.png)时，FILS 在这个组合里指快速发现帧。搜「802.11k/v/r」可直接进入漫游专题。
 
-按代际打开 [Wi-Fi 4](index.html#features/gen/n)、[Wi-Fi 5](index.html#features/gen/ac)、[Wi-Fi 6](index.html#features/gen/ax)、[Wi-Fi 6E](index.html#features/gen/axe)、[Wi-Fi 7](index.html#features/gen/be)、[Wi-Fi 8 草案](index.html#features/gen/bn)。目录先列变化，再列沿用和通用机制。筛选 [Wi-Fi 6 的 Beacon 对照](index.html#features/gen/ax/beacon/compact) 后，可进入详情再用面包屑或浏览器后退返回。[查看代际目录](preview/generation.png)
+按代际打开 [Wi-Fi 4](index.html#features/gen/n)、[Wi-Fi 5](index.html#features/gen/ac)、[Wi-Fi 6](index.html#features/gen/ax)、[Wi-Fi 6E](index.html#features/gen/axe)、[Wi-Fi 7](index.html#features/gen/be)、[Wi-Fi 8 草案](index.html#features/gen/bn)。目录先列变化，再列沿用和通用机制。筛选 [Wi-Fi 6 的 Beacon 对照](index.html#features/gen/ax/beacon/compact) 后，可进入详情再用面包屑或浏览器后退回到原卡片。上一项和下一项沿当前筛选结果翻页。[查看代际目录](preview/generation.png)
 
 [场景路径](index.html#paths)按五类问题组织。每个场景有三个分支，选中后查看可能原因和 2～3 项相关技术。例如[企业账号连不上](index.html#paths/security/1)，先核对双方的安全能力，再查身份验证和密钥确认。从专题或技术页返回时保留所选分支。原有的[图谱路径地址](index.html#features/path/roam)仍可使用。[目录预览](preview/paths.png) · [企业账号](preview/path-security.png) · [手机详情](preview/path-roam-mobile.png)
+
+从[找不到 6 GHz](index.html#paths/missing6)进入专题，先看手机只扫优先信道时为何漏掉 9 号。换到「RNR → 9」，再比较 FD 和 UPR 要等多久。[漏扫示例](preview/missing6-mobile.png) · [漫游断音](preview/roam-gap.png) · [拒绝切换](preview/roam-refusal.png) · [无屏设备配网](preview/dpp.png)
 
 | 从遇到的问题开始 | 直接打开 |
 | --- | --- |
@@ -333,7 +340,7 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 
 ## 项目结构
 
-[首页入口](index.html)直接加载各功能目录下的脚本和样式。同一功能的 JavaScript 和 CSS 放在一起。浏览器按 `defer` 脚本在页面中的顺序执行，新增脚本时将它放在依赖项之后，保留 [app.js](src/site/app.js) 在最后启动页面。CSS 中的图片路径相对于样式文件，页面里的图片和海报路径相对于 `index.html`。
+[首页入口](index.html)启动时加载通用资源。技术详情专用脚本和样式在 `template[data-lesson-assets]` 中按依赖顺序声明，首次进入详情时加载一次。解析表在需要报文的收发过程展开后读取。同一功能的 JavaScript 和 CSS 放在一起。浏览器按 `defer` 脚本在页面中的顺序执行，新增脚本时将它放在依赖项之后，保留 [app.js](src/site/app.js) 在最后启动页面。CSS 中的图片路径相对于样式文件，页面里的图片和海报路径相对于 `index.html`。
 
 | 想修改的内容 | 目录 | 入口文件 |
 | --- | --- | --- |

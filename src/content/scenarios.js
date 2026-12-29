@@ -5,12 +5,12 @@ const scenarios={
     answer:'八份数据一起发，能单独检查就只补漏掉的部分。共用一次校验时，可能整组都要重发。',branches:[
       {label:'整批重发',why:'八份内容共用一次校验时，接收端只能指出整帧有错。',topics:'amsdu fcs retry',story:'recover/0-1-0'},
       {label:'只补一部分',why:'每份都有校验和序号，接收端能在位图上指出缺口。',topics:'ampdu blockack reorder',story:'recover'},
-      {label:'等待特别久',why:'后面的帧已经收到，前面的缺口仍可能挡住交付。',topics:'addba reorder throughput',story:'recover/1-2-0'}
+      {label:'等待特别久',why:'后面的帧已经收到，前面的缺口仍可能挡住交付。',topics:'addba reorder throughput',story:'recover/1-0-0'}
     ]},
   airtime:{name:'信道竞争',icon:'clock',question:'语音和下载争用信道，谁能先发？',
     answer:'语音通常等得更短，但下载也有机会先发。两台设备互相听不到时，还可能一起发、一起失败。',branches:[
-      {label:'语音和下载抢发',why:'同一台设备中，语音队列常常等得短。随机退避也可能让下载先走。',topics:'qosmap edca txop',story:'voice'},
-      {label:'两台设备抢发',why:'两台设备各自判断忙闲。倒计时一起结束，就可能撞车。',topics:'cca csma retry',story:'send'},
+      {label:'语音和下载抢发',why:'同一台设备中，语音队列常常等得短。随机退避也可能让下载先走。',topics:'qosmap edca txop',story:'voice/0-1-0'},
+      {label:'两台设备抢发',why:'两台设备各自判断忙闲。倒计时一起结束，就可能撞车。',topics:'cca csma retry',story:'send/3-0-0'},
       {label:'互相听不见',why:'两台手机都听见路由器，却可能听不到对方。先预约有时能减少碰撞。',topics:'csma rts',story:'send/0-1-0'}
     ]},
   users:{name:'多用户传输',icon:'users',question:'多台设备同时传数据，谁能先用信道？',
@@ -21,38 +21,38 @@ const scenarios={
     ]},
   discovery:{name:'发现与接入',icon:'search',question:'手机怎样找到网络并连上？',
     answer:'先收到网络公告，再核对接入条件。找不到名字和看得到却连不上，卡在不同阶段。',branches:[
-      {label:'列表里没有网络',why:'手机要听到公告或探测响应，才能识别候选。多个网络也可能共用一份公告。',topics:'tsf bss mbssid',story:'connect'},
+      {label:'列表里没有网络',why:'手机要听到公告或探测响应，才能识别候选。下面用 6 GHz 漏扫举例，手机与目标不在同一信道。',topics:'tsf bss mbssid',story:'find6/2-0-0'},
       {label:'有名字却连不上',why:'看到名字只完成了发现。接下来还要匹配安全能力、完成关联和密钥确认。',topics:'bss rsn fourway',story:'connect/0-1-0'},
-      {label:'只缺 6 GHz',why:'先确认能否使用该频段，再看低频段的提示和优先扫描信道。',topics:'band6 rnr psc',story:'find6',also:'bands'}
+      {label:'只缺 6 GHz',why:'先确认能否使用该频段，再看低频段的提示和优先扫描信道。',topics:'band6 rnr psc',story:'find6/2-1-0',also:'bands'}
     ]},
   roam:{name:'漫游断音',icon:'roam',question:'从会议室走到走廊，通话为什么中断？',
     answer:'手机要找到新接入点，再重新接入。找得慢或重新验证花得久，都可能让通话短暂断音。',branches:[
       {label:'找目标慢',why:'先判断有没有必要换接入点。邻居报告能减少需要逐个试听的信道。',topics:'roam neighbor',story:'roam/1-0-0'},
-      {label:'有目标却没换',why:'同名网络可以有多个接入点。路由器能提出建议，最终由手机决定是否切换。',topics:'bss btm roam',story:'roam/1-1-0'},
-      {label:'换过去仍断音',why:'目标和手机还要完成接入。快速过渡或命中缓存可以缩短其中一部分。',topics:'rsn ft pmksa',story:'roam'}
+      {label:'有目标却没换',why:'同名网络可以有多个接入点。路由器能提出建议，最终由手机决定是否切换。',topics:'bss btm roam',story:'roam/1-4-0'},
+      {label:'换过去仍断音',why:'目标和手机还要完成接入。快速过渡或命中缓存可以缩短其中一部分。',topics:'rsn ft pmksa',story:'roam/1-1-0'}
     ]},
   sleep:{name:'待机耗电',icon:'twt',question:'没有用手机，Wi-Fi 为什么还要醒？',
     answer:'保持连接要留出收消息的机会。醒来的次数、每次醒多久以及启用几条接收链都会影响耗电。',branches:[
-      {label:'频繁醒来',why:'约好唤醒时间可以减少空等。没有约定时，手机可能反复醒来查缓存。',topics:'twt tim pspoll',story:'sleep'},
+      {label:'频繁醒来',why:'约好唤醒时间可以减少空等。没有约定时，手机可能反复醒来查缓存。',topics:'twt tim pspoll',story:'sleep/1-1-0'},
       {label:'有语音流量',why:'语音上行能顺便触发下行交付。服务期越短，剩余数据越可能等到下次。',topics:'uapsd tim',story:'sleep/1-2-0'},
-      {label:'没有数据也耗电',why:'一边是减少接收链数量，一边是让低功耗接收机守听。两者节省的是不同开销。',topics:'smps wur',story:'sleep/1-0-0'}
+      {label:'没有数据也耗电',why:'一边是减少接收链数量，一边是让低功耗接收机守听。两者节省的是不同开销。',topics:'smps wur',story:'sleep/3-0-0'}
     ]},
   dense:{name:'密集部署',icon:'mapc',question:'相邻接入点共用信道时，谁需要等待？',
     answer:'能听见邻居时，设备会先等一等。听不见彼此时，反而可能同时发送，互相干扰。',branches:[
-      {label:'总在等邻居',why:'听见附近网络占用信道时，先暂停倒计时。选择更空的信道也会改变等待。',topics:'acs cca csma',story:'channel'},
-      {label:'能否一起发',why:'先认出其他网络，再检查信号是否弱到允许复用。接收端还要听得清。',topics:'color obss interference',story:'reuse'},
+      {label:'总在等邻居',why:'听见附近网络占用信道时，先暂停倒计时。选择更空的信道也会改变等待。',topics:'acs cca csma',story:'channel/0-2-0'},
+      {label:'能否一起发',why:'先认出其他网络，再检查信号是否弱到允许复用。接收端还要听得清。',topics:'color obss interference',story:'reuse/0-2-0'},
       {label:'同时发就失败',why:'双方可能互相听不清，却在接收端形成干扰。先看预约，再了解协同发送的研究方向。',topics:'rts retry mapc',story:'reuse'}
     ]},
   slow:{name:'下载慢',icon:'downlink',question:'连接速率有 1201 Mbps，为什么下载慢？',
     answer:'1201 Mbps 只算传数据时的速率。等信道、等确认和补发也花时间，应用拿到的新数据就少了。',branches:[
       {label:'标称速率很高',why:'标称速率只计传数据的时段。等待、确认和封装都会占时间，聚合可以分摊一部分。',topics:'phy throughput ampdu',story:'speed'},
-      {label:'速率本身就低',why:'先看每个符号能带多少有效比特，再看每秒能发多少个符号。',topics:'mcs nss gi',story:'rate',also:'evolution',related:'dsss cck qam64'},
+      {label:'速率本身就低',why:'先看每个符号能带多少有效比特，再看每秒能发多少个符号。',topics:'mcs nss gi',story:'rate/0-0-0',also:'evolution',related:'dsss cck qam64'},
       {label:'速度忽高忽低',why:'尝试更快的档位会增加失败风险。补发太多时，慢一档反而更快。',topics:'autorate retry throughput',story:'adapt'}
     ]},
   signal:{name:'信号变弱',icon:'pulse',question:'隔了一面墙，连接速率为什么降低？',
     answer:'信号变弱，高速发送更容易失败。换个更稳的档位、减少同时传送的数据流，有时能少重试。',branches:[
-      {label:'隔墙后降速',why:'墙增加损耗。接收端分辨不清密集的星座点时，设备可能改用更稳的档位。',topics:'mcs pathloss autorate',story:'adapt',also:'denseqam'},
-      {label:'并行流变少',why:'两条传播路径变得难以区分时，多根天线也未必能同时传两份内容。',topics:'nss mimo beam',story:'antennas'},
+      {label:'隔墙后降速',why:'墙增加损耗。接收端分辨不清密集的星座点时，设备可能改用更稳的档位。',topics:'mcs pathloss autorate',story:'adapt/2-0-0',also:'denseqam'},
+      {label:'并行流变少',why:'两条传播路径变得难以区分时，多根天线也未必能同时传两份内容。',topics:'nss mimo beam',story:'antennas/0-1-0'},
       {label:'只能收到不能回',why:'手机和路由器的发射功率可能不同。能收到公告，回复却未必能到达。',topics:'budget pathloss retry',story:'coverage',also:'bands',related:'band5'}
     ]},
   security:{name:'安全接入',icon:'shield',question:'密码没输错，为什么还是连不上？',
@@ -71,30 +71,30 @@ const scenarios={
     answer:'播放需要每份数据按时到达。排队、补发或换接入点都可能让少数数据迟到。',branches:[
       {label:'偶尔突然卡住',why:'少量消息错过播放期限就会卡顿。先比较平均值与最慢的一批，再看重传和等待。',topics:'uhr retry csma',story:'delay'},
       {label:'下载时更明显',why:'同一设备里的语音和下载要排队。优先权和预约窗口都只能减少一部分等待。',topics:'edca txop rtwt',story:'voice'},
-      {label:'走动时才卡',why:'如果中断和接入点切换同时发生，先看扫描和重新接入花掉多少时间。',topics:'roam neighbor ft',story:'roam'}
+      {label:'走动时才卡',why:'如果中断和接入点切换同时发生，先看扫描和重新接入花掉多少时间。',topics:'roam neighbor ft',story:'roam/1-1-0'}
     ]},
   coverage:{name:'双向覆盖',icon:'budget',question:'为什么能看到网络，消息却发不出去？',
     answer:'隔墙和距离会削弱信号。路由器发得远，手机未必回得去。反射还会让附近两个位置的信号强弱不同。',branches:[
       {label:'看见却发不出',why:'两端功率可能不同。下行能听见公告，上行却可能够不到接入点。',topics:'pathloss budget',story:'coverage'},
-      {label:'移动一点就好',why:'直达波与反射波可能互相抵消。改变位置，叠加效果也跟着变化。',topics:'fading csi',story:'antennas'},
+      {label:'移动一点就好',why:'直达波与反射波可能互相抵消。改变位置，叠加效果也跟着变化。',topics:'fading csi',story:''},
       {label:'加了节点仍慢',why:'手机到节点的距离缩短了，节点还要把数据继续转发。',topics:'mesh hwmp',story:'mesh'}
     ]},
   overlapping:{name:'邻频干扰',icon:'overlap',question:'两家用不同信道，为什么还会互相影响？',
     answer:'先看各自占了哪段频率，再分别看路由器能否避让、手机能否听清，最后看接入点如何选信道。',branches:[
-      {label:'信道号不同',why:'相邻信道占用的频率可能重叠。先比实际带宽，再判断干扰。',topics:'overlap interference acs',story:'channel'},
-      {label:'同一个信道',why:'两边听见彼此时可能轮流发送。允许同时发也要检查接收端干扰。',topics:'cca color obss',story:'reuse'},
+      {label:'信道号不同',why:'相邻信道占用的频率可能重叠。先比实际带宽，再判断干扰。',topics:'overlap interference acs',story:'channel/3-0-0'},
+      {label:'同一个信道',why:'两边听见彼此时可能轮流发送。允许同时发也要检查接收端干扰。',topics:'cca color obss',story:'reuse/1-0-0'},
       {label:'用了宽信道',why:'主信道分开也可能共用次信道。先画出完整占用范围。',topics:'bond wide puncture',story:'holes'}
     ]},
   relay:{name:'中继降速',icon:'mesh',question:'加了节点，为什么信号变好却更慢？',
     answer:'手机到节点只是第一段。数据可能需要再占一次信道，还要跟其他设备分时间。给一组人发时，副本数也会变。',branches:[
       {label:'同频中继',why:'同一份数据先收再发，两跳要轮流占用信道。',topics:'mesh macaddr fairness',story:'mesh'},
-      {label:'换了回程',why:'独立收发资源允许不同跳同时工作。路径选择也会改变转发次数。',topics:'mesh hwmp',story:'mesh'},
-      {label:'一发给多人就慢',why:'广播或组播可能以较低速率发送。改成逐台交付又会增加副本数。',topics:'multicast gcr fairness',story:'group'}
+      {label:'换了回程',why:'独立收发资源允许不同跳同时工作。路径选择也会改变转发次数。',topics:'mesh hwmp',story:'mesh/1-0-0'},
+      {label:'一发给多人就慢',why:'广播或组播可能以较低速率发送。改成逐台交付又会增加副本数。',topics:'multicast gcr fairness',story:'group/1-0-0'}
     ]},
   errors:{name:'传输出错',icon:'fec',question:'听错一部分，还能读出完整消息吗？',
     answer:'先看信号偏了多少。可以靠冗余纠错，或利用不同频率和天线多留一份线索。仍收不全时，再看确认和补发。',branches:[
       {label:'还能读对',why:'接收点偏离理想位置时，冗余信息可能帮接收机纠正错误。',topics:'evm fec interleave',story:'receive',also:'denseqam',related:'qam256 qam1024 qam4096'},
-      {label:'某段频率很差',why:'把信息分散到不同频率或提供额外副本，有机会抵抗局部损伤。',topics:'interleave dcm ehtdup',story:'encode',related:'stbc'},
+      {label:'某段频率很差',why:'把信息分散到不同频率或提供额外副本，有机会抵抗局部损伤。',topics:'interleave dcm ehtdup',story:'receive/0-1-0',also:'encode',related:'stbc'},
       {label:'整帧检查失败',why:'纠错后仍未通过校验，就要靠确认与重传补齐。',topics:'fcs retry blockack',story:'recover'}
     ]},
   wave:{name:'信号变化',icon:'csi',question:'无线信号变化会影响什么？',
@@ -105,15 +105,15 @@ const scenarios={
     ]},
   join:{name:'自动入网',icon:'passpoint',question:'设备如何配网、自动连接或找附近设备？',
     answer:'先看设备需要获得新配置、使用已有凭据，还是只想和附近设备通信。',branches:[
-      {label:'无屏设备配网',why:'新设备缺少入网资料。扫码可帮助建立可信引导，再交付配置，之后才开始接入。',topics:'dpp rsn bss',story:'connect'},
-      {label:'自动连接热点',why:'已有资料时，手机可以先判断热点是否匹配，再使用相应身份接入。',topics:'passpoint dot1x privacy',story:'security/2-0-0'},
+      {label:'无屏设备配网',why:'新设备缺少入网资料。扫码可帮助建立可信引导，再交付配置，之后才开始接入。',topics:'dpp rsn bss',story:'connect/2-0-0'},
+      {label:'自动连接热点',why:'已有资料时，手机可以先判断热点是否匹配，再使用相应身份接入。',topics:'passpoint dot1x privacy',story:'security/4-0-0'},
       {label:'设备互相发现',why:'发现附近服务和建立直连组解决两个问题。它们不要求先加入同一台家用路由器。',topics:'aware direct',story:'nearby'}
     ]},
   missing6:{name:'找不到 6 GHz',icon:'psc',question:'为什么搜不到 6 GHz 网络？',
     answer:'先看终端能否监听目标频段，再看它会去哪条信道听、能否收到完整公告。能看到网名后才检查接入要求。',branches:[
-      {label:'完全看不到',why:'先确认手机能使用目标频段，再看它会去哪些信道听，能否得到其他频段的提示。',topics:'band6 psc rnr',story:'find6'},
-      {label:'找到信道仍需等',why:'短提示可先筛选目标，完整公告给出接入信息。比较等待信标和直接收到完整响应。',topics:'fd upr tsf',story:'find6/0-2-0',also:'quickjoin'},
-      {label:'看到了却连不上',why:'发现目标后还要核对安全能力。把接入失败与完全没收到公告分开。',topics:'rsn wpa3 pmf',story:'security/1-0-0'}
+      {label:'完全看不到',why:'先确认手机能使用目标频段，再看它会去哪些信道听，能否得到其他频段的提示。',topics:'band6 psc rnr',story:'find6/2-1-0'},
+      {label:'找到信道仍需等',why:'短提示可先筛选目标，完整公告给出接入信息。比较等待信标和直接收到完整响应。',topics:'fd upr tsf',story:'find6/0-1-0',also:'quickjoin'},
+      {label:'看到了却连不上',why:'发现目标后还要核对安全能力、完成握手。示例中 AP 没收到最后确认，仍不能认定已就绪。',topics:'rsn wpa3 pmf',story:'security/5-1-0'}
     ]},
   offline:{name:'已连无网',icon:'bss',question:'连上 Wi-Fi 为什么还不能上网？',
     answer:'从关联、身份和握手查到第一份成功交付的数据。无线链路可用后，地址分配或上游仍可能有问题，超出这里的无线流程。',branches:[
@@ -123,13 +123,13 @@ const scenarios={
     ]},
   full:{name:'满格仍慢',icon:'cca',question:'信号满格，速度为什么还很慢？',
     answer:'信号格只反映一侧的接收情况。先分清等了很久、经常出错还是选速过高，再看真正交付了多少。',branches:[
-      {label:'人多时慢',why:'强信号也要等别人发完。先把等待时间和真正传数据的时间分开。',topics:'cca csma throughput',story:'speed',also:'legacyair'},
+      {label:'人多时慢',why:'强信号也要等别人发完。先把等待时间和真正传数据的时间分开。',topics:'cca csma throughput',story:'legacyair/2-0-0',also:'speed'},
       {label:'干扰时慢',why:'手机能听见路由器，也可能同时听见很强的干扰。接收失败就要补发。',topics:'interference retry',story:'reuse'},
       {label:'速率反复变',why:'高速档位的失败率如果升高，换回低档可能交付更多数据。',topics:'autorate mcs',story:'adapt'}
     ]},
   oneband:{name:'单链路忙',icon:'emlsr',question:'Wi-Fi 7 为什么没用上两条链路？',
     answer:'从实际建成的链路开始，再看哪些业务允许使用、是否能同时工作，以及切换需要多久。',branches:[
-      {label:'只连上一条',why:'设备能选两个频段，与同一次连接建立两条链路是两个条件。',topics:'dual mlo',story:'links'},
+      {label:'只连上一条',why:'设备能选两个频段，与同一次连接建立两条链路是两个条件。',topics:'dual mlo',story:'links/3-0-0'},
       {label:'另一条一直空',why:'先看当前业务允许使用哪些链路，再看另一条能否立即收发。',topics:'tidmap emlsr',story:'links/2-1-0'},
       {label:'切换时有空档',why:'共用主收发资源时，转到另一条链路之前可能要留出切换时间。',topics:'emlsr mlo',story:'links/2-0-0'}
     ]},
@@ -142,7 +142,7 @@ const scenarios={
   late:{name:'消息晚到',icon:'tim',question:'待机时为什么收消息很慢？',
     answer:'先分清单播和组播，再看设备多久才检查缓存、能否主动触发交付，或何时到达约定窗口。',branches:[
       {label:'私信晚到',why:'单播消息先缓存在接入点。手机下一次检查提示或按约醒来时，才有机会取走。',topics:'tim pspoll twt',story:'sleep'},
-      {label:'通话期间',why:'手机的上行语音可以触发一轮取件。没有触发时，缓存可能继续等待。',topics:'uapsd twt',story:'sleep/1-2-0'},
+      {label:'通话期间',why:'手机的上行语音可以触发一轮取件。没有触发时，缓存可能继续等待。',topics:'uapsd twt',story:'sleep/2-2-0'},
       {label:'群发晚到',why:'使用链路层组播时，接入点可能等到下一次组播公告后再发。应用群聊也可能走单播。',topics:'tim multicast gcr',story:'group/0-2-0'}
     ]},
   cast:{name:'投屏卡顿',icon:'direct',question:'无线投屏为何突然卡住？',
@@ -153,7 +153,7 @@ const scenarios={
     ]},
   antennas:{name:'天线增多',icon:'mimo',question:'天线翻倍为什么速度没翻倍？',
     answer:'能否送两路独立数据，取决于两端能力和路径能否分开。多余的天线也可用于增强同一份信号。',branches:[
-      {label:'单台速度没变',why:'增加天线后，两端能力和传播路径仍可能只支持一条独立数据流。',topics:'mimo nss stbc',story:'antennas',related:'siso'},
+      {label:'单台速度没变',why:'增加天线后，两端能力和传播路径仍可能只支持一条独立数据流。',topics:'mimo nss stbc',story:'antennas/0-2-0',related:'siso'},
       {label:'覆盖变好',why:'发射端可利用信道反馈调整各路信号的相位，把能量集中到目标方向。',topics:'sounding csi beam',story:'antennas/2-2-0'},
       {label:'多台才有收益',why:'不同用户的信道足够容易区分时，路由器可以同时发送多路数据。',topics:'sounding mu ofdma',story:'downlink'}
     ]}

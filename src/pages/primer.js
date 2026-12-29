@@ -139,6 +139,7 @@ function changePrimer(root,button) {
   const previous=live.querySelector('.brief-feedback').getBoundingClientRect();
   root.querySelectorAll('[data-brief]').forEach(b=>b.setAttribute('aria-pressed',b===button));
   live.innerHTML=primerScene(primers[root.dataset.lesson].show(index));
+  if(typeof markTerms==='function')markTerms(live);
   const feedback=live.querySelector('.brief-feedback');
   feedback.style.minHeight=previous.height+'px';
   feedback.dataset.width=String(previous.width);

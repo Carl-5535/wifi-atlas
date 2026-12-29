@@ -31,7 +31,7 @@ function providerCheck(mode,rejected) {
 }
 
 const serviceLessons={
-  uora:{
+  uora:{introStart:1,
     ledger:'从 Trigger 到接收确认',
     check:'触发帧能说明有几块可选。谁已倒数到零要看终端记录，谁发成功还得看接入点的确认。',
     trial(i,v,m){
@@ -146,7 +146,7 @@ const serviceLessons={
       return {...result,wait,elapsed,onTime};
     }
   },
-  dpp:{
+  dpp:{introStart:0,
     check:'确认设备身份、交付入网配置、完成网络接入分别需要证据。只有在场公告时，后两项仍未知。',
     basis:'Wi-Fi Easy Connect 使用 DPP。本例按 DPP 2.0 区分带外引导和空口在场公告。IEEE 802.11 规定承载公告的公共动作帧格式。',
     inactive:i=>i!==1?'配网还没走到连接网络这一步。选「完成配置」后再改变网络状态。':'',

@@ -56,11 +56,11 @@ function heroContent(g) {
     ['waves','工作频段',g.bands+' GHz']
   ];
   return `<div class="hero-text">
-    <div class="eyebrow"><span>${g.draft ? '研发中' : g.year}</span><i></i>IEEE ${g.standard}</div>
+    <div class="eyebrow"><span>${g.draft ? '研发中 · 草案' : g.year}</span><i></i>IEEE ${g.standard}</div>
     <h1 class="${g.name.length>7 ? 'long' : ''}">${g.name.replace(/^Wi-Fi (.+)$/,'Wi-Fi <em>$1</em>')}</h1>
     <h2>${g.title}</h2>
     <p class="intro">${g.intro}</p>
-    <dl class="metrics">${metrics.map(([ic,label,v]) => `<div><dt>${icon(ic,17)}${label}</dt><dd class="${v.length>12?'compact':''}">${value(v)}</dd></div>`).join('')}</dl>
+    <dl class="metrics">${metrics.map(([ic,label,v]) => `<div><dt>${icon(ic,17)}${label}</dt><dd class="${v.length>12?'compact':''}">${value(v)}${g.draft?'<small class="draft-tag">草案</small>':''}</dd></div>`).join('')}</dl>
     <div class="actions">
       <button class="btn primary" data-action="detail">探索技术特性 ${icon('right',19)}</button>
       <button class="btn secondary" data-action="compare">${icon('compare',18)} 代际对比</button>
@@ -193,7 +193,7 @@ function comparePage(differences=false) {
   ];
   const rows = specs.map(([label, get])=>{
     const [a,b] = pair.map(get);
-    return `<tr class="${a !== b?'diff':''}"><th scope="row">${label}</th><td>${a}</td><td>${b}</td></tr>`;
+    return `<tr class="${a !== b?'diff':''}"><th scope="row">${label}</th>${[a,b].map((value,i)=>'<td>'+value+(pair[i].draft?'<small class="draft-tag">草案</small>':'')+'</td>').join('')}</tr>`;
   }).join('');
   app.innerHTML = `<section class="wrap subpage compare-page${differences?' differences':''}">
     ${libraryTitle('代际对比','选择任意两个时间节点，对照无线规格和代表性技术。')}
@@ -274,7 +274,7 @@ function detailPanel(g, selected = g.features[0]) {
 }
 function searchPanel() {
   openPanel('搜索图鉴', `<label class="search-field">${icon('search',21)}<input type="search" placeholder="搜问题、技术或标准，如隔墙网速慢" aria-label="搜索图鉴" autocomplete="off"></label>
-    <div class="search-hints">${['网速慢','新手入门','穿墙信号差','走动掉线','待机耗电','OFDM 与 OFDMA 区别'].map(label=>`<button>${label}</button>`).join('')}</div>
+    <div class="search-hints"></div>
     <div class="results" aria-live="polite"></div>`, 'search-panel');
   const input = panel.querySelector('input');
   const results = panel.querySelector('.results');
@@ -289,6 +289,9 @@ function searchPanel() {
   });
   function filterResults() {
     const matches=searchMatches(index,input.value);
+    const near=matches.length?[]:nearbyTerms(index,input.value);
+    hints.innerHTML=[...new Set([...near,'网速慢','新手入门','穿墙信号差','走动掉线','待机耗电','OFDM 与 OFDMA 区别'])].slice(0,6)
+      .map(label=>`<button>${label}</button>`).join('');
     hints.hidden=Boolean(input.value.trim())&&matches.length>0;
     results.innerHTML = groupedResults(matches).map(({name,rows})=>
       '<h3 class="result-group">'+name+'</h3>'+rows.map(([,title,caption,attr])=>{
@@ -307,12 +310,47 @@ function searchPanel() {
 }
 
 const render = {timeline: timelinePage, features: featuresPage, paths: pathsPage, stories: storiesPage, compare: comparePage, branches: branchesPage};
+// Inert templates keep file:// paths and stylesheet order intact. Classic
+// scripts download together but execute in source order, once per document.
+let lessonReady=false,lessonLoading,routeVersion=0;
+function loadLessonAssets(){
+  if(!lessonLoading){
+    const jobs=[];
+    for(const group of document.querySelectorAll('template[data-lesson-assets]')){
+      for(const source of group.content.children){
+        const script=source.tagName==='SCRIPT';
+        const node=document.createElement(script?'script':'link');
+        jobs.push(new Promise((resolve,reject)=>{
+          node.onload=resolve;
+          node.onerror=reject;
+        }));
+        if(script){
+          node.async=false;
+          node.src=source.getAttribute('src');
+        }else{
+          node.rel='stylesheet';
+          node.href=source.getAttribute('href');
+        }
+        group.before(node);
+      }
+    }
+    lessonLoading=Promise.all(jobs).then(()=>{lessonReady=true});
+  }
+  return lessonLoading;
+}
 function route() {
-  stopCsma();
-  stopMu();
+  const version=++routeVersion;
+  if(lessonReady){stopCsma();stopMu()}
   stopPlay();
   if (panel.open) panel.close();
   const [name,id] = location.hash.slice(1).split('/');
+  if(!lessonReady&&name==='features'&&(id==='802.11mc'||Object.hasOwn(chapters,id))){
+    app.innerHTML='<p class="wrap subpage" role="status">正在打开技术演示…</p>';
+    loadLessonAssets().then(()=>{if(version===routeVersion)route()},()=>{
+      if(version===routeVersion)app.innerHTML='<p class="wrap subpage" role="alert">演示资源加载失败，请检查本地文件或网络后刷新页面。</p>';
+    });
+    return;
+  }
   enterLesson(name==='features'?id:null);
   page = Object.hasOwn(render,name) ? name : 'timeline';
   if (page==='timeline' && byId(id)) current = byId(id);
@@ -326,14 +364,19 @@ function route() {
     if (item.dataset.page===page) item.setAttribute('aria-current','page');
     else item.removeAttribute('aria-current');
   });
-  render[page]();
+  const view=resumeList();
+  if(page==='compare')comparePage(!!view?.differences);
+  else render[page]();
+  markTerms(app);
   const experiment=app.querySelector('.experiment-level[open]');
   if (experiment) experiment.scrollIntoView({block:'start'});
+  else if(view)restorePosition(view);
   else window.scrollTo(0,0);
 }
 function updateCompare() {
-  history.replaceState(null, '', '#compare/'+compareIds.join(','));
+  history.replaceState({study:history.state?.study??history.state?.view?.study}, '', '#compare/'+compareIds.join(','));
   comparePage(!!app.querySelector('.compare-page.differences'));
+  markTerms(app);
 }
 const actions = {
   play:togglePlay, next:()=>step(1), prev:()=>step(-1),
@@ -349,6 +392,11 @@ document.addEventListener('click',e=>{
   const btn = e.target.closest('button, a');
   if (!btn) return;
   const d = btn.dataset;
+  if(d.term!==undefined){
+    panel.termSource=btn;
+    panel.addEventListener('close',()=>{panel.termSource=null},{once:true});
+    return explainTerm(Number(d.term));
+  }
   if ('dismiss' in d) panel.close();
   if (d.searchCompare) return showComparison(d.searchCompare,true,Number(d.group));
   if (d.concept) return showComparison(d.concept,d.source==='search',Number(d.group));
@@ -369,6 +417,7 @@ document.addEventListener('click',e=>{
     branch = branches.find(b=>b.id===d.branch);
     history.replaceState(null,'','#branches/'+d.branch);
     branchesPage();
+    markTerms(app);
     app.querySelector('[data-branch][aria-pressed=true]').focus({preventScroll:true});
   }
 });

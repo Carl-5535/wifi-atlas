@@ -10,7 +10,7 @@ function directory(selected, active) {
 }
 function lessonCard(id,gen) {
   const heading=`<strong>${icon(id,24)}${features[id][0]}</strong>`;
-  const title=generationCaption(id,gen);
+  const title=(['mapc','uhr'].includes(id)?'草案 · ':'')+generationCaption(id,gen);
   const prompt=gen?'':`<em>${primers[id].question}</em>`;
   if (id==='ftm') return `<a class="topic-card ftm-card" href="#features/ftm">
     <div>${heading}<span>${title}${prompt}</span></div>
@@ -42,12 +42,12 @@ function lessonNavigation(id) {
   const starter=starterLesson(id);
   if(starter)return starterNavigation(starter);
   const path=studyPaths[currentPath];
-  const sequence=path?readingOrder(currentPath,catalogOrigin):courseOrder;
+  const sequence=path?readingOrder(currentPath,catalogOrigin):catalogSequence(id)||courseOrder;
   const index=sequence.indexOf(id);
   const link=dir=>{
     const next=index+dir,target=sequence[next];
     if (!target) return path?`<a class="path-end" href="${catalogOrigin}">${icon('grid',16)}返回${path[0]}</a>`:
-      `<a href="#features">${dir<0?'全部技术':'返回技术图谱'}</a>`;
+      catalogSequence(id)?catalogReturn():`<a href="#features">${dir<0?'全部技术':'返回技术图谱'}</a>`;
     const hint=path?(dir<0?'上一步':'下一步')+' · '+stepCaptions[target]:dir<0?'上一项':'下一项';
     return `<a href="${pathLink(currentPath,target)}">${dir<0?icon('left',17):''}<span><small>${hint}</small>${features[target][0]}</span>${dir>0?icon('right',17):''}</a>`;
   };
@@ -58,14 +58,21 @@ function lesson(id,linked) {
   const [key,group,,,ids]=chapters[id];
   const path=studyPaths[currentPath];
   const starter=starterLesson(id);
-  const sequence=path?readingOrder(currentPath,catalogOrigin):ids;
+  const sequence=path?readingOrder(currentPath,catalogOrigin):catalogSequence(id)||ids;
   const related=stageTopics(id);
   const proof=trailIndex[id]?.[0]||'邻居记录与信道提示';
+  const hasPacket=packetExamples[id]||extraLessons[id]?.wire||['fd','upr','csma'].includes(id);
   return `<article class="lesson interactive-lesson" data-lesson="${id}">
-    <div class="crumbs">${catalogReturn()} / <a href="#features/group/${key}">${group}</a>
+    <div class="crumbs">${catalogReturn()}${catalogOrigin.split('/').slice(0,3).join('/')==='#features/group/'+key?'':` / <a href="#features/group/${key}">${group}</a>`}
       <span>${starter?pad(starter.index+1)+' / '+pad(starter.stage.topics.length):(path?'路径 ':'')+pad(sequence.indexOf(id)+1)+' / '+pad(sequence.length)}</span></div>
     <header class="lesson-heading"><div class="lesson-title">${icon(id,38)}<h1>${name}<span>${title}</span></h1></div><p>${primers[id].intro}</p></header>
     ${['uhr','mapc'].includes(id)?`<div class="draft-notice">Wi-Fi 8 · P802.11bn 草案示意 · ${draftSource}</div>`:''}
+    <nav class="reading-bar" aria-label="本页定位">
+      <button data-readpart="brief">原理演示</button><button data-readpart="lab">参数实验</button>
+      <button data-readpart="process">${hasPacket?'收发过程':'过程依据'}</button>
+      ${hasPacket?'<button data-readpart="packet">报文解析</button>':''}
+      <button data-readpart="top" aria-label="回到顶部" title="回到顶部">↑</button>
+    </nav>
     ${primerView(id)}
     <details class="lesson-level experiment-level" ${linked?'open':''}>
       <summary>${icon('tune',19)}参数实验<small>独立设置与演示</small>${icon('down',18)}</summary>
@@ -80,7 +87,7 @@ function lesson(id,linked) {
       ${radioLessons[id]?`<section class="radio-panel">${radioLessons[id].detail()}</section>`:''}
     </details>
     <details class="lesson-level evidence-level">
-      <summary>${icon('book',19)}${packetExamples[id]||extraLessons[id]?.wire||['fd','upr','csma'].includes(id)?'收发过程与报文':'过程与依据'}<small>${proof}</small>${icon('down',18)}</summary>
+      <summary>${icon('book',19)}${hasPacket?'收发过程与报文':'过程与依据'}<small>${proof}</small>${icon('down',18)}</summary>
       ${needsPacketData(id)?'<div data-process><p role="status">正在读取本地报文资料…</p></div>':lessonEvidencePanels(id)}
       <div class="beacon-view">${beaconView(id)}</div>
       ${observationFor(id)}
@@ -141,8 +148,48 @@ function prepareProcess(root){
     host.innerHTML=lessonEvidencePanels(root.dataset.lesson);
     mountStudio(root);
     mountExample(root);
+    markTerms(host);
+    if(root.pendingPacket&&section.open)jumpLesson(root,'packet');
   };
   section.addEventListener('toggle',load);
+}
+function jumpLesson(root,part){
+  root.pendingPacket=false;
+  if(part==='top'){
+    root.querySelector('.crumbs a')?.focus({preventScroll:true});
+    window.scrollTo(0,0);
+    return;
+  }
+  let target=root.querySelector(part==='brief'?'.brief':part==='lab'?'.experiment-level':'.evidence-level');
+  if(target.tagName==='DETAILS')target.open=true;
+  if(part==='packet'){
+    if(target.querySelector('[data-process] > [role=status],[data-process] > [role=alert]'))root.pendingPacket=true;
+    else{
+      const trail=target.querySelector('.protocol-trail');
+      if(trail&&!trail.querySelector('[data-trail-inspect]')){
+        const id=root.dataset.lesson;
+        const hasFrame=step=>step.frame;
+        let first=trailModel(id,root.trail).steps.findIndex(hasFrame);
+        if(first<0){
+          const example=[...trail.querySelectorAll('[data-trail-mode]')].find(b=>
+            trailModel(id,{mode:Number(b.dataset.trailMode)}).steps.some(hasFrame));
+          example?.click();
+          first=trailModel(id,root.trail).steps.findIndex(hasFrame);
+        }
+        trail.querySelector('.trail-route [data-trail-step="'+first+'"]')?.click();
+      }
+      trail?.querySelector('[data-trail-inspect][aria-expanded=false]')?.click();
+      const reader=target.querySelector('.trail-reader,.discovery-reader,.extra-wire,.sample-wire,.wire-inspector');
+      if(reader){
+        for(let el=reader;el!==target;el=el.parentElement)if(el.tagName==='DETAILS')el.open=true;
+        target=reader;
+      }
+    }
+  }
+  const heading=target.querySelector(':scope > summary')||target;
+  if(heading.tagName!=='SUMMARY')heading.tabIndex=-1;
+  heading.focus({preventScroll:true});
+  window.scrollBy(0,target.getBoundingClientRect().top-root.querySelector('.reading-bar').offsetHeight-10);
 }
 function featuresPage() {
   const [,route,key]=location.hash.split('/');
@@ -193,6 +240,8 @@ document.addEventListener('click',event=>{
   const button=event.target.closest('.lesson button');
   if (!button) return;
   const root=button.closest('.lesson'), id=root.dataset.lesson, d=button.dataset;
+  if ('term' in d)return;
+  if (d.readpart)return jumpLesson(root,d.readpart);
   if ('briefCompare' in d) return showComparison(id);
   if ('brief' in d) return changePrimer(root,button);
   // Linked panels may be collapsed when a shortcut or a timeline frame is selected.

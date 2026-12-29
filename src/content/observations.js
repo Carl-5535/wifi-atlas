@@ -1,3 +1,22 @@
+// Search stays available before the full protocol readers load.
+const trailKeywords={
+  psc:'Preferred Scanning Channel 扫描表',ftm:'Follow Up Dialog Token 时钟偏差 RTT',
+  csa:'ECSA 扩展信道切换 Channel Switch Wrapper',dfs:'CAC NOP 雷达',mbssid:'EMA Profile Periodicity Non-Inheritance 配置继承',
+  obss:'Spatial Reuse Parameter Set Non-SRG',acs:'干扰权重',bw320:'Disabled Subchannel Bitmap 频块',mru:'EHT-SIG 分配索引 47',
+  compat:'ERP Use Protection NonERP Present',legacy:'Membership Selector 成员资格',edca:'虚拟碰撞 内部碰撞 EDCAF',
+  rts:'NAV CTS Timeout',twt:'广播 TWT Broadcast TWT',uapsd:'EOSP More Data 服务期 QoS Null',
+  dsss:'Barker 巴克码 DBPSK 差分解调',cck:'DQPSK 码字 相位',ofdm:'ICI CFO 频率泄漏 加窗',
+  qam64:'EVM 误差矢量幅度',qam256:'EVM 相位误差',qam1024:'EVM 均方根',qam4096:'EVM 星座归一化',
+  mimo:'信道矩阵 空间解码 秩',gi:'HE-LTF Radiotap',mcs:'Minstrel 探测速率',throughput:'有线瓶颈 排队时延',
+  mapc:'Co-TDMA Co-SR 协调开销',uhr:'截止时间 超期率 尾时延',
+  wpa2:'PSK M1 M2 M3 M4',wpa3:'RSNXE Hash-to-Element H2E SAE Commit Confirm',
+  fourway:'EAPOL-Key Replay Counter Key Information',pmf:'MMIE BIP 管理帧保护 解除认证',
+  amsdu:'子帧填充 两层聚合',ampdu:'MPDU Delimiter CRC-8 分隔符 重传范围',
+  blockack:'Multi-TID BA 256 位图 多 TID',ofdma:'Multi-STA BA Multi-STA Block Ack HE SIG-B 多站确认',
+  mu:'HE MIMO Control 压缩反馈 量化角度',tidmap:'TID-to-Link Mapping',mlo:'Per-STA Profile',emlsr:'EML Operating Mode',
+  bss:'VHT MCS Map 基本速率',ft:'FTIE MDIE Over-the-DS Over-the-Air 移动域'
+};
+
 // Each observation is a fixed example. Live controls and measurement state are independent.
 const sampleSources={
   ...extraRefs,

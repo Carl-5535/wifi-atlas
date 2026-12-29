@@ -173,31 +173,91 @@ function saveCatalog(change) {
 // A canonical lesson link stays shareable. Its breadcrumb remembers the list
 // used to enter it without appending a filter to the lesson's numeric arguments.
 let catalogOrigin='',currentPath=-1,nextLesson=null;
+let pendingReturn=null;
+const hubViews=new Map();
+const readingLists='.catalog,.branch-study,.compare-page,.story-page';
+function catalogSequence(id){
+  if(!catalogOrigin.startsWith('#features'))return null;
+  const state=readCatalog(catalogOrigin);
+  if(!state.gen&&!state.section&&!state.beacon)return null;
+  const ids=catalogIds(state).filter(key=>!state.beacon||beaconTopics.has(key));
+  return ids.includes(id)?ids:null;
+}
+function catalogCardOrigin(){
+  // Cards below an expanded starter are still part of the ordinary directory.
+  return history.state?.guide?.view?.hash?.startsWith('#features/start/')&&!starterStep(catalogOrigin)
+    ?history.state.guide.view.hash:catalogOrigin;
+}
+// Store the clicked card's viewport offset so a reflow can be corrected on return.
+function rememberList(link){
+  const root=link.closest(readingLists)||(link.closest('.study-demo')&&app.querySelector('.branch-study'));
+  if(!root)return null;
+  const view={hash:location.hash,top:link.getBoundingClientRect().top,y:scrollY,
+    index:[...root.querySelectorAll('a,.tech-link')].indexOf(link),
+    study:history.state?.study??history.state?.view?.study,
+    differences:root.classList.contains('differences'),
+    use:Number(root.querySelector('[data-use][aria-pressed=true]')?.dataset.use||0)};
+  history.replaceState({...history.state,view},'');
+  return view;
+}
+function resumeList(){
+  if(pendingReturn?.hash===location.hash)history.replaceState({...history.state,view:pendingReturn},'');
+  pendingReturn=null;
+  const view=history.state?.view;
+  return view?.hash===location.hash?view:null;
+}
+function restorePosition(view){
+  const link=app.querySelector(readingLists)?.querySelectorAll('a,.tech-link')[view.index];
+  const section=link?.closest('details');
+  if(section)section.open=true;
+  link?.focus({preventScroll:true});
+  window.scrollTo(0,link?scrollY+link.getBoundingClientRect().top-view.top:view.y);
+}
 // Keep the entry context on the history entry, never in a numeric lab argument.
 // A regular topic card below a selected path is still a catalog link.
 document.addEventListener('click',event=>{
-  const a=event.target.closest('a[href^="#features/"]');
-  if (!a||event.defaultPrevented||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||a.hash===location.hash) return;
-  const id=a.hash.split('/')[1];
+  const a=event.target.closest('a[href^="#"],.tech-link[data-feature]');
+  if (!a||event.defaultPrevented||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey) return;
+  const hash=a.hash||'#features/'+a.dataset.feature;
+  if(hash===location.hash)return;
+  const guide=history.state?.guide;
+  if(a.closest('.story-back')&&hubViews.get(hash)?.item===location.hash.split('/')[1]){
+    pendingReturn=hubViews.get(hash);
+  }
+  if(['#stories','#paths'].includes(location.hash)&&a.closest('.journey-group')){
+    hubViews.set(location.hash,{...rememberList(a),item:hash.split('/')[1]});
+  }
+  if(a.closest('.crumbs,.lesson-nav')&&guide?.view){
+    const view=guide.view;
+    if(hash===view.hash)pendingReturn=view;
+    else if(view.hash.startsWith('#stories/')&&storyState(view.hash).hash===hash)pendingReturn={...view,hash};
+  }
+  if(!hash.startsWith('#features/'))return;
+  const id=hash.split('/')[1];
   if (!Object.hasOwn(chapters,id)) return;
   let path=-1,origin='',sourcePath='';
-  if(a.closest('.path-page')){
+  const source=a.closest('.term-panel')&&panel.termSource||a;
+  let view=rememberList(source);
+  if(source.closest('.path-page')){
     origin=pathSource(location.hash);
-    if(a.closest('.path-links'))path=scenarioIds.indexOf(origin.split('/')[1]);
-  }else if(a.closest('.story-page')){
+    if(source.closest('.path-links'))path=scenarioIds.indexOf(origin.split('/')[1]);
+  }else if(source.closest('.story-page')){
     origin=location.hash;
     sourcePath=studySource(history.state?.sourcePath);
-  }else if(a.closest('.catalog')){
-    origin=a.closest('.catalog').dataset.origin;
-    if(a.closest('.starter'))origin=catalogHash(readCatalog(location.hash));
-    if(a.closest('.path-links'))path=readCatalog(location.hash).path;
-  }else if(a.closest('.lesson,.brief-compare')){
+  }else if(source.closest('.catalog')){
+    origin=source.closest('.catalog').dataset.origin||'#features';
+    if(source.closest('.starter'))origin=catalogHash(readCatalog(location.hash));
+    if(source.closest('.path-links'))path=readCatalog(location.hash).path;
+  }else if(source.closest('.branch-study,.study-demo,.compare-page')){
+    origin=location.hash;
+  }else if(source.closest('.lesson,.brief-compare')){
+    view=guide?.view;
     origin=catalogOrigin;
     path=currentPath;
     sourcePath=studySource(history.state?.guide?.sourcePath);
   }
-  nextLesson={hash:a.hash,origin,sourcePath,path:readingOrder(path,origin).includes(id)?path:-1};
-});
+  nextLesson={hash,view,origin,sourcePath,path:readingOrder(path,origin).includes(id)?path:-1};
+},true);
 function enterLesson(id) {
   const pending=nextLesson;
   nextLesson=null;
@@ -209,6 +269,7 @@ function enterLesson(id) {
 }
 function catalogReturn() {
   if (!catalogOrigin) return '<a href="#features">技术图谱</a>';
+  if(/^#(?:branches|compare)(?:\/|$)/.test(catalogOrigin))return `<a href="${catalogOrigin}">${icon('left',13)} ${catalogOrigin.startsWith('#branches')?'应用分支':'代际对比'}</a>`;
   if (catalogOrigin.startsWith('#stories/')) return storyReturn(catalogOrigin);
   const step=starterStep(catalogOrigin);
   if(step)return `<a href="${catalogHash(readCatalog(catalogOrigin))}">${icon('left',13)} 入门 ${pad(step)} · ${starterStages[step-1].title}</a>`;
@@ -218,7 +279,7 @@ function catalogReturn() {
   }
   const {gen,section,path,beacon}=readCatalog(catalogOrigin);
   const title=gen?catalogTitle(gen):section?.[1]||(currentPath>=0?studyPaths[path][0]:'技术图谱');
-  return `<a href="${catalogOrigin}">${icon('left',13)} ${title}${beacon?' · Beacon':''}</a>`;
+  return `<a href="${catalogCardOrigin()}">${icon('left',13)} ${title}${beacon?' · Beacon':''}</a>`;
 }
 function searchRoutes() {
   return [

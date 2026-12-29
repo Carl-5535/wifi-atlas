@@ -54,13 +54,13 @@ function frameAddresses(mode,terminal) {
 }
 
 const airLessons={
-  overlap:{
+  overlap:{introStart:0,
     check:'用两条频带的边界验证交集。若右边界小于左边界，交集按零计算。',
     basis:'IEEE 802.11 的信道编号用于定位中心频率。图中两个矩形的交集只表示名义带宽重叠，真实干扰还取决于发射频谱和接收滤波。',
     application:'看 2.4 GHz 信标时，先找主信道的编号，再核对实际占用宽度。编号 1 与 6 相隔 25 MHz，记录里有两条不同的网络名称并不能替代这个计算。',
     name:'2.4 GHz',title:'信道重叠',term:'Channel Overlap',tags:'2412 2437 2462 1 6 11 频谱 频率间隔',
     intro:'信道编号只标出中心位置。每条信道还要占用中心两边的频率，选了不同的号码也可能挤在一起。',
-    question:'隔一个号码就能互不干扰吗？',options:['选 2 号','选 6 号','选 11 号'],
+    question:'号码只差一位就能互不干扰吗？',options:['选 2 号','选 6 号','选 11 号'],
     more:['为什么常听到 1、6、11？','这三个中心相隔至少 25 MHz，适合安排三条 20 MHz 信道。可用编号受地区和设备限制，实际信号在边缘也不会突然消失。'],
     body:'在 2.4 GHz 的 1～11 号范围内，相邻中心相差 5 MHz。取 20 MHz 矩形通带，比较两个频率区间的交集。旧式扩频信号与真实滤波器的形状另计。',
     ask:'移动第一条信道，哪些频率被两家共用？',variable:'邻居信道',adjust:'我的信道',range:[1,11,'号'],setting:1,
@@ -441,6 +441,15 @@ const airLessons={
     wire:true,name:'Beacon',title:'信标与 TSF 时钟同步',term:'Beacon & Timing Synchronization Function',tags:'信标间隔 时间戳 时钟同步 TBTT TU 周期 广播',
     intro:'路由器隔一阵就广播一次网络信息，还带上自己的时间。手机睡醒时可以根据上次听见的时间和公告间隔，估算下一次该什么时候听。',
     question:'错过一次公告，下次什么时候听？',options:['每次都听到','漏听一次','漏听两次'],
+    introScene(i){
+      const {result,reason}=this.run(i,this.setting);
+      const times=Array.from({length:3},(_,k)=>concise(beaconClock(k,this.setting).elapsed/1000));
+      const rows=this.options.map((name,k)=>[k?name:'正常',[['起点','signal'],...times.map((_,j)=>
+        j<k?['漏听','lost']:j===k?['再收到','pass']:['—','silent'])]]);
+      return scene('路由器每 100 TU 发一次信标','从上次收到算起，单位为毫秒',
+        scenarioTable(i,'同一时间轴上的三种监听结果',['手机','0',...times],rows,'slot-map'),result,
+        reason+'图中只标到下次收到为止，假设信标准时发出。');
+    },
     more:['到了约定时间一定能听见吗？','目标发送时刻到了，信道仍可能被占用。信标要等到能发时才出现，时间戳记录发送侧的时钟，不能只靠一次间隔断定丢了几帧。'],
     body:'基础设施网络用信标的 Timestamp 和 Beacon Interval 维护共同时间参考。TSF 以微秒计数，目标信标发送时间 TBTT 按间隔排列。示例以首次听见的 TBTT 为相对零点。',
     variable:'监听结果',ask:'换一个信标间隔，多久再次听到？',adjust:'信标间隔',values:['50 TU','100 TU','200 TU'],setting:1,

@@ -55,6 +55,15 @@ test('all three stages have distinct pages, visible experiment results, process 
           const row=intro.show(pattern).diagram.split('<th scope="row">')[i+1].split('</tr>')[0];
           assert.ok(row.includes(run(id,i,pattern).result.replace('保留 ','')));
         }
+      }else if(id==='trigger'){
+        assert.ok(intro.show(i).result.includes(run(id,i).stats[2][1]));
+      }else if(id==='obss'){
+        assert.match(intro.show(i).result,i?/通过门限.*等/:/达到门限/);
+        assert.equal(run(id,i).stats[2][1],i?'可继续':'等待');
+      }else if(id==='edca'){
+        const times=[[0,1],[1,0],[2,0]][i].map((v,k)=>run(id,2*k,v).stats[2][1]);
+        const row=intro.show(i).diagram.split('<th scope="row">')[i+1].split('</tr>')[0];
+        for(const time of times)assert.ok(row.includes(time),row);
       }else if(id!=='fec')assert.equal(intro.show(i).result,run(id,i).result,id);
       assert.ok(p.check,id);
       assert.equal(t.result,p.check);

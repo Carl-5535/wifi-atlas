@@ -68,6 +68,8 @@ function concept(id,name,title,term,refs,intro,question,variant,setting,fields,n
     else lesson.sample=sample;
   }
   lesson.gen=({trigger:['ax'],color:['ax'],obss:['ax'],sounding:['ac'],puncture:['be'],tidmap:['be'],emlsr:['be']})[id]||[];
+  const opening={ft:2,pmksa:2,color:0,trigger:2,sounding:2,tidmap:0,addba:0,dot1x:2,fourway:2};
+  lesson.introStart=opening[id];
   conceptLessons[id]=lesson;
 }
 const lineCells=(count,mark,tone='green')=>Array.from({length:count},(_,k)=>[mark(k),typeof tone==='function'?tone(k):tone]);
@@ -125,6 +127,17 @@ concept('edca','EDCA','增强型分布式信道接入','Enhanced Distributed Cha
     return [[n,d,t+' μs'],'在本次抽签下要等 '+t+' μs。','16 + ('+n+' + '+d+') × 9 = '+t+' μs。',
       measuredRows(['语音','视频','普通'].map((s,j)=>{const a=16+(j===2?3:2)*9,b=9*Math.floor([3,7,15][j]*v/2);return [s,[[a,'extra'],[b,'gain']],a+b+' μs']}),178,i)];
   },[['队列争用',c=>queueTrail(0,c)]]);
+conceptLessons.edca.introChoices=['语音先发','同时到期','下载先发'];
+conceptLessons.edca.introStart=2;
+conceptLessons.edca.introScene=function(i){
+  const cases=[[0,1],[1,0],[2,0]].map(([a,b])=>[this.run(0,a),this.run(2,b)]);
+  const rows=cases.map(([voice,file],j)=>[this.introChoices[j],[voice,file].map((item,k)=>
+    [item.stats[2][1],j===1?'signal':j===2*k?'pass':'silent'])]);
+  return scene('同一台设备的两个队列','各自等空闲，再倒数抽到的格数',
+    scenarioTable(i,'语音和下载预计倒数到零的时刻',['本轮','语音','普通下载'],rows,'slot-map'),
+    ['语音先到 0','同时到 0，语音优先','下载先到 0'][i],
+    ['语音先等 34 μs，刚好又抽到 0 格。','语音多倒数 1 格，两队都在 43 μs 到期。设备内部先让高优先级队列发。','语音虽然少等 9 μs，却多抽到 3 格，要倒数 27 μs。下载抽到 0 格，反而先发。'][i]);
+};
 concept('txop','TXOP','发送机会','Transmission Opportunity','traffic',
   '赢得信道后，队列可以在允许的时间里继续发送。还要留够时间让对方回复。','这一轮还能再放一份吗？',
   '剩余时间|440 μs|740 μs|1510 μs','每份预算|220 μs|370 μs|500 μs','预算 μs|用掉 μs|可发份数',
@@ -159,6 +172,17 @@ concept('obss','OBSS_PD','异网检测门限','OBSS Packet Detection','srModel h
       measuredRows(['−82','−72','−67'].map((s,j)=>[s,[[b+90,'extra']],s+' dBm']),30,i,(a+90))+
       '<small>蓝条为邻居功率，竖线为选中门限。</small>'];
   },[['OBSS_PD 复用',c=>reuseTrail(1,c)]]);
+conceptLessons.obss.introScene=function(i){
+  const rows=this.options.map((label,j)=>{
+    const [threshold,signal]=this.run(j,this.setting).stats.map(([,v])=>v);
+    const pass=Number(signal)<Number(threshold);
+    return [label,[[pass?'通过':'等待',pass?'pass':'lost'],[pass?'可竞争':'等待',pass?'pass':'silent'],['仍等待','lost']]];
+  });
+  return scene('邻居信号固定为 −76 dBm','先比较门限，再看本网络有没有预约',
+    scenarioTable(i,'比较门限与本网络预约的影响',['门限','功率判断','无预约','预约未到期'],rows,'slot-map'),
+    i?'通过门限，有预约仍要等':'邻居信号达到门限，需要等',
+    ['−76 比 −82 强，第一关就要等。','−76 比 −72 弱，但本网络的预约计时还没结束，不能抢发。','调到 −67 也不能跳过预约。即便没有预约，还要满足发射功率等限制，再参加竞争。'][i]);
+};
 concept('tim','TIM / DTIM','缓存流量指示','Traffic Indication Map','apsdRef',
   '路由器先替睡着的设备存消息，定期在信标里告诉大家，谁有消息要取。','每次看到信标都能收到组播吗？',
   '缓存|仅单播|仅组播|两种都有','DTIM Count|2|0|1','AID 3 位|组提示位|当前提示',
@@ -193,6 +217,16 @@ concept('trigger','Trigger Frame','触发帧','Basic Trigger','tbFormat he',
     return [[i+3,ids.join('、'),ok?(i?'右块':'左块'):'不发'],ok?'只在自己的频块回复。':'没有对应项，本轮不发。',
       '逐项比较 '+(i+3)+' 是否出现在 '+ids.join('、')+'。',strip([['分配',[3,4].map(k=>[ids.includes(k)?'AID '+k:'空','blue'])],['本机',[3,4].map(k=>[k===i+3&&ok?'发':'—',k===i+3&&ok?'green':'idle'])]])];
   },()=>scheduleTrail(0).steps.slice(0,2));
+conceptLessons.trigger.introScene=function(i){
+  const rows=this.options.map((id,j)=>{
+    const block=this.run(j,this.setting).stats[2][1];
+    return ['AID '+id,[[block==='左块'?'发':'—',block==='左块'?'pass':'silent'],
+      [block==='右块'?'发':'—',block==='右块'?'pass':'silent'],[block,j===2?'lost':'signal']]];
+  });
+  return scene('同一份通知，只点名 3 和 4','选择本机编号，看哪一行属于自己',
+    scenarioTable(i,'被指派与未被指派的三台手机',['手机','左块','右块','本轮安排'],rows,'slot-map'),
+    this.options[i]+' 号'+(i===2?'未获指派，本轮不发':'只能用'+this.run(i,this.setting).stats[2][1]),['3 号只分到左块，右块留给 4 号。','4 号只能按指派使用右块，不能自行换到左块。','5 号也听到通知，但名单里没有它。本轮没有随机接入块，不能自行挑一块发。'][i]);
+};
 concept('sounding','Sounding','信道探测','Channel Sounding','steering he',
   '路由器先发一段大家熟悉的训练信号。手机听完回报信道情况，路由器据此调整发送方向。','一份旧反馈还能用吗？',
   '反馈|没收到|刚收到|已过 12 ms','有效期假设|6 ms|10 ms|18 ms','有效期|年龄|本例选择',

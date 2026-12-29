@@ -30,7 +30,7 @@ function mechanism(spec){
     name,title,term,tags,gen,question,options,adjust,values,heading,scope,limit,check,setting,
     intro:spec.intro,introScene:spec.introScene,more:spec.more,body:spec.body,application:spec.application,
     basis:spec.basis,example:spec.example,refs:spec.refs,ask:spec.ask,variable:spec.variable,
-    inactive:spec.inactive,wire:!!spec.packet,packet:spec.packet,start:spec.start??1,
+    inactive:spec.inactive,wire:!!spec.packet,packet:spec.packet,introStart:spec.introStart,start:spec.start??1,
     run(i,v){
       const [diagram,result,reason,readings,math,trace]=spec.simulate(i,v);
       return lessonResult(spec.label,spec.guide,diagram,result,reason,
@@ -55,7 +55,7 @@ function beamPlot(phase,ratio){
     plotLine(points(t=>Math.sin(t)+ratio*Math.sin(t+phase),83),'#5264a5',3)+plotLabel(10,54,'两路相加 ↓','#515750','start'),117);
 }
 const mechanismLessons={
-  beam:mechanism({
+  beam:mechanism({introStart:2,
     name:'Beamforming',title:'波束成形',term:'Transmit Beamforming',tags:'TxBF 相位 天线 预编码 定向发送 波束赋形',gen:['n','ac','ax','be'],
     intro:'两根天线发同一份消息。让两路波峰同时到达手机，叠起来的信号就更强。',question:'两路波到达时，差几度会抵消？',
     options:['同相','差 90°','反相'],variable:'到达相位',label:'上方两路波，下方合成波',guide:'看蓝线的起伏',start:0,
@@ -109,7 +109,7 @@ const mechanismLessons={
           ['再竞争','发送端',t+' μs 后','两项同时空闲后才开始下一段等待，不能把这个时刻当作起发时刻。']]];
     }
   }),
-  bsr:mechanism({
+  bsr:mechanism({introStart:2,
     name:'BSR / BSRP',title:'缓存状态报告',term:'Buffer Status Report',tags:'BSRP Buffer Status Report Poll 队列 上行调度 缓存报告',gen:['ax','axe','be'],
     intro:'路由器看不见手机里积压了多少数据。先问一声，手机就能把自己的排队情况报上来。',question:'没有收到报告，就能当成没有数据吗？',
     options:['还没问','都回复','乙漏报'],variable:'轮询结果',label:'上行队列与路由器视角',guide:'一格示意一份，？为未知',
@@ -132,7 +132,7 @@ const mechanismLessons={
           ['收报告','AP',unknown+' 台未知',i===1?'甲和乙都返回了队列信息。':'只统计确实收到的报告，缺少的可再问。',null,'',!!unknown]]];
     }
   }),
-  ulpower:mechanism({
+  ulpower:mechanism({introStart:2,
     name:'UL Power Control',title:'上行功率控制',term:'Uplink Power Control',tags:'UL Target RSSI Trigger 目标接收功率 AP Tx Power',gen:['ax','axe','be'],wire:true,
     intro:'近处的手机轻声说，远处的手机大声说。路由器希望收到的两路信号强度接近，手机能发多响却有上限。',question:'离得远的手机能达到目标吗？',
     options:['近处','远处','再隔墙'],variable:'手机位置',label:'目标为 −60 dBm',guide:'左边发出，右边到达',
@@ -180,7 +180,7 @@ const mechanismLessons={
           ['核对副本','接收端',i?'丢弃':'通过','首个载荷字节收到 '+frameHex(b)+'。'+(i?'重算与帧尾不符，不回普通 ACK。':'校验相符，假设其他检查也通过，可以回复 ACK。'),null,'',!!i]]];
     }
   }),
-  reorder:mechanism({
+  reorder:mechanism({introStart:0,
     name:'Reordering',title:'接收端重排序',term:'Receive Reordering',tags:'乱序 重排 缓冲窗口 Block ACK 超时',gen:['n','ac','ax','be'],
     intro:'第 3 帧还没来，第 4、5 帧先到了。接收端可以先把它们收好，等缺口补齐再按顺序往上交。',question:'已经收到的帧，为什么还在等？',
     options:['仍缺 3','补回 3','等到超时'],variable:'缺口处理',label:'同一条业务流，序号从左到右',guide:'蓝色暂存，绿色已交',

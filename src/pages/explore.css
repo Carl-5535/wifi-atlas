@@ -36,6 +36,7 @@
 .catalog.compact .topic-card>span{padding:0}
 .hero .metrics dd{font-variant-numeric:tabular-nums}
 .hero .metrics>div:first-child dd{color:#186b60}
+.hero .metrics .draft-tag{display:block;width:max-content;margin:4px 0 0;font-size:11px;letter-spacing:normal}
 .chart-toggle{padding:5px 10px;flex-wrap:nowrap}
 .chart-toggle svg{color:#c84b13}
 .track:has(.trend-view:not([hidden])){height:auto;padding-bottom:22px}
@@ -116,4 +117,29 @@
   .track-head .counter{display:none}
   .track-head h2{font-size:15px}
   .explore-picks button,.library-controls>button{padding:5px}
+}
+
+.draft-tag{display:inline-block;color:var(--rust);background:#fbeadd;font:600 11px/1.6 sans-serif;border-radius:4px;margin-left:5px;padding:0 4px;vertical-align:middle;white-space:nowrap}
+.comparison-bars strong{overflow-wrap:anywhere}
+.study-demo{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:clamp(14px,2.3vw,28px);margin:16px 0 22px}
+.study-demo header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:13px}
+.study-demo h3{font-size:clamp(17px,2vw,21px);line-height:1.45}
+.study-demo header span{font-size:12px;color:var(--teal);white-space:nowrap}
+.study-demo .explore-picks{display:inline-flex;max-width:100%;flex-wrap:wrap}
+.study-demo button{min-height:34px}
+.study-figure{margin-top:20px}
+.study-row{display:grid;grid-template-columns:minmax(195px,24%) 1fr 110px;gap:12px;align-items:center;margin-top:10px;font-size:14px;font-variant-numeric:tabular-nums}
+.study-row strong{text-align:right}
+.study-row>div{display:flex;background:#efefeb;height:32px;border-radius:6px;overflow:hidden}
+.study-row span{display:grid;place-items:center;text-align:center;font-size:12px;font-weight:550;border-right:1px solid white;background:#20776a;color:white}
+.study-row span.wait{background:#dce5ef;color:#314866}
+.study-row span.idle{background:#efefeb;color:var(--muted)}
+.study-row span.loss{background:var(--rust)}
+.study-figure p{margin:18px 0 6px;line-height:1.7;font-size:15px}
+.study-figure small{font-size:13px;color:var(--muted);line-height:1.65;display:block}
+@media(max-width:780px){
+  .study-row{grid-template-columns:1fr auto;gap:6px;font-size:13px;margin-top:14px}
+  .study-row>div{grid-area:2/1/3/3}
+  .study-row span{font-size:11px}
+  .study-demo .explore-picks button{flex:auto}
 }

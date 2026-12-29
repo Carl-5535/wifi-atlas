@@ -32,6 +32,7 @@ document.addEventListener('click',e=>{
   pickExplore(b);
   history.replaceState(null,'',scenarioHash(id,n));
   app.querySelector('.route-answer').innerHTML=pathAnswer(id,n);
+  markTerms(app.querySelector('.route-answer'));
   window.scrollBy(0,b.getBoundingClientRect().top-top);
 });
 function relatedPaths(test){

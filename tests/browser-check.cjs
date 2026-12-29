@@ -36,6 +36,9 @@ async function checkStories(page,touch=false){
     assert.equal(await chosen(),'go-2');
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await press('.story-back a');
+    await page.waitForSelector('.story-cards');
+    const card=page.locator('.story-cards [href="#stories/'+id+'"]');
+    assert.ok(await card.evaluate(a=>a.getBoundingClientRect().bottom>0&&a.getBoundingClientRect().top<innerHeight),id);
   }
   await page.goto(url+'#paths');
   await press('.path-cards a[href="#paths/roam"]');
@@ -183,7 +186,7 @@ async function checkPrimerPosition(page){
 
 // Compare the very same cells on every selection, also on touch screens.
 async function checkScenarioTables(page,touch=false){
-  for(const id of ['psc','rnr','dfs','csa','roam','multicast','uhr','privacy','mesh','macaddr','uora']){
+  for(const id of ['tsf','edca','trigger','obss','mlo','psc','rnr','dfs','csa','roam','multicast','uhr','privacy','mesh','macaddr','uora']){
     const href=url+'#features/'+id;
     await page.goto(href);
     const table=page.locator('[data-lesson="'+id+'"] .brief .scenario-table');
@@ -497,6 +500,85 @@ async function checkStarter(page,touch=false){
   assert.equal(page.url(),url+'#features/start/1');
 }
 
+async function checkReadingReturn(page,touch=false){
+  const press=selector=>page.locator(selector).first()[touch?'tap':'click']();
+  const wait=selector=>page.locator(selector).first().waitFor();
+  await page.goto(url+'#paths/missing6');
+  await press('.primary-story');
+  await wait('.story-total');
+  assert.match(await page.locator('.story-total').innerText(),/未发现/);
+  await press('[data-story="pick-0-3"]');
+  assert.match(await page.locator('.story-total').innerText(),/等齐信息 63 TU/);
+  await press('[data-story="pick-1-2"]');
+  assert.match(await page.locator('.story-total').innerText(),/等齐信息 3 TU/);
+  await press('.search-btn');
+  const input=page.locator('.search-field input');
+  await input.fill('什么是 RU');
+  assert.equal(await page.locator('.results a').first().getAttribute('href'),'#features/ofdma');
+  await input.fill('OFDMAA');
+  await wait('.results .empty');
+  assert.match(await page.locator('.search-hints').innerText(),/OFDMA/);
+  await input.fill('OFDMA 有什么用');
+  await input.press('Enter');
+  await wait('[data-lesson=ofdma]');
+  await press('.lesson-heading .term-link[title="解释 RU"]');
+  await wait('.term-panel .ru-sample');
+  await press('.term-panel [data-action=close]');
+  for(const part of ['lab','brief','process','packet','top']){
+    await press('[data-readpart="'+part+'"]');
+    if(part==='packet'){
+      await wait('.trail-reader');
+      const y=await page.locator('.trail-reader').evaluate(el=>el.getBoundingClientRect().top);
+      assert.ok(y>=35&&y<110,'packet position '+y);
+    }
+    assert.equal(page.url(),url+'#features/ofdma');
+  }
+  assert.equal(await page.evaluate(()=>scrollY),0);
+  const card='.topic-card[href="#features/throughput"]';
+  await page.goto(url+'#features');
+  await page.locator(card).evaluate(el=>el.scrollIntoView({block:'center'}));
+  const y=await page.evaluate(()=>scrollY);
+  assert.ok(y>500);
+  for(const back of ['history','crumb']){
+    await press(card);
+    await wait('[data-lesson=throughput]');
+    if(back==='history')await page.goBack();
+    else await press('.crumbs a');
+    await wait(card);
+    assert.ok(Math.abs(await page.evaluate(()=>scrollY)-y)<3,back+' lost catalog offset');
+    assert.ok(await page.locator(card).evaluate(el=>el===document.activeElement));
+  }
+  for(const hash of ['gen/ax','all/beacon/compact','group/'+await page.evaluate(()=>chapters.ofdma[0])]){
+    await page.goto(url+'#features/'+hash);
+    const cards=page.locator('.topic-card:visible');
+    const ids=await cards.evaluateAll(links=>links.map(a=>a.hash));
+    const index=hash==='gen/ax'?ids.indexOf('#features/ofdma'):0;
+    await press('.topic-card[href="'+ids[index]+'"]');
+    await wait('.lesson-nav');
+    assert.equal(await page.locator('.lesson-nav a').last().getAttribute('href'),ids[index+1]);
+    await press('.lesson-nav a:last-child');
+    await wait('[data-lesson="'+ids[index+1].split('/')[1]+'"]');
+    assert.equal(await page.locator('.lesson-nav a').first().getAttribute('href'),ids[index]);
+    await press('.crumbs a');
+    await wait('.catalog');
+    assert.equal(page.url(),url+'#features/'+hash);
+  }
+  for(const [route,choice,link] of [['branches/iot','[data-use="1"]','.branch-topic a'],['compare/ax,be','[data-explore=differences]','.tech-link']]){
+    await page.goto(url+'#'+route);
+    await press(choice);
+    await press('[data-setting="2"]');
+    for(const back of ['history','crumb']){
+      await press(link);
+      await wait('.lesson');
+      if(back==='history')await page.goBack();
+      else await press('.crumbs a');
+      await wait(choice);
+      assert.equal(await page.locator('[data-setting="2"]').getAttribute('aria-pressed'),'true');
+      assert.equal(await page.locator(choice).getAttribute('aria-pressed'),'true',route+' '+back);
+    }
+  }
+}
+
 async function check() {
   const browser=await chromium.launch({headless:true,channel:process.env.PW_CHANNEL||undefined});
   try {
@@ -521,6 +603,8 @@ async function check() {
     const requested=[];
     page.on('request',request=>requested.push(request.url().split('/').at(-1)));
     await page.goto(url+'#stories/upload');
+    await ready('.story-stage');
+    assert.ok(!requested.some(f=>['trails.js','studio.js','packet-pdml.js'].includes(f)));
     await page.goto(url+'#features/cfo');
     await ready('[data-lesson=cfo]');
     await expand('.evidence-level');
@@ -551,12 +635,18 @@ async function check() {
     assert.equal(requested.filter(f=>f==='packet-pdml.js').length,1);
     await checkStarter(page);
     await checkStories(page);
+    await checkReadingReturn(page);
     await checkCsaStart(page);
     await checkGuidedLessons(page);
     await checkScenarioTables(page);
     await checkTrailPosition(page);
+    for(const id of ['uhr','mapc']){
+      await open('/'+id,'.draft-notice');
+      assert.match(await find('.draft-notice').innerText(),/草案/);
+    }
     await open('','.catalog');
     const keys=await page.evaluate(()=>courseOrder);
+    for(const id of ['uhr','mapc'])assert.match(await find('.topic-card[href="#features/'+id+'"]').innerText(),/草案/);
     const targets=Array.from(checkInventory().keys());
     for (const width of [320,390,768,960,961,1366]) {
       await page.setViewportSize({width,height:940});
@@ -1216,6 +1306,7 @@ async function check() {
     mobile.setDefaultTimeout(6500);
     await checkStarter(mobile,true);
     await checkStories(mobile,true);
+    await checkReadingReturn(mobile,true);
     await checkCsaStart(mobile,true);
     await checkGuidedLessons(mobile,true);
     await checkScenarioTables(mobile,true);

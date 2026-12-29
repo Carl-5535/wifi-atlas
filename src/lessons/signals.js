@@ -58,7 +58,7 @@ function preambleTime(n){
   return {head,data,total:head+data};
 }
 const signalLessons={
-  preamble:{
+  preamble:{introStart:1,
     ledger:'沿发送时间轴核对各段的起止位置',
     check:'前两段训练一共 16 μs，加上 L-SIG 才到 20 μs。检测失败时仍能计算发送用时，但接收端未必能读出长度和速率。',
     trial(i,n,m){
