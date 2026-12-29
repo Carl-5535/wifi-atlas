@@ -40,7 +40,7 @@ function diagram(g) {
       <g stroke="#828584">${marks}</g><g fill="var(--orange)">${points}</g>
     </svg>
     <div class="device-shadow"></div>
-    ${g.id === 'be' ? '<img class="main-device" src="assets/router.png" alt="">' : `<span class="underlay sprite-${g.art}"></span>` + sprite(g)}
+    ${g.id === 'be' ? '<img class="main-device" src="assets/router.webp" alt="">' : `<span class="underlay sprite-${g.art}"></span>` + sprite(g)}
     <svg class="wires" viewBox="0 0 720 500" aria-hidden="true">${wires}</svg>
     ${highlights.map((id,i) => `<button class="pin-label pin-${i}" data-feature="${id}" style="left:${labels[i][0]/7.2}%;top:${labels[i][1]/5}%" title="${features[id][1]}">${features[id][0]} ${icon('plus',15)}</button><button data-feature="${id}" tabindex="-1" class="pin-hit" aria-label="${features[id][1]}" style="left:${pins[i][0]/7.2}%;top:${pins[i][1]/5}%"></button>`).join('')}
   </div>`;
@@ -253,7 +253,7 @@ function detailPanel(g, selected = g.features[0]) {
 }
 function searchPanel() {
   openPanel('搜索图鉴', `<label class="search-field">${icon('search',21)}<input type="search" placeholder="搜问题、技术或标准，如隔墙网速慢" aria-label="搜索图鉴" autocomplete="off"></label>
-    <div class="search-hints">${['网速慢','穿墙信号差','走动掉线','待机耗电','通话卡顿'].map(label=>`<button>${label}</button>`).join('')}</div>
+    <div class="search-hints">${['网速慢','穿墙信号差','走动掉线','待机耗电','OFDM 与 OFDMA 区别'].map(label=>`<button>${label}</button>`).join('')}</div>
     <div class="results" aria-live="polite"></div>`, 'search-panel');
   const input = panel.querySelector('input');
   const results = panel.querySelector('.results');
@@ -329,7 +329,8 @@ document.addEventListener('click',e=>{
   if (!btn) return;
   const d = btn.dataset;
   if ('dismiss' in d) panel.close();
-  if (d.searchCompare) {showComparison(d.searchCompare,true);panel.querySelector('.brief-compare a')?.focus();return}
+  if (d.searchCompare) return showComparison(d.searchCompare,true,Number(d.group));
+  if (d.concept) return showComparison(d.concept,d.source==='search',Number(d.group));
   if (d.action) return actions[d.action]();
   if (d.era) {
     stopPlay();

@@ -1,4 +1,37 @@
 // Fixed, independent teaching examples. The full lab owns its parameters and URL.
+// A shared origin makes differences in direction and length visible.
+function phasePanel(items,active,label){
+  return '<div class="phase-panel">'+items.map(([name,angle,length,caption],j)=>{
+    const dx=length*33*Math.cos(angle),dy=-length*33*Math.sin(angle);
+    const x=46+dx,y=46+dy,ink=j===active?'#ad3b0c':'#146e60';
+    return '<div'+(active===j?' aria-current="true"':'')+'><b>'+name+'</b>'+
+      '<svg viewBox="0 0 92 92" role="img" aria-label="'+label+' '+caption+'">'+
+      '<circle cx="46" cy="46" r="33" stroke="#c2cec7" stroke-dasharray="3 3" fill="none"/>'+
+      '<path d="M6 46H86 M46 6V86" stroke="#c2cec7"/>'+
+      '<line x1="46" y1="46" x2="'+x+'" y2="'+y+'" stroke="'+ink+'" stroke-width="3"/>'+
+      '<circle cx="'+x+'" cy="'+y+'" r="4" fill="'+ink+'"/></svg><small>'+caption+'</small></div>';
+  }).join('')+'</div>';
+}
+function signalReadout(items){
+  return '<div class="signal-readout">'+items.map(([label,value])=>'<div><span>'+label+'</span><b>'+value+'</b></div>').join('')+'</div>';
+}
+function toneOverlap(offset){
+  // Magnitude of a rectangular one-symbol window, frequency in bins.
+  const sinc=x=>Math.abs(x)<1e-9?1:Math.abs(Math.sin(Math.PI*x)/(Math.PI*x));
+  const x=f=>110+120*f,y=v=>113-87*v;
+  const lobes=[0,1].map((k,j)=>{
+    const points=Array.from({length:321},(_,n)=>{
+      const f=(n+10-110)/120;
+      return [x(f),y(sinc(f-k-offset))];
+    });
+    return plotLine(points,j?'#5264a5':'#146e60',2.5);
+  }).join('');
+  const reads=[0,1].map(k=>[sinc(k-offset),sinc(k-1-offset)]);
+  const marks=reads.map(([a,b],k)=>'<path d="M'+x(k)+' 12V116" stroke="#a5441a" stroke-dasharray="4 3"/>'+
+    plotDot(x(k),y(a),'#146e60',5)+plotDot(x(k),y(b),'#5264a5',4)+plotLabel(x(k),134,'读 '+(k?'B':'A'))).join('');
+  return lessonPlot('两路频谱的幅度，虚线是接收机固定的读数位置',plotLine([[8,113],[332,113]],'#b5bbb3',1)+lobes+marks,144)+
+    signalReadout([['读 A 时 · 绿线 A',concise(reads[0][0],2)],['混入的蓝线 B',concise(reads[0][1],2)]]);
+}
 function primer(intro,question,choices,show,follow,explain,start=1) {
   return {intro,question,choices,show,follow,explain,start};
 }
@@ -111,17 +144,22 @@ function changePrimer(root,button) {
   feedback.dataset.width=String(previous.width);
 }
 
-function showComparison(id,fromSearch=false) {
-  const [,question,rows]=comparisonFor(id);
-  const single=rows.every(([key])=>key===id);
+function showComparison(id,fromSearch=false,index){
+  const groups=topicComparisons.filter(([, ,rows])=>rows.some(([key])=>key===id));
+  const group=groups.find(g=>g===topicComparisons[index])||comparisonFor(id);
+  const [,question,rows]=group;
+  const more=groups.filter(g=>g!==group).map(g=>
+    `<button data-concept="${id}" data-source="${fromSearch?'search':'lesson'}" data-group="${topicComparisons.indexOf(g)}">${g[1]}${icon('right',15)}</button>`).join('');
   const content=rows.map(([key,label,text])=>{
     const current=!fromSearch&&id===key,tag=current?'div':'a';
     const href=fromSearch?"#features/"+key:document.querySelector(`.lesson-nav a[href="#features/${key}"],.lesson-nav a[href^="#features/${key}/"]`)?.hash||pathLink(currentPath,key);
     const link=current?'':` href="${href}" data-dismiss`;
     return `<${tag}${link} class="compare-topic">
-      <strong>${icon(key,21)}${single?label:features[key][0]}${current?'':icon('right',15)}</strong>
-      <p>${single?'':`<b>${label}</b>`}${text}</p>
+      <strong>${icon(key,21)}${features[key][0]}${current?'':icon('right',15)}</strong>
+      <p><b>${label}</b>${text}</p>
     </${tag}>`;
   }).join('');
-  openPanel('概念对照',`<div class="brief-compare"><h3>${question}</h3>${content}</div>`);
+  openPanel('概念对照',`<div class="brief-compare"><h3 tabindex="-1">${question}</h3>${content}
+    ${more?'<div class="concept-links"><b>继续比较 '+features[id][0]+'</b>'+more+'</div>':''}</div>`);
+  panel.querySelector('.brief-compare h3').focus({preventScroll:true});
 }

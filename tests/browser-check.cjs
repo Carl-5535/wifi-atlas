@@ -10,14 +10,20 @@ async function checkStories(page,touch=false){
   const press=selector=>page.locator(selector).first()[touch?'tap':'click']();
   const chosen=()=>page.locator('.story-steps [aria-pressed=true]').getAttribute('data-story');
   await page.goto(url+'#stories');
-  assert.equal(await page.locator('.story-cards a').count(),25);
+  assert.equal(await page.locator('.story-cards a').count(),31);
   const stories=await page.evaluate(()=>storyDefs.map(d=>d.id));
   for(const id of stories){
     await press('.story-cards [href="#stories/'+id+'"]');
     await page.waitForSelector('.story-stage');
     assert.equal(await chosen(),'go-0');
+    const chart=page.locator('.flow-map');
+    const initial=await chart.count()?await chart.innerHTML():'';
     await press('[data-story="next"]');
     assert.equal(await chosen(),'go-1');
+    if(initial){
+      assert.notEqual(await chart.innerHTML(),initial,id);
+      assert.ok(await chart.locator('[aria-current=step]').count(),id);
+    }
     const column=await page.locator('[data-story="pick-0-1"]').getAttribute('aria-pressed')==='true'?0:1;
     await press('[data-story="pick-0-'+column+'"]');
     assert.equal(await chosen(),'go-0');
@@ -453,6 +459,37 @@ async function check() {
       }
       await ready(selector);
     };
+    const requested=[];
+    page.on('request',request=>requested.push(request.url().split('/').at(-1)));
+    await page.goto(url+'#stories/upload');
+    await page.goto(url+'#features/cfo');
+    await ready('[data-lesson=cfo]');
+    await expand('.evidence-level');
+    await ready('.trail-route [data-trail-step="0"]');
+    await page.goto(url+'#features/twt');
+    await ready('[data-lesson=twt]');
+    assert.ok(!requested.some(f=>/^(router|devices)\.(png|webp)$|packet-pdml/.test(f)));
+    await click('[data-brief-compare]');
+    await ready('.brief-compare [href="#features/tim"]');
+    await ready('.brief-compare [href="#features/uapsd"]');
+    await click('[data-concept=twt]');
+    await click('.brief-compare [href="#features/rtwt"]');
+    await ready('[data-lesson=rtwt]');
+    await click('.search-btn');
+    await find('.search-field input').fill('FILS 和 UPR 的区别');
+    await page.keyboard.press('Enter');
+    await ready('.brief-compare [href="#features/upr"]');
+    await click('.brief-compare [href="#features/fd"]');
+    await ready('[data-lesson=fd]');
+    assert.ok(!requested.includes('packet-pdml.js'));
+    await expand('.evidence-level');
+    await ready('.trail-route [data-trail-step="0"][aria-pressed="true"]');
+    await ready('.discovery-reader .wire-inspector');
+    await page.goto(url+'#features/fec');
+    await ready('[data-lesson=fec]');
+    await expand('.evidence-level');
+    await ready('.trail-route [data-trail-step="0"][aria-pressed="true"]');
+    assert.equal(requested.filter(f=>f==='packet-pdml.js').length,1);
     await checkStories(page);
     await checkCsaStart(page);
     await checkGuidedLessons(page);
@@ -491,6 +528,12 @@ async function check() {
               if(el.clientWidth&&el.scrollWidth>el.clientWidth+2)failed.push([id,el.tagName,el.innerText]);
             }
             if(!quick.querySelector('.brief-board').innerText||/undefined|NaN/.test(quick.innerHTML))failed.push([id,'drawing']);
+          }
+          if(id==='ofdma'){
+            const rounds=[...quick.querySelectorAll('.spectrum-pair')];
+            const [a,b,c]=[...rounds[3].children].map(el=>el.getBoundingClientRect().width);
+            if(rounds.length!==4||rounds.slice(0,3).some(row=>row.firstElementChild.offsetWidth<row.clientWidth-1)
+              ||Math.abs(a-c)>1||Math.abs(a/b-106/26)>.05)failed.push([id,'RU proportions',a,b,c]);
           }
           if(id==='mesh'){
             const sender=quick.querySelector('.relay-chart tr:nth-child(2) .relay-source');
@@ -645,7 +688,7 @@ async function check() {
           const nav=await page.locator('.lesson-nav a').evaluateAll(links=>links.map(a=>a.hash));
           const route='#features'+origin;
           assert.equal(await find('.crumbs a').getAttribute('href'),route);
-          assert.match(await find('.crumbs span').innerText(),new RegExp('路径 0'+(i+1)+' / 0'+ids.length));
+          assert.equal(await find('.crumbs span').innerText(),'路径 '+String(i+1).padStart(2,'0')+' / '+String(ids.length).padStart(2,'0'));
           if(i)assert.equal(nav[0].split('/')[1],ids[i-1]);
           else assert.equal(nav[0],route);
           if(i+1<ids.length)assert.equal(nav[1].split('/')[1],ids[i+1]);

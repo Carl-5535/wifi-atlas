@@ -17,13 +17,13 @@ const scenarios={
     answer:'先看数据往哪边走。路由器给多台手机发数据，和多台手机向路由器发数据，需要的协调不同。',branches:[
       {label:'同时下载',why:'路由器可以分频率，也可以利用不同的空间方向，同时服务多台手机。',topics:'ofdm ofdma mu',story:'downlink'},
       {label:'同时上传',why:'路由器先了解谁有数据，再通知每台手机何时发、用哪块频率。',topics:'bsr trigger ulpower',story:'upload'},
-      {label:'有人等得久',why:'分配多块频率与开放随机接入是两种办法。随机选到同一块仍会冲突。',topics:'mru uora fairness',story:''}
+      {label:'有人等得久',why:'先看别人占了多久，再看能否同时发。慢设备可能长时间占用信道，随机接入时选到同一块也会冲突。',topics:'mru uora fairness',story:'legacyair',related:'legacy compat'}
     ]},
   discovery:{name:'发现与接入',icon:'search',question:'手机怎样找到网络并连上？',
     answer:'先收到网络公告，再核对接入条件。找不到名字和看得到却连不上，卡在不同阶段。',branches:[
       {label:'列表里没有网络',why:'手机要听到公告或探测响应，才能识别候选。多个网络也可能共用一份公告。',topics:'tsf bss mbssid',story:'connect'},
       {label:'有名字却连不上',why:'看到名字只完成了发现。接下来还要匹配安全能力、完成关联和密钥确认。',topics:'bss rsn fourway',story:'connect/0-1-0'},
-      {label:'只缺 6 GHz',why:'先确认能否使用该频段，再看低频段的提示和优先扫描信道。',topics:'band6 rnr psc',story:'find6'}
+      {label:'只缺 6 GHz',why:'先确认能否使用该频段，再看低频段的提示和优先扫描信道。',topics:'band6 rnr psc',story:'find6',also:'bands'}
     ]},
   roam:{name:'漫游断音',icon:'roam',question:'从会议室走到走廊，通话为什么中断？',
     answer:'手机要找到新接入点，再重新接入。找得慢或重新验证花得久，都可能让通话短暂断音。',branches:[
@@ -46,19 +46,19 @@ const scenarios={
   slow:{name:'下载慢',icon:'downlink',question:'连接速率有 1201 Mbps，为什么下载慢？',
     answer:'1201 Mbps 只算传数据时的速率。等信道、等确认和补发也花时间，应用拿到的新数据就少了。',branches:[
       {label:'标称速率很高',why:'标称速率只计传数据的时段。等待、确认和封装都会占时间，聚合可以分摊一部分。',topics:'phy throughput ampdu',story:'speed'},
-      {label:'速率本身就低',why:'先看每个符号能带多少有效比特，再看每秒能发多少个符号。',topics:'mcs nss gi',story:'rate'},
+      {label:'速率本身就低',why:'先看每个符号能带多少有效比特，再看每秒能发多少个符号。',topics:'mcs nss gi',story:'rate',also:'evolution',related:'dsss cck qam64'},
       {label:'速度忽高忽低',why:'尝试更快的档位会增加失败风险。补发太多时，慢一档反而更快。',topics:'autorate retry throughput',story:'adapt'}
     ]},
   signal:{name:'信号变弱',icon:'pulse',question:'隔了一面墙，连接速率为什么降低？',
     answer:'信号变弱，高速发送更容易失败。换个更稳的档位、减少同时传送的数据流，有时能少重试。',branches:[
-      {label:'隔墙后降速',why:'墙增加损耗。接收端分辨不清密集的星座点时，设备可能改用更稳的档位。',topics:'mcs pathloss autorate',story:'adapt'},
+      {label:'隔墙后降速',why:'墙增加损耗。接收端分辨不清密集的星座点时，设备可能改用更稳的档位。',topics:'mcs pathloss autorate',story:'adapt',also:'denseqam'},
       {label:'并行流变少',why:'两条传播路径变得难以区分时，多根天线也未必能同时传两份内容。',topics:'nss mimo beam',story:'antennas'},
-      {label:'只能收到不能回',why:'手机和路由器的发射功率可能不同。能收到公告，回复却未必能到达。',topics:'budget pathloss retry',story:'coverage'}
+      {label:'只能收到不能回',why:'手机和路由器的发射功率可能不同。能收到公告，回复却未必能到达。',topics:'budget pathloss retry',story:'coverage',also:'bands',related:'band5'}
     ]},
   security:{name:'安全接入',icon:'shield',question:'密码没输错，为什么还是连不上？',
     answer:'家庭、企业与公共热点核对的条件不同。先选网络类型，再看接入在哪一步停下。',branches:[
       {label:'家庭密码',why:'先比对双方支持的方式，再分清口令验证发生在关联前还是关联后。',topics:'rsn wpa2 wpa3',story:'connect'},
-      {label:'企业账号',why:'关联后可能还要验证个人身份。身份验证通过，仍需确认本次连接的密钥。',topics:'rsn dot1x fourway',story:'security/2-0-0'},
+      {label:'企业账号',why:'关联后可能还要验证个人身份。身份验证通过，仍需确认本次连接的密钥。',topics:'rsn dot1x fourway',story:'security/2-0-0',related:'fils'},
       {label:'公共热点',why:'无需口令也可能加密。再分清热点身份、数据保护与管理消息保护。',topics:'owe pmf passpoint',story:'security/3-0-0'}
     ]},
   links:{name:'双频并发',icon:'mlo',question:'两条链路都关联了，能同时收发吗？',
@@ -93,8 +93,8 @@ const scenarios={
     ]},
   errors:{name:'传输出错',icon:'fec',question:'听错一部分，还能读出完整消息吗？',
     answer:'先看信号偏了多少。可以靠冗余纠错，或利用不同频率和天线多留一份线索。仍收不全时，再看确认和补发。',branches:[
-      {label:'还能读对',why:'接收点偏离理想位置时，冗余信息可能帮接收机纠正错误。',topics:'evm fec interleave',story:'receive'},
-      {label:'某段频率很差',why:'把信息分散到不同频率或提供额外副本，有机会抵抗局部损伤。',topics:'interleave dcm ehtdup',story:'encode'},
+      {label:'还能读对',why:'接收点偏离理想位置时，冗余信息可能帮接收机纠正错误。',topics:'evm fec interleave',story:'receive',also:'denseqam',related:'qam256 qam1024 qam4096'},
+      {label:'某段频率很差',why:'把信息分散到不同频率或提供额外副本，有机会抵抗局部损伤。',topics:'interleave dcm ehtdup',story:'encode',related:'stbc'},
       {label:'整帧检查失败',why:'纠错后仍未通过校验，就要靠确认与重传补齐。',topics:'fcs retry blockack',story:'recover'}
     ]},
   wave:{name:'信号变化',icon:'csi',question:'无线信号变化会影响什么？',
@@ -107,12 +107,12 @@ const scenarios={
     answer:'先看设备需要获得新配置、使用已有凭据，还是只想和附近设备通信。',branches:[
       {label:'无屏设备配网',why:'新设备缺少入网资料。扫码可帮助建立可信引导，再交付配置，之后才开始接入。',topics:'dpp rsn bss',story:'connect'},
       {label:'自动连接热点',why:'已有资料时，手机可以先判断热点是否匹配，再使用相应身份接入。',topics:'passpoint dot1x privacy',story:'security/2-0-0'},
-      {label:'设备互相发现',why:'发现附近服务和建立直连组解决两个问题。它们不要求先加入同一台家用路由器。',topics:'aware direct',story:''}
+      {label:'设备互相发现',why:'发现附近服务和建立直连组解决两个问题。它们不要求先加入同一台家用路由器。',topics:'aware direct',story:'nearby'}
     ]},
   missing6:{name:'找不到 6 GHz',icon:'psc',question:'为什么搜不到 6 GHz 网络？',
     answer:'先看终端能否监听目标频段，再看它会去哪条信道听、能否收到完整公告。能看到网名后才检查接入要求。',branches:[
       {label:'完全看不到',why:'先确认手机能使用目标频段，再看它会去哪些信道听，能否得到其他频段的提示。',topics:'band6 psc rnr',story:'find6'},
-      {label:'找到信道仍需等',why:'短提示可先筛选目标，完整公告给出接入信息。比较等待信标和直接收到完整响应。',topics:'fd upr tsf',story:'find6/0-2-0'},
+      {label:'找到信道仍需等',why:'短提示可先筛选目标，完整公告给出接入信息。比较等待信标和直接收到完整响应。',topics:'fd upr tsf',story:'find6/0-2-0',also:'quickjoin'},
       {label:'看到了却连不上',why:'发现目标后还要核对安全能力。把接入失败与完全没收到公告分开。',topics:'rsn wpa3 pmf',story:'security/1-0-0'}
     ]},
   offline:{name:'已连无网',icon:'bss',question:'连上 Wi-Fi 为什么还不能上网？',
@@ -123,7 +123,7 @@ const scenarios={
     ]},
   full:{name:'满格仍慢',icon:'cca',question:'信号满格，速度为什么还很慢？',
     answer:'信号格只反映一侧的接收情况。先分清等了很久、经常出错还是选速过高，再看真正交付了多少。',branches:[
-      {label:'人多时慢',why:'强信号也要等别人发完。先把等待时间和真正传数据的时间分开。',topics:'cca csma throughput',story:'speed'},
+      {label:'人多时慢',why:'强信号也要等别人发完。先把等待时间和真正传数据的时间分开。',topics:'cca csma throughput',story:'speed',also:'legacyair'},
       {label:'干扰时慢',why:'手机能听见路由器，也可能同时听见很强的干扰。接收失败就要补发。',topics:'interference retry',story:'reuse'},
       {label:'速率反复变',why:'高速档位的失败率如果升高，换回低档可能交付更多数据。',topics:'autorate mcs',story:'adapt'}
     ]},
@@ -137,7 +137,7 @@ const scenarios={
     answer:'配置宽度是上限。核对主信道和禁用块，再区分整个网络能用的频谱与某台设备获分的部分。',branches:[
       {label:'部分频段忙',why:'先定位主信道，再看可否跳过受扰块，或只能缩到连续的窄信道。',topics:'bw320 bond puncture',story:'holes'},
       {label:'只分到一小块',why:'整个网络的可用带宽和分配给一个用户的资源不同。',topics:'ofdma mru',story:'downlink/1-0-0'},
-      {label:'突然换信道',why:'原信道不再可用时，路由器可能迁移。新信道未必支持原来的宽度。',topics:'dfs csa acs',story:'channel'}
+      {label:'突然换信道',why:'原信道不再可用时，路由器可能迁移。新信道未必支持原来的宽度。',topics:'dfs csa acs',story:'channel',related:'afc'}
     ]},
   late:{name:'消息晚到',icon:'tim',question:'待机时为什么收消息很慢？',
     answer:'先分清单播和组播，再看设备多久才检查缓存、能否主动触发交付，或何时到达约定窗口。',branches:[
@@ -153,7 +153,7 @@ const scenarios={
     ]},
   antennas:{name:'天线增多',icon:'mimo',question:'天线翻倍为什么速度没翻倍？',
     answer:'能否送两路独立数据，取决于两端能力和路径能否分开。多余的天线也可用于增强同一份信号。',branches:[
-      {label:'单台速度没变',why:'增加天线后，两端能力和传播路径仍可能只支持一条独立数据流。',topics:'mimo nss stbc',story:'antennas'},
+      {label:'单台速度没变',why:'增加天线后，两端能力和传播路径仍可能只支持一条独立数据流。',topics:'mimo nss stbc',story:'antennas',related:'siso'},
       {label:'覆盖变好',why:'发射端可利用信道反馈调整各路信号的相位，把能量集中到目标方向。',topics:'sounding csi beam',story:'antennas/2-2-0'},
       {label:'多台才有收益',why:'不同用户的信道足够容易区分时，路由器可以同时发送多路数据。',topics:'sounding mu ofdma',story:'downlink'}
     ]}
@@ -176,17 +176,19 @@ const stepCaptions={
   stbc:'多一份线索',preamble:'找起点',cfo:'校频偏',equalizer:'还原数据',sensing:'对比环境',ftm:'量往返时间',
   ranging:'看测距调度',dpp:'交付配置',privacy:'看地址',aware:'发现服务',direct:'连接方式',fd:'短提示',
   upr:'完整公告',bw320:'数频块',dfs:'查雷达避让',csa:'看迁移公告',sounding:'获取反馈',
-  fils:'看快速接入',afc:'查频率许可'
+  fils:'看快速接入',afc:'查频率许可',legacy:'比较占用时长',compat:'看保护开销',dsss:'看码片',cck:'看码序列',band5:'比频段',siso:'单流基线',
+  qam64:'每点六位',qam256:'每点八位',qam1024:'每点十位',qam4096:'每点十二位'
 };
 const scenarioIds=Object.keys(scenarios);
 const scenarioIcons=Object.fromEntries(scenarioIds.map(id=>[id,scenarios[id].icon]));
 const routeTopics=branch=>branch.topics.split(' ');
-const pathStories=id=>[...new Set(scenarios[id].branches.map(b=>b.story.split('/')[0]).filter(Boolean))];
+const branchStories=b=>[b.story,b.also].filter(Boolean);
+const relatedTopics=b=>b.related?b.related.split(' '):[];
+const pathStories=id=>[...new Set(scenarios[id].branches.flatMap(branchStories).map(key=>key.split('/')[0]))];
 const pathsForStory=id=>scenarioIds.filter(key=>pathStories(key).includes(id));
-const relatedOnly={security:['fils'],narrow:['afc'],errors:['stbc']};
 const studyPaths=scenarioIds.map(id=>{
   const {name,question,answer,branches}=scenarios[id];
-  return [name,question,answer,[...new Set([...branches.flatMap(routeTopics),...relatedOnly[id]||[]])]];
+  return [name,question,answer,[...new Set([...branches.flatMap(routeTopics),...branches.flatMap(relatedTopics)])]];
 });
 const pathSteps=studyPaths.map(([,,,ids])=>ids.map(id=>stepCaptions[id]));
 function scenarioChoice(id,hash){

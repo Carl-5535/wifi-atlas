@@ -78,13 +78,8 @@ function lesson(id,linked) {
     </details>
     <details class="lesson-level evidence-level">
       <summary>${icon('book',19)}${packetExamples[id]||extraLessons[id]?.wire||['fd','upr','csma'].includes(id)?'收发过程与报文':'过程与依据'}<small>${proof}</small>${icon('down',18)}</summary>
-      ${extraLessons[id]&&!separateCase(id)?'':caseJump(id)}
-      ${trailIndex[id]?`<section class="case-panel protocol-trail" tabindex="-1" aria-label="${trailIndex[id][0]}">${trailView(id,{})}</section>`:''}
-      ${separateCase(id)?`<details class="case-extension"><summary>延伸算例 · ${separateCase(id)[1]}</summary>
-        <section class="case-panel worked-example" tabindex="-1" aria-label="配套实验"></section></details>`:''}
-      ${['fd','upr'].includes(id)?'<section class="case-panel discovery-reader" aria-label="发现帧逐字段解读"></section>':''}
+      ${needsPacketData(id)?'<div data-process><p role="status">正在读取本地报文资料…</p></div>':lessonEvidencePanels(id)}
       <div class="beacon-view">${beaconView(id)}</div>
-      ${morePackets(id)}
       ${observationFor(id)}
       ${radioNotes(id)}
       ${rateNotes(id)}
@@ -98,6 +93,53 @@ function lesson(id,linked) {
     ${lessonConnections(id)}
     ${lessonNavigation(id)}
   </article>`;
+}
+function needsPacketData(id){
+  const lesson=extraLessons[id];
+  return typeof packetRoots==='undefined'&&(!lesson||lesson.wire||packetExamples[id]||separateCase(id));
+}
+function lessonEvidencePanels(id){
+  return `
+      ${extraLessons[id]&&!separateCase(id)?'':caseJump(id)}
+      ${trailIndex[id]?`<section class="case-panel protocol-trail" tabindex="-1" aria-label="${trailIndex[id][0]}">${trailView(id,{})}</section>`:''}
+      ${separateCase(id)?`<details class="case-extension"><summary>延伸算例 · ${separateCase(id)[1]}</summary>
+        <section class="case-panel worked-example" tabindex="-1" aria-label="配套实验"></section></details>`:''}
+      ${['fd','upr'].includes(id)?'<section class="case-panel discovery-reader" aria-label="发现帧逐字段解读"></section>':''}
+      ${morePackets(id)}`;
+}
+
+// Classic scripts work over file:// as well as GitHub Pages. Share one request
+// between lessons, but never mount a result in a page the reader has left.
+let packetLoading;
+function loadPacketData(){
+  if(!packetLoading)packetLoading=new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src=document.querySelector('meta[name="packet-data"]').content;
+    script.onload=()=>typeof packetRoots==='undefined'?reject():resolve();
+    script.onerror=()=>{script.remove();reject()};
+    document.head.append(script);
+  }).catch(error=>{packetLoading=null;throw error});
+  return packetLoading;
+}
+function prepareProcess(root){
+  const section=root.querySelector('.evidence-level'),host=section.querySelector('[data-process]');
+  if(!host)return;
+  const load=async()=>{
+    if(!section.open||host.dataset.loading)return;
+    host.dataset.loading='true';
+    try{await loadPacketData()}
+    catch{
+      delete host.dataset.loading;
+      host.innerHTML='<p role="alert">没有读到本地报文资料。请检查 src/frames/packet-pdml.js，收起再展开即可重试。</p>';
+      return;
+    }
+    section.removeEventListener('toggle',load);
+    if(!root.isConnected)return;
+    host.innerHTML=lessonEvidencePanels(root.dataset.lesson);
+    mountStudio(root);
+    mountExample(root);
+  };
+  section.addEventListener('toggle',load);
 }
 function featuresPage() {
   const [,route,key]=location.hash.split('/');
@@ -116,6 +158,7 @@ function featuresPage() {
     if (label) app.querySelector('.experiment-level summary small').textContent=label;
     mountStudio(app.querySelector('.lesson'));
     mountExample(app.querySelector('.lesson'));
+    prepareProcess(app.querySelector('.lesson'));
   }
   revealChapter();
 }

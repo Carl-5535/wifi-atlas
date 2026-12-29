@@ -22,12 +22,13 @@ const mechanismRefs={
   directPeer:['Android · P2P 服务与连接','https://developer.android.com/develop/connectivity/wifi/wifip2p/service-discovery'],
   nearby:['Android · Wi-Fi Aware 发布与订阅','https://developer.android.com/develop/connectivity/wifi/wifi-aware']
 };
+function interleaveOrder(i){return i?[1,3,5,7,2,4,6,8]:[1,2,3,4,5,6,7,8]}
 function mechanism(spec){
   const {name,title,term,tags,gen,question,options,adjust,values,heading,scope,limit,check}=spec;
   const setting=spec.setting??1;
   return {
     name,title,term,tags,gen,question,options,adjust,values,heading,scope,limit,check,setting,
-    intro:spec.intro,more:spec.more,body:spec.body,application:spec.application,
+    intro:spec.intro,introScene:spec.introScene,more:spec.more,body:spec.body,application:spec.application,
     basis:spec.basis,example:spec.example,refs:spec.refs,ask:spec.ask,variable:spec.variable,
     inactive:spec.inactive,wire:!!spec.packet,packet:spec.packet,start:spec.start??1,
     run(i,v){
@@ -58,6 +59,13 @@ const mechanismLessons={
     name:'Beamforming',title:'波束成形',term:'Transmit Beamforming',tags:'TxBF 相位 天线 预编码 定向发送 波束赋形',gen:['n','ac','ax','be'],
     intro:'两根天线发同一份消息。让两路波峰同时到达手机，叠起来的信号就更强。',question:'两路波到达时，差几度会抵消？',
     options:['同相','差 90°','反相'],variable:'到达相位',label:'上方两路波，下方合成波',guide:'看蓝线的起伏',start:0,
+    introScene(i){
+      const m=this.run(i,this.setting),angle=i*Math.PI/2;
+      const chart=phasePanel([['天线甲',0,.5,'0°'],['天线乙',angle,.5,i*90+'°'],['叠在一起',angle/2,Math.cos(angle/2),m.stats[2][1]]],2,'相对幅度与方向');
+      return scene('在手机处把两路信号相加','虚线圆半径代表幅度 2',chart+
+        signalReadout([['乙的路径偏移','+90°'],['乙发送时先调',(i-1)*90+'°']]),m.result,
+        ['给乙提前调 −90°，刚好抵消路上的偏移。两路同向，合成幅度从单路的 1 增至 2。','乙不提前补偿，抵达时和甲差四分之一圈。两路只能部分叠加。','乙再多转 90°，到达时与甲正好反向。两路一样强，所以在这个位置互相抵消。'][i]);
+    },
     more:['怎么让波峰在指定位置相遇？','先估计每条路径产生的相位变化，再调整各天线发出的相位。换个位置，两路的路程差也会变。'],
     body:'波束成形利用信道信息给各发射天线加权。实验只取一个频点，改变第二路到达时的强弱。',ask:'第二路较弱时，反相还能完全抵消吗？',adjust:'第二路幅度',values:['0.5','1','1.5'],
     fields:['一路','另一路','合成幅度'],scale:{title:'合成幅度',max:2.5,value:r=>[+r.stats[2][1],'']},
@@ -296,6 +304,15 @@ const mechanismLessons={
     name:'CFO',title:'载波频偏与同步',term:'Carrier Frequency Offset',tags:'频率偏差 粗频偏 细频偏 同步 旋转',
     intro:'发送和接收两边的时钟节奏有一点差异，同一个点在接收机眼里就会不停转动。先量转速，再反向校正。',question:'同一个点为什么越转越远？',
     options:['未校正','校正一半','完全校正'],variable:'校正程度',label:'从右侧起步，按时间标点',guide:'橙点为终点',
+    introScene(i){
+      const m=this.run(i,this.setting),left=m.stats[1][1];
+      const phases=[0,10,20].map(t=>{
+        const degrees=left*t*.36;
+        return [t+' μs',degrees*Math.PI/180,1,concise(degrees)+'°'];
+      });
+      return scene('同一个信号点，隔 10 微秒看一次','正右方为起点',phasePanel(phases,2,'转角')+
+        signalReadout([['原始频差','10 kHz'],['反向补偿',(10-left)+' kHz'],['剩余频差',left+' kHz']]),m.result,m.reason);
+    },
     more:['转一圈回原点就没有频偏吗？','不一定。只看起点和终点可能漏掉整圈，需要在合适的间隔重复观察。'],
     body:'频率差让相位随时间累积。接收端利用前导里的重复结构估计频偏，再在时域做反向旋转。',ask:'经过同样时间，剩下的频偏让点转了多少？',
     adjust:'原始频偏',values:['5 kHz','10 kHz','20 kHz'],fields:['原始 kHz','剩余 kHz','转角'],scale:{title:'20 μs 后',max:144,value:r=>[parseFloat(r.stats[2][1]),'°']},
@@ -321,6 +338,16 @@ const mechanismLessons={
     name:'Interleaving',title:'比特交织',term:'BCC Interleaving',tags:'交织器 解交织 连续错误 突发错误',
     intro:'把原本挨着的编码位分开放。即使连续几个发送位置都受损，排回原顺序后，错误也可能分散开。',question:'一阵干扰，是集中打坏一组还是分散到几组？',
     options:['原顺序','交错放'],variable:'放法',label:'数字代表原位置，橙色为损坏',guide:'先发出，再还原顺序',
+    introScene(i){
+      const m=this.run(i,this.setting);
+      const diagram=scenarioTable(i,'橙色位置损坏，每两个相邻原编号算一对',['放法','前 3 个位置出错，再排回原顺序'],this.options.map((name,j)=>{
+        const r=this.run(j,this.setting),order=interleaveOrder(j),bad=order.slice(0,3);
+        const cells=a=>'<div class="symbol-cells">'+a.map(n=>'<b class="'+(bad.includes(n)?'orange':'awake')+'">'+n+'</b>').join('')+'</div>';
+        return [name,[[cells(order)+cells(interleaveOrder(0)),'']],r.stats[2][1]+' 对双错'];
+      }),'slot-map');
+      return scene('上行看发送顺序，下行看原顺序','橙色为错误，按原编号两两分组',diagram,m.result,
+        i?'发出的前三位原来是 1、3、5。归位后分到三对，仍有三个错误，交给后面的译码器处理。':'前三位是 1、2、3。归位后，第一对两位都错，第二对错一位。');
+    },
     more:['交织可以把错位修好吗？','交织只改变顺序，不增加校验信息。能否修复还要看编码、受损分布和译码器。'],
     body:'把八个编码位分成相邻的四对。连着损坏前几个发送位置，接收端按已知排列做逆变换。',ask:'连坏几位时，同一对里会有两处错？',
     adjust:'连续受损',values:['1 位','3 位','5 位'],fields:['错位数','涉及几对','双错对数'],hint:'看双错对数。相邻两位只用于统计错误集中程度，不能当作真实纠错码字。',
@@ -331,7 +358,7 @@ const mechanismLessons={
     limit:'未套用具体带宽与调制阶数的标准置换公式，不用于判断真实译码结果。',
     application:'交织后的相邻发送位置可以来自不同的原始位置。分析连续干扰时，需要还原排列再评估对编码的影响。',
     simulate(i,v){
-      const source=[1,2,3,4,5,6,7,8],seq=i?[1,3,5,7,2,4,6,8]:source,n=[1,3,5][v],bad=seq.slice(0,n);
+      const source=interleaveOrder(0),seq=interleaveOrder(i),n=[1,3,5][v],bad=seq.slice(0,n);
       const pairs=new Set(bad.map(x=>Math.ceil(x/2))).size,row=a=>a.map(x=>[x,bad.includes(x)?'orange':'green']);
       return [strip([['空中',row(seq)],['还原',row(source)]]),n+' 位错落在 '+pairs+' 对里',n===1?'只损坏一个位置时，两种排列各有一对受影响。':i?'还原后，开头的连续错误被分散到不同位置。':'发送顺序不变，连续错误排回来仍然挨在一起。',
         [n,pairs,n-pairs],'错在原编号 '+bad.join('、')+'。共 '+pairs+' 对受影响，其中 '+(n-pairs)+' 对两位都错。',[

@@ -75,7 +75,9 @@ jobs:
           mkdir -p _site/assets
           cp index.html The-history-and-future-of-Wi-Fi_po_en_3609-6206-82_v0300.pdf _site/
           cp -R src _site/
-          cp assets/mark.svg assets/devices.png assets/router.png _site/assets/
+          cp assets/mark.svg assets/devices.webp assets/router.webp _site/assets/
+          mkdir -p _site/docs
+          cp docs/6ghz-discovery.md _site/docs/
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site

@@ -305,6 +305,20 @@ concept('fourway','四次握手','成对密钥确认','Four-Way Handshake','eapR
     return [[n,n*t,['等 M2','完成','等 M4'][i]],['第一条之后未获回应。','本例四条均已验证。','AP 仍在等最后一条确认。'][i],
       n+' 条 × '+t+' ms，仅计成功收件。',strip(['AP 发','手机发'].map((s,j)=>[s,lineCells(4,k=>k%2===j?'M'+(k+1):'·',k=>k%2!==j?'idle':k<n?'green':k===n?'orange':'idle')]))];
   },()=>accessTrail(0).steps.slice(3,7));
+conceptLessons.fourway.introScene=function(i){
+  const m=this.run(i,this.setting),count=m.stats[0][1];
+  const messages=[
+    ['M1','AP → 手机','手机拿到 AP 的随机数'],
+    ['M2','手机 → AP','AP 收到手机的随机数并核对完整性'],
+    ['M3','AP → 手机','手机核对 AP 的消息和受保护的密钥资料'],
+    ['M4','手机 → AP','AP 收到最后确认']
+  ];
+  const rows=messages.map(([label,direction,action],j)=>[label,[[direction,j>=count?'silent':'signal'],
+    [j<count?action:j===count?'AP 尚未收到':'还未进行',j<count?'pass':j===count?'lost':'silent']]]);
+  return scene('从双方都有密钥基础开始','本例按双方的收件记录判断',
+    scenarioTable(null,'四次握手的方向与完成情况',['消息','方向','这一步确认了什么'],rows,'slot-map handshake-map'),m.result,
+    ['手机收到第一条，但 AP 还没收到第二条，不能继续核对。仅凭缺帧不能判定密码错误。','双方都已核对本轮消息，AP 收到 M4。密钥确认完成，能否访问互联网还要另看。','手机已经收到第三条，AP 却还没收到最终确认，可能再次发送第三条。'][i]);
+};
 concept('gcr','GCR','组播重试','Groupcast with Retries','multicast',
   '同一份消息发给一群设备后，可以再送一次，或者先收集组内反馈，再补发缺失的数据。','多发一次，大家一定都收到了吗？',
   '策略|普通组播|固定再发|按反馈补','首轮漏收|0 台|1 台|3 台','首轮漏收|发送次数|最终收到',

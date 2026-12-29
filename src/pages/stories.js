@@ -3,7 +3,7 @@
 const storyDefs=[
   {id:'connect',title:'手机如何连接 Wi-Fi？',tag:'从发现到传数据',icon:'bss',
     intro:'看到网名之后还要做什么？试着输错口令，对比两种网络各停在哪一步。',
-    subjects:'tsf bss rsn wpa2 wpa3 pmf fourway',controls:[['个人网络','WPA2','WPA3'],['口令','一致','不一致']],model:connectionStory,
+    subjects:'tsf bss rsn wpa2 wpa3 pmf fourway mbssid',controls:[['个人网络','WPA2','WPA3'],['口令','一致','不一致']],model:connectionStory,
     note:'以 5 GHz 首次接入为例，双方能力匹配，不使用缓存。终点是无线链路可传受保护的数据，未判断能否访问互联网。'},
   {id:'find6',title:'手机如何发现 6 GHz 网络？',tag:'从邻居线索到完整信息',icon:'rnr',
     intro:'找网络有两段等待。先找到对的信道，再等一份说清接入条件的消息。分别改变这两段，看看省在哪里。',
@@ -15,8 +15,8 @@ const storyDefs=[
     note:'普通单播、序号 37，先等信道空闲。最多重试一次，假设第二次成功。可选预约本例总能完成。图中格子表示事件顺序，不按耗时缩放。'},
   {id:'upload',title:'多台手机如何同时上传数据？',tag:'从排队量到多用户确认',icon:'ofdma',
     intro:'甲、乙、丙都想上传。路由器先弄清谁有多少数据，再分配频率，最后逐台确认。试着让其中一台漏听通知。',
-    subjects:'csma bsr ofdma trigger ulpower fcs blockack',controls:[['乙的情况','正常','漏听触发','校验失败'],['甲待发','600 B','1200 B','1800 B'],['乙 / 丙待发（B）','75 / 75','300 / 300','600 / 150'],['每格容量','150 B','300 B','600 B']],initial:[0,1,1,1],model:uploadStory,
-    note:'三台成功报告。示例按 2∶1∶1 分四格频谱，100 μs 可送满一格。轮流每人用全带，另付 30 μs。并行统一付 60 μs，时长按最慢用户对齐。仅比较指定条件，不代表实际 RU 规格。'},
+    subjects:'csma bsr ofdma trigger ulpower fcs blockack uora',controls:[['乙的情况','正常','漏听触发','校验失败'],['甲待发','600 B','1200 B','1800 B'],['乙 / 丙待发（B）','75 / 75','300 / 300','600 / 150'],['每格容量','150 B','300 B','600 B']],initial:[0,1,1,1],model:uploadStory,
+    note:'三台均已报告。只模拟首轮乙异常，此后均成功。每轮固定按 2∶1∶1 分频，不转让空格。100 μs 可送满一格。轮流每人用全带，另付 30 μs。并行每轮付 60 μs，按最慢的计划时长对齐。示例容量不代表实际 RU 规格。'},
   {id:'speed',title:'连接速率 1201 Mbps，实际为什么跑不到？',tag:'从标称速率到有效载荷',icon:'throughput',
     intro:'八份数据（A 到 H）走同一条无线链路。试试一起发、逐份发、出错后补发，找出本轮最花时间的环节。',
     subjects:'phy macaddr csma mcs nss gi amsdu ampdu blockack retry throughput',controls:[['发送方式','逐份发','A-MSDU','A-MPDU'],['首次损坏','无','仅 C','C 和 G']],initial:[2,0],model:speedStory,
@@ -57,7 +57,13 @@ function discoveryStory(scan,mode){
     const d=discoverySchedule('fd',{mode:j});
     return [name,[[search,'extra'],[d.next-arrival,'gain'],[d.ready-d.next,'cost']],search+d.ready-arrival+' TU'];
   });
-  return {list,figure:ticks([['低频',scan?['无提示','·','·']:['RNR','·','·']],['6 GHz',scan?['5','21','37']:['·','·','37']]])+measuredRows(rows,263,mode),caption:'蓝色找信道，绿色等第一帧，橙色等补充信标。FD 先给线索，UPR 在本例中一次给齐。1 TU = 1.024 ms。',
+  const flow=i=>flowLanes('先找信道，再等广播',i,[
+    ['低频段',[[scan?'没看到 RNR':'RNR 指向 37',0]]],
+    ['信道号',[[scan?'5':'跳过 5',1,scan?'':'muted'],[scan?'21':'跳过 21',1,scan?'':'muted'],['37',1]]],
+    ['时刻 TU',[[arrival+' 开听',2],[next+' '+['信标','FD','UPR'][mode],2,'info'],...(mode===1?[[ready+' 信标',3]]:[])]],
+    ['接入条件',[[mode===1?'补齐后核对':'直接核对',list.length-1]]]
+  ],'37 号是信道，'+arrival+' TU 是到达时刻。两者的数字只是碰巧相同。');
+  return {list,flow,figure:measuredRows(rows,263,mode),caption:'蓝色找信道，绿色等第一帧，橙色等补充信标。FD 先给线索，UPR 在本例中一次给齐。1 TU = 1.024 ms。',
     result:'找信道 '+search+' TU + 等齐信息 '+(ready-arrival)+' TU = '+elapsed+' TU（'+concise(elapsed*1.024,3)+' ms）。'};
 }
 function deliveryStory(loss,protect){
@@ -69,11 +75,17 @@ function deliveryStory(loss,protect){
   list.push(storyStep('发数据','手机','路由器','序号 37',loss===1?'数据在路上损坏，路由器算出的校验值不一致，丢弃该帧。':'路由器检查通过，首次收到这份数据，向上交付一次。','fcs',loss===1),
     storyStep('等确认','路由器','手机',['ACK 到达','没有 ACK','ACK 丢失'][loss],['收到确认，发送方可以结束本次交换。','坏帧没有被确认。手机只知道等到了超时。','路由器已经交付并发出确认，手机没听到，同样只看到超时。'][loss],'retry',!!loss));
   if(loss)list.push(storyStep('再发','手机','路由器','仍用序号 37','重新竞争'+(protect?'并完成预约':'')+'后重试。'+(loss===2?'路由器认出重复帧，不再交付，仍回复 ACK。':'这次校验通过，路由器首次交付并回复 ACK。')+'本次确认到达。','retry'));
-  const rows=['正常','坏帧','丢回复'].map((x,k)=>[x,...(protect?[[ '预约','blue']]:[]),k===1?['坏','bad']:['收','ok'],k?[k===1?'没回':'回丢','bad']:['收到','ok'],k?['再发','blue']:['—','skip'],['1 份','ok']]);
-  const track=['等','1',['忙','bad'],'等','0',...(protect?['约']:[]),'发',loss?['超','bad']:'回'];
-  const axis=ticks([['首轮',track],...(loss?[['重试',Array(track.length-4).fill('·').concat(['争',protect?'约':'等','发','回'])]]:[])]);
-  return {list,figure:axis+storyMatrix(['首次',...(protect?['保护']:[]),'数据','确认','重试','交付'],rows,loss),
-    caption:'先读首轮，再读重试。忙时冻结退避，约为 RTS/CTS，超为等确认超时。坏帧没回复，确认丢失时回了却没到。',result:'手机发送 '+(loss?2:1)+' 次，路由器交付 1 次。'+(loss===2?'第二份被识别为重复。':'')};
+  const rows=['正常','坏帧','丢确认'].map((x,k)=>[x,...(protect?[[ '预约','blue']]:[]),k===1?['坏','bad']:['收','ok'],k?[k===1?'没回':'丢失','bad']:['收到','ok'],k?['再发','blue']:['—','skip'],['1 份','ok']]);
+  const base=protect?4:3;
+  const flow=i=>flowLanes('从排队到确认 · 按事件排列',i,[
+    ['准备',[['进队',0],['听空闲',1]]],
+    ['退避',[['2',2],['1',2],['忙',2,'warn'],['暂停',2,'warn'],['0',2]]],
+    ...(protect?[['预约',[['RTS →',3,'info'],['← CTS',3,'info']]]]:[]),
+    ['首发',[[loss===1?'37 损坏':'37 收到',base,loss===1?'warn':''],[['ACK 到达','没回 ACK','ACK 丢失'][loss],base+1,loss?'warn':'info']]],
+    ...(loss?[['重试',[['再争用',base+2],...(protect?[['预约',base+2]]:[]),['37',base+2],[loss===2?'去重':'交付',base+2],['ACK',base+2]]]]:[])
+  ],protect?'退避到 0 后先交换 RTS 和 CTS，再发数据。':'忙时停在 1，重新等够空闲时间后才倒到 0。');
+  return {list,flow,figure:storyMatrix(['首次',...(protect?['保护']:[]),'数据','确认','重试','交付'],rows,loss),
+    caption:'坏帧没有回复。确认丢失时，路由器已交付并回复，手机却没听到。',result:'手机发送 '+(loss?2:1)+' 次，路由器交付 1 次。'+(loss===2?'第二份被识别为重复。':'')};
 }
 function uploadStory(issue,load,other=1,capacity=1){
   const round=uploadRound(issue,load,other,capacity);
@@ -83,11 +95,11 @@ function uploadStory(issue,load,other=1,capacity=1){
     storyStep('询问','路由器','三台手机','BSRP Trigger','AP 先问大家各有多少数据。这里分配的是回复排队情况的机会。','bsr'),
     storyStep('上报','三台手机','路由器',[bytes,b,c].join(' / ')+' B','甲、乙、丙分别返回队列信息。报告只表示需求，不代表这些数据已经传完。','bsr'),
     storyStep('分资源','路由器','调度器','甲两格，乙丙各一格','上限分别为 '+2*size+'、'+size+'、'+size+' B。超出的部分留到下一轮。','ofdma'),
-    storyStep('发通知','路由器',issue===1?'乙':'三台手机','Basic Trigger',issue===1?'乙没有听到这一次数据发送通知，虽然先前报了需求，也不能自行发。':'通知每台手机使用哪些资源、发多久、希望信号到达时多强。','trigger',issue===1),
+    storyStep('发通知','路由器',issue===1?'乙漏听':'三台手机','Basic Trigger',issue===1?'乙没有听到这一次数据发送通知，虽然先前报了需求，也不能自行发。':'通知每台手机使用哪些资源、发多久、希望信号到达时多强。','trigger',issue===1),
     storyStep('调功率','获准的手机','本地估算','目标 −60 dBm','例如甲估计路上损耗 75 dB，要发 15 dBm 才能达到目标。其他手机各自估算。','ulpower'),
-    storyStep('并行发',['甲乙丙','甲和丙','乙'][issue],'路由器',issue===2?'乙的数据损坏':'同一时段，不同频率',['三台同时上传，路由器逐份检查。','乙的资源空着，甲不能临时拿走。','乙按时发了，路由器却没有通过这份数据的校验。'][issue],issue===2?'fcs':'ofdma',issue===2),
+    storyStep('并行发',['甲乙丙','甲和丙','甲乙丙'][issue],'路由器',issue===2?'乙的数据损坏':'同一时段，不同频率',['三台同时上传，路由器逐份检查。','乙的资源空着，甲不能临时拿走。','三台都发了。路由器收好甲和丙，只有乙没通过校验。'][issue],issue===2?'fcs':'ofdma',issue===2),
     storyStep('确认','路由器','手机','Multi-STA Block ACK','逐台核对确认。甲、乙、丙分别还剩 '+[bytes-grant,b-ok,c-third].join('、')+' B。','blockack')];
-  return {list,figure:round.figure,caption:round.caption,result:round.result};
+  return {list,...round};
 }
 function speedStory(mode,damage){
   const state={...trafficDefault,speed:2,mode,loss:[0,4,68][damage],tcp:0};
@@ -171,9 +183,26 @@ function storyReturn(origin){
   return '<a href="'+(hash||'#stories')+'">'+icon('left',13)+' 返回专题</a>';
 }
 function storyActor(name){
-  const symbol=/手机/.test(name)?'phone':/路由器|AP/.test(name)?'router':/信道|GHz|链路/.test(name)?'waves':
+  const symbol=/手机|甲|乙|丙/.test(name)?'phone':/路由器|AP/.test(name)?'router':/信道|GHz|链路/.test(name)?'waves':
     /双方|交换/.test(name)?'layers':/应用/.test(name)?'grid':'chip';
   return '<b>'+icon(symbol,24)+name+'</b>';
+}
+// Lane cells carry the step that explains them. Positions stay fixed even
+// when a failure leaves part of the allocated resource unused.
+function flowLanes(title,index,rows,note='',focusRow=null){
+  const lanes=rows.map(([label,cells],row)=>'<div class="flow-lane"><b>'+label+'</b>'+
+    cells.map(([name,step,tone='',weight=1])=>{
+      const selected=(focusRow===null||row===focusRow)&&(Array.isArray(step)?step.includes(index):index===step);
+      return '<span class="'+tone+'" style="flex-grow:'+weight+'"'+(selected?' aria-current="step"':'')+'>'+name+'</span>';
+    }).join('')+'</div>').join('');
+  return '<h3>'+title+'</h3>'+lanes+(note?'<small>'+note+'</small>':'');
+}
+function flowBars(title,index,max,rows,deadline){
+  const bars=rows.map(([name,parts,value])=>'<div class="flow-bar"><b>'+name+'</b><div>'+
+    parts.map(([size,step,tone])=>'<i class="'+tone+'" style="width:'+100*size/max+'%"'+
+      (index===step&&size?' aria-current="step"':'')+'></i>').join('')+
+    (deadline?'<em style="left:'+100*deadline/max+'%"></em>':'')+'</div><span>'+value+'</span></div>').join('');
+  return '<h3>'+title+'</h3>'+bars;
 }
 function storyBody({def,model,choice,index}){
   const {list,figure,result,caption,link}=model,step=list[index];
@@ -181,19 +210,23 @@ function storyBody({def,model,choice,index}){
   return `<div class="story-settings" id="journey-controls">${def.controls.map(([label,...options],i)=>`<div role="group" aria-label="${label}"><b>${label}</b>
     ${options.map((value,j)=>`<button data-story="pick-${i}-${j}" aria-pressed="${choice[i]===j}">${value}</button>`).join('')}</div>`).join('')}</div>
     <button data-jump="result" class="story-result-jump">查看整轮对照 ↓</button>
-    <div class="story-grid">
+    <div class="story-grid${model.flow?' guided':''}">
       <section class="story-box">
         <div class="story-steps" role="group" aria-label="流程步骤">${list.map((s,j)=>`<button data-story="go-${j}" aria-pressed="${index===j}"><small>${pad(j+1)}</small>${s.title}</button>`).join('')}</div>
+        <div class="story-actions"><button data-story="prev" ${index?'':'disabled'}>${icon('left',15)}上一步</button><b>${pad(index+1)} / ${pad(list.length)}</b><button data-story="next">${last?'从头看':'下一步'}${icon('right',15)}</button></div>
         <div class="story-event" aria-live="polite" aria-atomic="true">
           <div class="story-signal${step.fail?' failed':''}">${storyActor(step.from)}<span>${step.event}</span>${storyActor(step.to)}</div>
           <p>${step.why}</p>
           <a href="#features/${step.topic}" class="story-more">${def.id==='encode'&&step.topic==='qam64'?'对照更密的星座':'单项原理'} · ${features[step.topic][0]} ${icon('right',14)}</a>
         </div>
-        <div class="story-actions"><button data-story="prev" ${index?'':'disabled'}>${icon('left',15)}上一步</button><b>${pad(index+1)} / ${pad(list.length)}</b><button data-story="next">${last?'从头看':'下一步'}${icon('right',15)}</button></div>
       </section>
-      <section class="story-box story-results" id="journey-result"><h2>整轮对照</h2>${def.id==='connect'?connectSequence(list,index):''}${figure}<p>${caption}</p>
-        <div class="story-total" aria-live="polite">${result}</div>
-        ${link?`<a class="story-more" href="${link}">带着这组条件看耗时明细 ${icon('right',14)}</a>`:''}<button data-jump="controls" class="story-result-jump">↑ 返回条件和步骤</button></section>
+      <section class="story-box story-results">
+        ${model.flow?`<div class="flow-map" data-flow="${def.id}"><div class="flow-step">步骤 ${pad(index+1)}　${step.title}</div>${model.flow(index)}</div>`:''}
+        <div class="flow-end" id="journey-result"><h2>整轮对照</h2><div class="flow-figure">${def.id==='connect'?connectSequence(list,index):''}${figure}</div><div class="flow-summary">${model.finish||''}<p>${caption}</p>
+          <div class="story-total" aria-live="polite">${result}</div>
+          ${link?`<a class="story-more" href="${link}">带着这组条件看耗时明细 ${icon('right',14)}</a>`:''}<button data-jump="controls" class="story-result-jump">↑ 返回条件和步骤</button></div>
+        </div>
+      </section>
     </div>
     ${['encode','receive'].includes(def.id)?'<div class="story-links"><a href="#stories/'+(def.id==='encode'?'receive':'encode')+'/'+choice[0]+'-0-0">用相同输入看'+(def.id==='encode'?'接收还原':'发送编码')+' →</a></div>':''}`;
 }
@@ -232,7 +265,7 @@ function storiesPage(){
     <h1>${def.title}</h1><p>${def.intro}</p><div class="story-stage">${storyBody(state)}</div>
     <p class="story-note">本例假设　${def.note}</p>
     <div class="story-subjects">${storyTopics(def,state.model)}</div>
-    ${relatedPaths(b=>b.story.split('/')[0]===def.id)}`
+    ${relatedPaths(b=>branchStories(b).some(key=>key.split('/')[0]===def.id))}`
     :draft!=null?storyResearch(draft):storyHub();
   app.innerHTML='<article class="wrap story-page">'+content+'</article>';
   if(def||draft!=null)document.title=(def?.title||storyDrafts[draft][0])+' · 技术专题 · Wi-Fi 演进图鉴';

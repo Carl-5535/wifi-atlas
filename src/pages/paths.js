@@ -8,10 +8,13 @@ const pathCategories=[
 function pathAnswer(id,n){
   const i=scenarioIds.indexOf(id),branch=scenarios[id].branches[n],topics=routeTopics(branch);
   const other=studyPaths[i][3].filter(key=>!topics.includes(key));
-  const story=storyDefs.find(d=>d.id===branch.story.split('/')[0]);
+  const links=branchStories(branch).map(key=>{
+    const story=storyDefs.find(d=>d.id===key.split('/')[0]);
+    return '<a class="story-more primary-story" href="#stories/'+key+'">'+icon('layers',18)+' 看专题 · '+story.title+icon('right',16)+'</a>';
+  }).join('');
   return `<div class="route-reason"><strong>可能的原因</strong><p>${branch.why}</p></div>
     <h3>按顺序看这 ${topics.length} 项</h3>${pathCards(i,topics)}
-    ${story?'<a class="story-more primary-story" href="#stories/'+branch.story+'">'+icon('layers',18)+' 看专题 · '+story.title+icon('right',16)+'</a>':''}
+    ${links}
     ${other.length?'<details class="route-extra"><summary>其他相关技术（'+other.length+'）</summary><div class="story-topics">'+other.map(key=>'<a href="#features/'+key+'">'+features[key][0]+'</a>').join('')+'</div></details>':''}`;
 }
 function pathGuide(id,n){
@@ -42,7 +45,7 @@ function relatedPaths(test){
 function lessonConnections(id){
   const stories=storyDefs.filter(d=>d.subjects.split(' ').includes(id));
   const links=stories.map(d=>'<a href="#stories/'+d.id+'">'+d.title+'</a>').join('');
-  const paths=relatedPaths(b=>routeTopics(b).includes(id));
+  const paths=relatedPaths(b=>routeTopics(b).includes(id)||relatedTopics(b).includes(id));
   return links||paths?'<details class="connections"><summary>相关专题与场景</summary>'+
     (links?'<div class="story-topics"><b>技术专题</b>'+links+'</div>':'')+paths+'</details>':'';
 }

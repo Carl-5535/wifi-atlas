@@ -4,7 +4,9 @@
 
 推送到 `main` 后，[GitHub Actions](https://github.com/Carl-5535/wifi-atlas/actions/workflows/checks.yml) 会运行模型、报文和浏览器检查。全部通过后，GitHub Pages 自动发布当前版本。检查失败时，线上保留上一次成功发布的版本。
 
-下载并解压完整项目，双击 [index.html](index.html) 即可离线浏览，无需安装依赖或启动服务器。复制站点时，请把 [src/](src/)、[assets/](assets/) 和[原始海报 PDF](The-history-and-future-of-Wi-Fi_po_en_3609-6206-82_v0300.pdf) 与入口文件放在同一目录。只有打开外部参考链接时才需要联网。
+下载并解压完整项目，双击 [index.html](index.html) 即可离线浏览，无需安装依赖或启动服务器。复制站点时，请把 [src/](src/)、[assets/](assets/)、[发现帧说明](docs/6ghz-discovery.md) 和[原始海报 PDF](The-history-and-future-of-Wi-Fi_po_en_3609-6206-82_v0300.pdf) 按原有相对路径保留。只有打开外部参考链接时才需要联网。
+
+直接打开技术、专题或场景链接时，无需下载演进历程的两张设备图。需要协议树的页面在首次展开相关过程时读取本地解析数据，后续切换共用同一份。
 
 [页面架构](#页面架构) · [技术专题](#技术专题) · [交互式技术页](#交互式技术页) · [项目结构](#项目结构) · [继续扩充内容](#继续扩充内容) · [运行检查](#运行检查)
 
@@ -18,7 +20,7 @@
 | --- | --- | --- |
 | 演进历程 | [从 1997 年开始](index.html#timeline/legacy) | 切换到[规格趋势](preview/trend.png)，点选柱条查看对应年代的设备和技术 |
 | 技术图谱 | [全部技术](index.html#features) | 按 16 个分类浏览 113 个条目，切换紧凑列表，筛选 22 个带信标对照的条目 |
-| 技术专题 | [25 个问题](index.html#stories) | 切换条件，沿一条流程看多项机制怎样配合，随时回到单项页核对 |
+| 技术专题 | [31 个问题](index.html#stories) | 切换条件，沿一条流程看多项机制怎样配合，随时回到单项页核对 |
 | 场景路径 | [26 个场景](index.html#paths) | 从 78 种现象中选择最接近的一种，再看可能原因和阅读顺序 |
 | 代际对比 | [Wi-Fi 6 与 Wi-Fi 7](index.html#compare/ax,be) | 选取常用组合、交换位置、对比[峰值和带宽](preview/compare.png)，也可只看差异 |
 | 应用分支 | [物联网](index.html#branches/iot) | 在四种[应用场景](preview/branches.png)中挑选感兴趣的问题，跳转到相关技术页 |
@@ -29,23 +31,31 @@
 
 [专题目录](preview/stories.png)按五组问题组织。换条件从第 01 步看起，也可以直接点步骤。通过「单项原理」进入技术页后，点击「返回专题」会恢复条件和进度。
 
+31 个专题共 338 组条件，其中 16 个专题会在图中标出当前步骤的位置。桌面左右对照，手机先看步骤与图，再看整轮结果。比如[两台手机同时下载](preview/journey-downlink.png)时，沿同一列看两台是否同时接收。看[尾部时延](preview/journey-delay-mobile.png)时，虚线是 20 ms 播放期限。
+
 | 分类 | 按演示顺序打开 |
 | --- | --- |
-| 网络发现与连接 | [手机如何连接 Wi-Fi](index.html#stories/connect) · [手机如何发现 6 GHz 网络](index.html#stories/find6) · [连接怎样得到安全保护](index.html#stories/security) · [走到隔壁，通话会断吗](index.html#stories/roam) |
-| 数据发送与调度 | [一份数据是怎么发送出去的](index.html#stories/send) · [多台手机如何同时上传数据](index.html#stories/upload) · [路由器怎么同时给两台手机发数据](index.html#stories/downlink) · [一批数据出错后怎么恢复](index.html#stories/recover) · [语音为什么通常能先发](index.html#stories/voice) · [同一条消息怎么送给一群人](index.html#stories/group) |
-| 无线信号与速率 | [一串比特怎样变成无线电波](index.html#stories/encode) · [接收端如何还原比特](index.html#stories/receive) · [多一根天线能多送一份吗](index.html#stories/antennas) · [连接速率怎么算出来](index.html#stories/rate) · [连接速率 1201 Mbps，实际为什么跑不到](index.html#stories/speed) · [为什么 Wi-Fi 会自动升降速](index.html#stories/adapt) |
+| 网络发现与连接 | [手机如何连接 Wi-Fi](index.html#stories/connect) · [手机如何发现 6 GHz 网络](index.html#stories/find6) · [连接怎样得到安全保护](index.html#stories/security) · [走到隔壁，通话会断吗](index.html#stories/roam) · [手机如何选频段](index.html#stories/bands) · [快速接入省在哪一步](index.html#stories/quickjoin) |
+| 数据发送与调度 | [一份数据是怎么发送出去的](index.html#stories/send) · [多台手机如何同时上传数据](index.html#stories/upload) · [路由器怎么同时给两台手机发数据](index.html#stories/downlink) · [一批数据出错后怎么恢复](index.html#stories/recover) · [语音为什么通常能先发](index.html#stories/voice) · [同一条消息怎么送给一群人](index.html#stories/group) · [老设备怎样影响同一信道](index.html#stories/legacyair) |
+| 无线信号与速率 | [一串比特怎样变成无线电波](index.html#stories/encode) · [接收端如何还原比特](index.html#stories/receive) · [多一根天线能多送一份吗](index.html#stories/antennas) · [连接速率怎么算出来](index.html#stories/rate) · [连接速率 1201 Mbps，实际为什么跑不到](index.html#stories/speed) · [为什么 Wi-Fi 会自动升降速](index.html#stories/adapt) · [从 1 到 54 Mbps](index.html#stories/evolution) · [为什么 4096-QAM 更怕信号偏差](index.html#stories/denseqam) |
 | 频谱与可靠性 | [路由器如何选信道和换信道](index.html#stories/channel) · [两个路由器能同时发吗](index.html#stories/reuse) · [两条链路怎样一起工作](index.html#stories/links) · [320 MHz 中间受干扰怎么办](index.html#stories/holes) · [睡着的手机怎样收消息](index.html#stories/sleep) · [平均延迟很低，为什么还会卡](index.html#stories/delay) |
-| 组网与定位 | [Mesh 节点怎么把数据转回去](index.html#stories/mesh) · [看得见网络，为什么发不出去](index.html#stories/coverage) · [Wi-Fi 如何测出手机位置](index.html#stories/locate) |
+| 组网与定位 | [Mesh 节点怎么把数据转回去](index.html#stories/mesh) · [看得见网络，为什么发不出去](index.html#stories/coverage) · [Wi-Fi 如何测出手机位置](index.html#stories/locate) · [没有路由器怎样通信](index.html#stories/nearby) |
 
-下面五个专题可以从改变一个条件开始。
+从下面的例子开始，每次改变一个条件，观察图和结果怎样变化。
 
 | 专题 | 试一试 | 预览 |
 | --- | --- | --- |
 | [手机如何连接 Wi-Fi](index.html#stories/connect) | 选「不一致」，看 WPA2 与 WPA3 在哪一步停下 | [认证](preview/story-connect.png) |
 | [发现 6 GHz 网络](index.html#stories/find6) | 先改变找信道的方法，再比较提前收到短提示和直接得到完整信息 | [手机](preview/story-find6-mobile.png) |
 | [一份数据怎么发出去](index.html#stories/send) | 比较数据损坏与确认丢失，数清重发和交付次数 | [重试](preview/story-delivery.png) |
-| [多台手机同时上传](index.html#stories/upload) | 加大甲的队列，让乙漏听触发，看别人能否临时占用空出来的资源 | [资源分配](preview/story-upload.png) |
+| [多台手机同时上传](index.html#stories/upload/1-0-6-1-1) | 甲、乙、丙各有 600、300、300 B。让乙漏听触发或校验失败，对比分配、交付、全部发完的用时与有效吞吐量 | [漏听](preview/story-upload.png) · [损坏](preview/story-upload-mobile.png) |
 | [连接速率与实际吞吐量](index.html#stories/speed) | 让 C 损坏，比较三种打包方式，再用相同条件打开吞吐量页 | [桌面](preview/story-speed.png) · [手机](preview/story-speed-mobile.png) |
+| [选择频段](index.html#stories/bands) | 从同一房间换到隔墙后，对照两个方向的信号余量 | [手机](preview/story-bands-mobile.png) |
+| [快速接入](index.html#stories/quickjoin/2-1-3) | 分别改变发现和认证方式，看找信道、等公告和接入各花多久 | [桌面](preview/story-quickjoin.png) |
+| [新旧设备共用信道](index.html#stories/legacyair) | 让老设备停发，单看兼容保护花的时间 | [桌面](preview/story-legacyair.png) |
+| [调制演进](index.html#stories/evolution) | 发送相同位数，比较每个符号承载的信息和持续时间 | [桌面](preview/story-evolution.png) |
+| [4096-QAM](index.html#stories/denseqam) | 保持同一偏差，看哪一档先越过判决边界 | [手机](preview/story-denseqam-mobile.png) |
+| [附近通信](index.html#stories/nearby) | 切换找设备和找服务，再看对端拒绝时停在哪里 | [桌面](preview/story-nearby.png) |
 
 从[发送](preview/journey-encode.png)切到[接收](preview/journey-receive-mobile.png)会沿用同一组输入比特。也可以对照[漫游中断](preview/journey-roam.png)、[补发缺帧](preview/journey-recovery.png)、[语音排队](preview/journey-voice.png)、[同频复用](preview/journey-reuse.png)、[多链路](preview/journey-mlo.png)、[省电](preview/journey-sleep-mobile.png)和[测距定位](preview/journey-position.png)的整轮结果。
 
@@ -53,13 +63,14 @@ Wi-Fi 8 的 [NPCA](index.html#stories/research/0)、[DSO](index.html#stories/res
 
 ## 交互式技术页
 
-113 个技术页都可以先看一个小例子，共有 290 种演示条件和 47 组概念对照。打开 [OFDMA](index.html#features/ofdma)，切换「轮流发」和「同时发」，看三台手机收到各自的消息需要几轮。点「概念对照」可比较 OFDM、OFDMA、MU-MIMO 和 Multi-RU。图下的追问解释少发几轮为什么不保证更快。
+113 个技术页都可以先看一个小例子，共有 293 种演示条件和 56 组概念对照。打开 [OFDMA](index.html#features/ofdma)，切换「轮流发」和「同时发」，看三台手机收到各自的消息需要几轮。点「概念对照」可比较 OFDM、OFDMA、MU-MIMO 和 Multi-RU。图下的追问解释少发几轮为什么不保证更快。选择「继续比较」下的问题，可以从同一项技术换到另一个对照。
 
-[桌面首屏](preview/intro-ofdma.png) · [手机首屏](preview/intro-ofdma-mobile.png) · [信号变弱与降档](preview/intro-mcs-mobile.png) · [概念对照](preview/concepts-mobile.png) · [按问题搜索](preview/search-mobile.png)
+[桌面首屏](preview/intro-ofdma.png) · [手机首屏](preview/intro-ofdma-mobile.png) · [信号变弱与降档](preview/intro-mcs-mobile.png) · [OFDM 频偏](preview/intro-ofdm-mobile.png) · [四次握手缺 M4](preview/intro-fourway-mobile.png) · [概念对照](preview/concepts-mobile.png) · [按问题搜索](preview/search-mobile.png)
 
 - 展开「参数实验」可修改主实验、保存对照或切换关联技术。简明演示使用独立的教学条件。直接打开带参数的旧链接会定位到实验。
 - 展开「收发过程与报文」或「过程与依据」可查看逐步过程、配套计算、字段、原理与出处。部分时长计算与收发过程共用同一组条件，点「展开时间计算和假设」查看。
 - 在搜索框输入「隔墙网速慢」「走动掉线」「手机耗电」等日常说法，可以先找场景，再看相关技术。也可直接输入 OFDMA、802.11mc 或具体字段名。
+- 搜索「OFDM 和 OFDMA 的区别」「TWT 和 R-TWT 的区别」或「WPA2 vs WPA3」，回车打开对应对照。搜[「FILS 和 UPR 的区别」](preview/search-compare-mobile.png)时，FILS 在这个组合里指快速发现帧。搜「802.11k/v/r」可直接进入漫游专题。
 
 按代际打开 [Wi-Fi 4](index.html#features/gen/n)、[Wi-Fi 5](index.html#features/gen/ac)、[Wi-Fi 6](index.html#features/gen/ax)、[Wi-Fi 6E](index.html#features/gen/axe)、[Wi-Fi 7](index.html#features/gen/be)、[Wi-Fi 8 草案](index.html#features/gen/bn)。目录先列变化，再列沿用和通用机制。筛选 [Wi-Fi 6 的 Beacon 对照](index.html#features/gen/ax/beacon/compact) 后，可进入详情再用面包屑或浏览器后退返回。[查看代际目录](preview/generation.png)
 
@@ -365,7 +376,7 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 ### 增加年代与分支
 
 - 在 [data.js](src/content/data.js) 的 `timeline` 中按时间插入新节点。保留已有 `id` 以兼容旧链接。默认显示的节点由 [app.js](src/site/app.js) 中的 `initial` 控制。
-- `art` 对应 [设备图集](assets/devices.png) 中从左到右、从上到下的 0 至 8 号插图。Wi-Fi 7 的主视图使用[高清单图](assets/router.png)。`hotPositions` 使用 720 × 500 的图板坐标。插图由内置 imagegen 制作，[生成提示词](assets/prompts.md) 可供延续画风。
+- `art` 对应 [设备图集](assets/devices.png) 中从左到右、从上到下的 0 至 8 号插图。Wi-Fi 7 的原图见[高清单图](assets/router.png)。页面实际使用[图集 WebP](assets/devices.webp) 和[单图 WebP](assets/router.webp)。改图时保持像素尺寸和切片顺序。`hotPositions` 使用 720 × 500 的图板坐标。插图由内置 imagegen 制作，[生成提示词](assets/prompts.md) 可供延续画风。
 - 在 `branches` 中增加场景。每个 `rows` 条目依次填写标准编号、名称、频段、带宽和应用说明。
 
 ## 运行检查

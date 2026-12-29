@@ -11,7 +11,7 @@ const {storyDefs,storyDrafts,storyState,storyHash,storyBody,storyReturn,storySea
   {trailKeywords:{},document:{addEventListener(){}},pad:n=>String(n).padStart(2,'0')});
 
 test('每条专题分支都可定位，步骤链接对应独立技术，非法参数回到起点',()=>{
-  assert.equal(storyDefs.length,25);
+  assert.equal(storyDefs.length,31);
   let branches=0;
   for(const def of storyDefs){
     const ids=def.subjects.split(' ');
@@ -20,7 +20,12 @@ test('每条专题分支都可定位，步骤链接对应独立技术，非法�
     const combinations=def.controls.reduce((rows,group)=>rows.flatMap(row=>group.slice(1).map((_,i)=>[...row,i])),[[]]);
     for(const choice of combinations){
       branches++;
-      const {list}=def.model(...choice);
+      const {list,flow}=def.model(...choice);
+      if(['send','find6','roam','upload','downlink','recover','voice','links','sleep','delay','legacyair','bands','quickjoin','evolution','denseqam','nearby'].includes(def.id)){
+        const pictures=list.map((_,i)=>flow(i));
+        for(const frame of pictures)assert.match(frame,/aria-current="step"/,def.id);
+        assert.equal(new Set(pictures).size,list.length,def.id+' '+choice);
+      }
       list.forEach((step,j)=>{
         assert.ok(ids.includes(step.topic),step.topic);
         const hash=storyHash(def,choice,j),state=storyState(hash);
@@ -32,8 +37,23 @@ test('每条专题分支都可定位，步骤链接对应独立技术，非法�
       });
     }
   }
-  assert.equal(branches,296);
+  assert.equal(branches,338);
   assert.doesNotMatch(storyReturn('#stories/connect/"onclick='),/onclick/);
+});
+test('81 组上行参数的每轮交付量守恒，总耗时包含后续轮次',()=>{
+  for(const issue of [0,1,2])for(const load of [0,1,2])for(const other of [0,1,2])for(const capacity of [0,1,2]){
+    const {completion:c,delivered,total,bytes,b,size}=model('upload',issue,load,other,capacity);
+    assert.equal(c.rounds[0].bytes,delivered);
+    assert.equal(c.rounds.reduce((n,r)=>n+r.bytes,0),total);
+    assert.equal(c.rounds.length,Math.max(Math.ceil(bytes/(2*size)),Math.ceil(b/size)+Number(!!issue),Math.ceil([75,300,150][other]/size)));
+    assert.ok(c.rounds.every(r=>r.duration>60&&r.duration<=160));
+    assert.equal(c.rate,8*total/c.time);
+  }
+  const all=issue=>model('upload',issue,0,1,1).completion;
+  assert.equal(all(0).rate,60);
+  assert.equal(all(1).rate,30);
+  assert.equal(all(2).time,320);
+  assert.equal(model('upload',1,1).completion.time,model('upload',0,1).completion.time);
 });
 
 test('三项草案储备可查找且不进入技术图谱',()=>{
@@ -120,6 +140,39 @@ test('五组专题与问题路径完整覆盖各自目录，每条路径都有�
   }
 });
 
+test('每项技术都有双向入口，扩展专题也关联当前分支',()=>{
+  assert.deepEqual(new Set(storyDefs.flatMap(d=>d.subjects.split(' '))),new Set(courseOrder));
+  assert.deepEqual(new Set(studyPaths.flatMap(p=>p[3])),new Set(courseOrder));
+  for(const s of Object.values(scenarios))for(const b of s.branches){
+    if(!b.also)continue;
+    const d=storyState('#stories/'+b.also).def;
+    assert.ok(d&&b.topics.split(' ').some(id=>d.subjects.split(' ').includes(id)),b.also);
+  }
+});
+test('只改变一个条件，结果应能用教学假设复算',()=>{
+  assert.match(model('legacyair',0,1).result,/100 μs/);
+  assert.match(model('quickjoin',2,1).result,/少等 296\.24 ms/);
+  assert.match(model('quickjoin',0,2).result,/多等 10 ms/);
+  for(const id of ['nearby','evolution','denseqam']){
+    assert.notEqual(model(id,0,0).flow(0),model(id,1,0).flow(0),id);
+  }
+  assert.match(model('legacyair',2,1).result,/12100 μs/);
+  assert.match(model('bands',0,0).result,/6 GHz/);
+  assert.match(model('bands',0,1).result,/5 GHz/);
+  assert.match(model('bands',2,1).result,/2.4 GHz/);
+  for(const [j,time] of [50,20,60].entries()){
+    assert.ok(model('quickjoin',2,j).result.includes('3.07 ms + '+time+' ms'));
+    assert.ok(model('quickjoin',0,j).result.includes('204.8 ms + 64.51 ms + '+time+' ms'));
+  }
+  assert.match(model('evolution',2,1).result,/8 μs/);
+  assert.match(model('denseqam',1,1).result,/仍在/);
+  assert.match(model('denseqam',2,1).result,/已越界/);
+  for(const a of [0,1])for(const b of [0,1,2]){
+    const m=model('nearby',a,b);
+    assert.ok(m.list.every(step=>step.topic===(a?'aware':'direct')));
+    assert.equal(m.result.includes('已可'),!b);
+  }
+});
 test('主分类唯一，全部场景分支和技术名都可通过检索返回',()=>{
   assert.equal(syllabus.length,16);
   assert.equal(new Set(courseOrder).size,113);
@@ -132,11 +185,16 @@ test('主分类唯一，全部场景分支和技术名都可通过检索返回',
     for(const [i,b] of s.branches.entries())assert.equal(first(b.label),scenarioHash(id,i),b.label);
   }
   for(const [query,hash] of Object.entries({
+    '老设备拖慢网络':'#stories/legacyair','怎么选频段':'#stories/bands','快速接入流程':'#stories/quickjoin',
+    '调制方式的演进':'#stories/evolution','4096 QAM 信号要求':'#stories/denseqam','没有路由器怎么传文件':'#stories/nearby',
     '手机怎么连接WiFi':'#stories/connect','很多手机同时下载':'#stories/downlink',
     '多台手机同时上传':'#stories/upload','Wi-Fi定位不准':'#stories/locate',
     '语音优先':'#stories/voice','Wi-Fi 连接不上':'#paths/security',
     'Wi-Fi 6 有哪些技术':'#features/gen/ax','Wi-Fi 6 和 Wi-Fi 7 的区别':'#compare/ax,be',
-    'WMM':'#features/edca','EAPOL':'#features/fourway'
+    'WMM':'#features/edca','EAPOL':'#features/fourway',
+    '如何连接6GHz':'#stories/find6','6GHz 如何连接':'#stories/find6','802.11k/v/r':'#stories/roam',
+    'WiFi 很慢':'#paths/slow','连上了但上不了网':'#paths/offline','信号满格却上不了网':'#paths/offline',
+    'WiFi 老是断':'#paths/roam','WiFi 7 只连一个频段':'#paths/oneband','家里网很卡':'#paths/latency'
   }))assert.equal(first(query),hash,query);
   assert.match(searchMatches(index,'OFDMA 与 MU-MIMO 区别')[0][3],/data-search-compare/);
 });

@@ -26,7 +26,7 @@ test('all three stages have distinct pages, visible experiment results, process 
   assert.equal(new Set(courseOrder).size,113);
   assert.deepEqual(new Set(Object.keys(extraLessons)),new Set(ids));
   assert.equal(studyPaths.length,26);
-  assert.equal(topicComparisons.length,47);
+  assert.equal(topicComparisons.length,56);
   assert.equal(beaconTopics.size,22);
   for(const id of ids){
     const p=extraLessons[id];

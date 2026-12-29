@@ -1,5 +1,10 @@
 // Small reproducible baseband examples. Relative voltage, power and time
 // are kept separate; the plotted signals are not measured IQ captures.
+function repeatVote(errors,value){
+  const bits=Array.from({length:3},(_,j)=>j<errors?1-value:value);
+  const ones=bits.reduce((s,n)=>s+n,0);
+  return {bits,ones,out:Number(ones>=2)};
+}
 function sinePlot(series,label) {
   const ink=['#5264a5','#bd4a1b','#146e60'];
   const axes=plotLine([[6,56],[334,56]],'#b5bbb3',1);
@@ -128,6 +133,13 @@ const signalLessons={
     wire:true,name:'FEC',title:'前向纠错 · BCC / LDPC',term:'Forward Error Correction',tags:'卷积码 BCC Binary Convolutional Code LDPC Low Density Parity Check 纠错 编码冗余',
     intro:'发消息时多带一点互相印证的信息，接收方就有机会自己修正错误。用最简单的三份表决，先看看多带信息有什么用。',
     question:'同一个数说三次，听错几次还能猜对？',options:['全对','错一位','错两位'],
+    introScene(i){
+      const m=this.run(i,1);
+      return scene('原始信息 1 · 每次发 111','三票表决示意',scenarioTable(i,'三份中至少两份相同就取该值',['听错','①','②','③','判为'],this.options.map((label,k)=>{
+        const {bits,out}=repeatVote(k,1);
+        return [label,[...bits.map(v=>[v,v?'pass':'lost']),[out,out?'green':'orange']]];
+      }),'slot-map'),m.result,m.reason+' 真实 Wi-Fi 用编码关系提供冗余，这里只演示表决。');
+    },
     more:['Wi-Fi 真的把每个数发三遍吗？','三份表决只用来展示冗余。BCC 用相邻输入的关系产生校验位，LDPC 用多组稀疏校验关系反复修正估计。可用编码还取决于传输格式和档位。'],
     body:'先用重复码隔离纠错原理，再对比真实 PHY 选择。BCC 是二进制卷积码，接收机可比较多条状态路径。LDPC 是低密度奇偶校验码，接收机迭代更新各位可信度。FCS 在解码后检查帧，无法替代前向纠错。',
     variable:'翻错的位数',ask:'多发几位，能多纠正几位错误？',adjust:'原始比特',values:['发 0','发 1'],setting:1,
@@ -135,7 +147,7 @@ const signalLessons={
     example:'三份表决时 111 收成 011，还能恢复为 1。若收到 001，则多数为 0。重复码码率 1/3，与两个真实编码样例分开。',
     limit:'示意重复码不等价于 BCC 或 LDPC，不能用它估计两者纠错极限。接收元数据省略外层捕获头，没有后续 MAC 字节。',
     run(i,v){
-      const bits=Array.from({length:3},(_,j)=>j<i?1-v:v),ones=bits.reduce((s,n)=>s+n,0),out=Number(ones>=2);
+      const {bits,ones,out}=repeatVote(i,v);
       return lessonResult('多的一边赢','橙色是听错的位',strip([['发出',[v,v,v]],['收到',bits.map((n,j)=>[n,j<i?'orange':'green'])]]),
         '判为 '+out+(out===v?'，正确':'，出错'),'收到 '+ones+' 个 1 和 '+(3-ones)+' 个 0。'+(out===v?'正确的位占多数。':'错误的位超过一半，表决也救不回来。'),
         [['信息位','1 bit'],['发送位','3 bit'],['冗余','2 bit']],
@@ -152,6 +164,15 @@ const signalLessons={
     wire:true,name:'STBC',title:'空时分组编码',term:'Space-Time Block Coding',tags:'空时块码 分集 Alamouti 多天线 空间复用',
     intro:'两根天线可以在两个时刻交叉发送同一组数据。就算其中一路被挡住，另一路也可能带着足够的信息，让手机拼回两份内容。',
     question:'挡住一根天线，还能找回两份吗？',options:['各发一份','交叉发送'],
+    introScene(i){
+      const m=this.run(i,1);
+      const diagram=scenarioTable(i,'乙路完全被挡，第二格交换符号并变换',['方式','路径','时刻 1','时刻 2','找回'],[
+        ['各发一份',[['甲<br>乙','silent'],['A<br><s>B</s>','pass'],['—','silent'],['A','lost']]],
+        ['交叉发送',[['甲<br>乙','silent'],['A<br><s>B</s>','pass'],['−B*<br><s>A*</s>','signal'],['A、B','green']]]
+      ],'slot-map');
+      return scene('乙路被挡住，只读甲路','划掉的符号收不到',diagram,m.result,
+        i?'甲先发 A，再发变换后的 B。手机知道变换规则，可以从第二个符号倒推出 B。星号表示复共轭。':'A 和 B 只发一次。乙路收不到，甲路里只有 A，没法补回 B。');
+    },
     more:['为什么不一直交叉发送？','两份数据要用两个时刻。若接收方原本能分清两路，同时发不同内容会更快。交叉发送把资源用在提高可靠性上。'],
     body:'用两发空时分组码演示分集。符号 A、B 在下一时刻变为 −B*、A*，星号表示复共轭。假设两个时刻信道不变，接收方已知通道。参照组有两个可独立接收的空间维度。',
     variable:'发送方法',ask:'拿掉一路，剩余观测里还有哪些符号？',adjust:'接收条件',values:['两路完好','只剩天线甲','只剩天线乙'],setting:1,
@@ -191,7 +212,12 @@ const signalLessons={
       });
       const chart=scenarioTable(null,'同一处干扰下，连线表示两格承载相同的信息',
         ['放法','1','2','3','4','读到'],rows,'tone-compare');
-      return scene('频率从低到高，划掉的格子读不到','连线表示同一份信息',chart,
+      const {data,lost}=dcmObservation(1,i);
+      const sources=['A','B'].map(name=>{
+        const positions=data.flatMap((v,j)=>v===name&&!lost.includes(j)?[j+1]:[]);
+        return ['DCM 中的 '+name,positions.length?'第 '+positions.join('、')+' 格':'两处都丢失'];
+      });
+      return scene('频率从低到高，划掉的格子读不到','连线表示同一份信息',chart+signalReadout(sources),
         ['DCM 的 A 和 B 都还在','A 的两个位置都被挡住','同样四格，DCM 只装两份'][i],
         ['左边两格都没听清。普通传法丢了 A、B，DCM 在第 3、4 格还各有一份，仍能读到 A 和 B。',
          '沿线看第 1、3 格，它们放的都是 A。两处同时受干扰，DCM 也只剩 B。',
@@ -223,6 +249,15 @@ const signalLessons={
     name:'EVM',title:'误差矢量幅度',term:'Error Vector Magnitude',tags:'误差向量幅度 星座图 调制质量 RMS 发射质量',
     intro:'每次发送都有一个理想落点。手机实际看到的点离目标越远，就越容易把它认成旁边的点。把很多次偏差合在一起，就能衡量整段信号有多准。',
     question:'点越偏，读错的机会怎样变？',options:['无偏差','轻微偏移','明显偏移'],
+    introScene(i){
+      const m=this.run(i,this.setting);
+      const results=this.options.map((label,j)=>{
+        const sample=this.run(j,this.setting);
+        return [label,[[concise(sample.evm)+'%','signal'],[sample.stats[2][1],j===2?'lost':'pass']]];
+      });
+      return scene('点偏离目标，不一定读错','跨过中央十字才换象限',m.diagram+
+        scenarioTable(i,'误差与越界点数分开看',['偏移','整组 EVM','越界点'],results,'slot-map'),m.result,m.reason);
+    },
     more:['还没读错，为什么误差已经不为零？','只要点偏离目标就有误差，跨过判决边界才可能被认成另一个点。点阵越密，留给同样偏移的空间通常越小。'],
     body:'用四个等能量 QPSK 参考点，按参考信号的平均功率归一化。均方根 EVM 是误差平方和与理想能量和之比的平方根。这里以发射端已知符号为参考。',
     ask:'固定目标点，逐渐增加误差幅度',variable:'偏移情形',adjust:'偏移量调节',range:[1,10,'档'],setting:5,
@@ -305,6 +340,16 @@ const signalLessons={
     name:'CSI',title:'信道状态信息',term:'Channel State Information',tags:'信道响应 频率选择性 信道探测 子载波 幅度 相位',
     intro:'手机不只知道整条信号强不强，还可以分频率看哪些变弱、哪些节奏被推迟。把这些变化记下来，就得到一份更细的信道描述。',
     question:'五个频点会一起变强或变弱吗？',options:['只有直达','加一条回波'],
+    introScene(i){
+      const m=this.run(i,this.setting);
+      const rows=[['发送',[1,1,1,1,1].map(x=>[x,'silent'])],
+        ['收到',m.bins.map(({gain})=>[concise(gain),gain<1?'lost':'pass'])],
+        ['偏转',m.bins.map(({angle})=>[concise(angle*180/Math.PI,0)+'°','signal'])]];
+      return scene('发出相同的五个训练值','收到的幅度和相位分别读',
+        scenarioTable(null,'从低到高五个频点，发送相位均为零',['频点',1,2,3,4,5],rows,'slot-map')+
+        signalReadout([['中心 · 第 3 点',concise(m.bins[2].gain)+' 倍'],['右端 · 第 5 点',concise(m.bins[4].gain)+' 倍']]),m.result,
+        i?'回波在中心同向叠加，在两端反向抵消。第 2、4 点虽然一样强，偏转方向却相反。':'发送幅度都为 1、相位都是 0°。本例只有直达波，收到的每个点都和发送时一样。');
+    },
     more:['CSI 等于信号格数吗？','格数把接收情况浓缩成一个提示。CSI 可以逐个频点、逐对天线记录幅度与相位。把 CSI 压缩后提供的波束反馈，也不等于完整的原始观测。'],
     body:'固定一对收发天线，观察五个频点。中心点上两路同相，离中心越远，相同的延迟对应的相位差越大。看哪几个点的幅度最低。',
     variable:'传播路径',ask:'改变回波延迟，哪些频点受影响最大？',adjust:'额外延迟',range:[100,1200,'ns'],setting:800,

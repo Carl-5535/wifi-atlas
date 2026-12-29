@@ -10,14 +10,20 @@ function checkLocal(file,target){
   assert.ok(existsSync(join(root,dirname(file),path)),file+' → '+path);
 }
 
-test('the offline entry loads each script and stylesheet once and resolves local assets',()=>{
+test('the offline entry declares each immediate and deferred resource once',()=>{
   const html=readSiteFile('index.html');
   const loaded=[];
-  for(const [,target] of html.matchAll(/\b(?:src|href)="([^"]+)"/g)){
+  for(const [,target] of html.matchAll(/\b(?:src|href|name="packet-data" content)="([^"]+)"/g)){
     checkLocal('index.html',target);
     if(/\.(js|css)$/.test(target)) loaded.push(target);
   }
   assert.deepEqual(loaded.sort(),sourceFiles().sort());
+  assert.doesNotMatch(html,/rel="preload"[^>]*\.(png|webp)|<script[^>]+packet-pdml/);
+  assert.match(html,/name="packet-data" content="src\/frames\/packet-pdml.js"/);
+  const bytes=file=>require('node:fs').statSync(join(root,file)).size;
+  const initial=loaded.filter(name=>!name.endsWith('packet-pdml.js'));
+  assert.ok(initial.reduce((sum,file)=>sum+bytes(file),0)<2100000,'首屏未压缩的脚本与样式预算');
+  for(const name of ['devices','router'])assert.ok(bytes('assets/'+name+'.webp')<350000);
   for(const file of loaded.filter(name=>name.endsWith('.css'))){
     for(const [,target] of readSiteFile(file).matchAll(/url\(\s*['"]?([^'")\s]+)/g))
       checkLocal(file,target);

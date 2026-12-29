@@ -6,7 +6,7 @@ const {readScripts,lessonFiles}=require('./site-files.cjs');
 const source=readScripts('frames/frames','site/icons','content/data',...lessonFiles,'content/topics','labs/labs','labs/rate',
   'labs/aggregation','labs/throughput','labs/multiuser','labs/beacon','content/observations','cases/case-models',
   'content/scenarios','pages/explore','pages/catalog','pages/primer','content/primers','pages/search');
-const api=runInNewContext(source+'\n({wakeSchedule,neighborSearch,dfsPlans,dfsLab,beaconView,primers,courseOrder,primerView,primerScene,comparisonFor,topicComparisons,studyPaths,pathSteps,scenarioIds,pathLink,searchIndex,searchMatches,searchText,readCatalog,catalogHash})',
+const api=runInNewContext(source+'\n({features,comparisonMatch,wakeSchedule,neighborSearch,dfsPlans,dfsLab,beaconView,primers,courseOrder,primerView,primerScene,comparisonFor,topicComparisons,studyPaths,pathSteps,scenarioIds,pathLink,searchIndex,searchMatches,searchText,readCatalog,catalogHash})',
   {document:{addEventListener(){}},trailKeywords:{},labState:Object.freeze({})});
 const {primers,courseOrder,primerView,primerScene,comparisonFor,topicComparisons,studyPaths,pathSteps,scenarioIds,pathLink}=api;
 
@@ -28,6 +28,22 @@ test('all 113 introductions include a distinct usable drawing, feedback and a bo
       assert.doesNotMatch(primerScene(item),/undefined|NaN|Infinity|data-choice=/,id);
     }
   }
+});
+test('任意两个对照行都能按名称双向查找，搜索结果指向实际包含两者的组',()=>{
+  const check=(q,a,b)=>{
+    const row=api.comparisonMatch(api.searchText(q));
+    assert.equal(row?.[0],'概念对照',q);
+    const group=topicComparisons[Number(row[3].match(/data-group="(\d+)"/)[1])];
+    assert.ok([a,b].every(id=>group[2].some(([key])=>key===id)),q);
+  };
+  for(const [,,rows] of topicComparisons){
+    assert.equal(new Set(rows.map(([id])=>id)).size,rows.length);
+    for(const [a] of rows)for(const [b] of rows)if(a!==b)
+      check(api.features[a][0]+' 和 '+api.features[b][0]+' 的区别',a,b);
+  }
+  for(const [q,a,b] of [['FILS 与 UPR 有什么区别','fd','upr'],['WPA2 vs WPA3','wpa2','wpa3'],
+    ['5G 和 2.4G 差别','band5','overlap'],['上行和下行 OFDMA 区别','ofdma','trigger'],
+    ['MIMO 和 MU-MIMO 区别','mimo','mu']])check(q,a,b);
 });
 test('FD and UPR compare the same passive discovery scenario with different starting views',()=>{
   for(const [id,start] of [['fd',0],['upr',1]]){
@@ -210,6 +226,20 @@ test('DFS compares fixed 20 MHz positions without replaying the radar walkthroug
   assert.deepEqual(Array.from(beacon.matchAll(/<td[^>]*>(\d+)<\/td>/g),m=>Number(m[1])),
     [36,36,52,1,1,1,42,42,58,0,50,0]);
 });
+test('图中读数随条件改变，保留失收位置和业务限制',()=>{
+  const chart=(id,i)=>primers[id].show(i).diagram;
+  assert.match(chart('ofdm',0),/混入的蓝线 B<\/span><b>0</);
+  assert.match(chart('ofdm',1),/混入的蓝线 B<\/span><b>0\.18</);
+  assert.match(chart('mu',1),/A \+ B/);
+  assert.match(chart('ofdma',1),/106 子载波.*26 子载波.*106 子载波/);
+  assert.match(chart('cfo',1),/18°.*36°/);
+  assert.match(chart('beam',2),/180°.*叠在一起.*<small>0</);
+  assert.match(chart('interleave',1),/0 对双错/);
+  assert.match(chart('fourway',0),/M2.*AP 尚未收到.*M3.*还未进行/);
+  assert.match(chart('fourway',2),/M3.*手机核对.*M4.*AP 尚未收到/);
+  assert.doesNotMatch(chart('fourway',1),/尚未收到|还未进行/);
+  assert.match(primers.mlo.show(2).reason,/业务只允许/);
+});
 test('intro comparisons agree with the selected example and its units',()=>{
   const results=id=>Array.from(primers[id].choices,(_,i)=>primers[id].show(i).result);
   assert.deepEqual(results('ofdma'),['3 轮发给 3 台','1 轮发给 3 台']);
@@ -217,7 +247,7 @@ test('intro comparisons agree with the selected example and its units',()=>{
   assert.deepEqual(results('roam'),['保持 A','暂不切换','从 A 切到 B']);
   assert.deepEqual(results('ftm'),['约 3 米','约 6 米']);
   assert.deepEqual(results('mcs'),['优先用高档','优先用低档']);
-  assert.deepEqual(results('phy'),['573.5 Mbps','1201 Mbps']);
+  assert.deepEqual(results('phy'),['573.5 Mbps','1201 Mbps','600.5 Mbps','1020.8 Mbps']);
   assert.deepEqual(results('throughput'),['130.9 Mbps','70.1 Mbps']);
   assert.deepEqual(results('blockack'),['补发 1 份','补发 2 份']);
   assert.deepEqual(results('amsdu'),['补发 8 份','补发 1 份']);
@@ -225,8 +255,8 @@ test('intro comparisons agree with the selected example and its units',()=>{
   assert.deepEqual(results('uhr'),['10 份按时到','9 份按时到']);
   for(const bits of [6,8,10,12]) assert.equal(results('qam'+2**bits)[1],'每次 '+bits+' 比特');
 });
-test('every lesson belongs to exactly one comparison and all neighbors resolve',()=>{
-  const keys=topicComparisons.flatMap(([ids])=>ids.split(' '));
+test('every lesson has a default comparison and all neighbors resolve',()=>{
+  const keys=topicComparisons.flatMap(([ids])=>ids.split(' ')).filter(Boolean);
   assert.deepEqual(Array.from(keys).sort(),Array.from(courseOrder).sort());
   for(const id of courseOrder) {
     const [,question,rows]=comparisonFor(id);
