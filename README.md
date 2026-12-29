@@ -8,7 +8,7 @@
 
 直接打开技术、专题或场景链接时，无需下载演进历程的两张设备图。需要协议树的页面在首次展开相关过程时读取本地解析数据，后续切换共用同一份。
 
-[页面架构](#页面架构) · [技术专题](#技术专题) · [交互式技术页](#交互式技术页) · [项目结构](#项目结构) · [继续扩充内容](#继续扩充内容) · [运行检查](#运行检查)
+[页面架构](#页面架构) · [新手入门](#新手入门) · [技术专题](#技术专题) · [交互式技术页](#交互式技术页) · [项目结构](#项目结构) · [继续扩充内容](#继续扩充内容) · [运行检查](#运行检查)
 
 [桌面预览](preview/desktop.png) · [手机预览](preview/mobile.png) · [技术图谱预览](preview/topics.png) · [信标对照预览](preview/beacon.png)
 
@@ -26,6 +26,23 @@
 | 应用分支 | [物联网](index.html#branches/iot) | 在四种[应用场景](preview/branches.png)中挑选感兴趣的问题，跳转到相关技术页 |
 
 首页从 Wi-Fi 7 开始，点击「自动播放」可从 1997 年顺序浏览。在时间轴页面使用左右方向键或在主图上左右滑动可切换年代。按 Ctrl K 或 ⌘ K 搜索，回车打开第一项，Esc 关闭弹窗。
+
+## 新手入门
+
+第一次打开图鉴，可以从首页「你想了解什么？」直接进入技术图谱、技术专题或场景路径。点击下方的例子，能直接看到 [OFDMA](index.html#features/ofdma)、[手机怎样连接 Wi-Fi](index.html#stories/connect) 或[信号满格仍然很慢](index.html#paths/full)。
+
+想按顺序看，选首页的「新手入门」，或搜索「Wi-Fi 入门」。在技术图谱里，点阶段名展开，再点一次收起。每个阶段先读单项图解，最后用专题看完整过程。点技术页底部的「下一项」可以按本阶段的顺序继续。
+
+| 阶段 | 先弄懂什么 | 相关专题 |
+| --- | --- | --- |
+| [01 认识网络](index.html#features/start/1) | 网名、接入点、信标、频段和信道有什么区别 | [手机如何选择频段](index.html#stories/bands) |
+| [02 建立连接](index.html#features/start/2) | 扫描、认证、关联和密钥确认怎样衔接 | [手机如何连接 Wi-Fi](index.html#stories/connect) |
+| [03 发送数据](index.html#features/start/3) | 怎样判断忙闲、随机等待、确认和重传 | [一份数据如何发出去](index.html#stories/send) |
+| [04 提高速率](index.html#features/start/4) | 频率、调制、编码、空间流和带宽如何影响速率 | [计算连接速率](index.html#stories/rate) |
+| [05 多用户传输](index.html#features/start/5) | 怎样分频率、利用空间差异和通知发送 | [同时上传](index.html#stories/upload) · [同时下载](index.html#stories/downlink) |
+| [06 改善体验](index.html#features/start/6) | 怎样减少走动中断、待机耗电和繁忙时的等待 | [漫游](index.html#stories/roam) · [省电](index.html#stories/sleep) · [多链路](index.html#stories/links) · [空间复用](index.html#stories/reuse) |
+
+[手机入门预览](preview/starter-mobile.png) · [速率阶段预览](preview/starter-rate.png) · [从专题继续下一阶段](preview/starter-story-mobile.png)
 
 ## 技术专题
 

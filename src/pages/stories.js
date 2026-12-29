@@ -244,16 +244,28 @@ function pathSource(hash){
   if(!hash?.startsWith('#paths/')||!Object.hasOwn(scenarios,key))return '';
   return scenarioHash(key,scenarioChoice(key,hash));
 }
+function studySource(hash){
+  return starterStep(hash||'')?catalogHash(readCatalog(hash)):pathSource(hash);
+}
 let pendingScenario;
 document.addEventListener('click',e=>{
   const a=e.target.closest('.primary-story,.crumbs a[href^="#stories/"]');
   if(a&&!e.defaultPrevented&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey)
-    pendingScenario={hash:a.hash,source:pathSource(location.hash)||pathSource(history.state?.guide?.sourcePath)};
+    pendingScenario={hash:a.hash,source:studySource(location.hash)||studySource(history.state?.guide?.sourcePath)||studySource(history.state?.guide?.origin)};
 });
 function storyBreadcrumb(def){
-  const source=pathSource(pendingScenario?.hash===location.hash?pendingScenario.source:history.state?.sourcePath);
+  const source=studySource(pendingScenario?.hash===location.hash?pendingScenario.source:history.state?.sourcePath);
   pendingScenario=null;
   if(!source)return def.tag;
+  const step=starterStep(source);
+  if(step){
+    const stage=starterStages[step-1];
+    if(!stage.stories.includes(def.id))return def.tag;
+    history.replaceState({...history.state,sourcePath:source},'');
+    const next=starterStages[step];
+    return `<a href="${source}">${icon('left',15)} 返回入门 ${pad(step)} · ${stage.title}</a>`+
+      (next?`<a href="${catalogHash({...readCatalog(source),step:step+1})}">下一阶段 · ${next.title} ${icon('right',15)}</a>`:'');
+  }
   const key=source.split('/')[1];
   if(!pathStories(key).includes(def.id))return def.tag;
   history.replaceState({...history.state,sourcePath:source},'');

@@ -68,8 +68,24 @@ function heroContent(g) {
     </div>
     <div class="hero-visual">${diagram(g)}</div>`;
 }
+function learningEntries(){
+  const shortcuts=[
+    ['features','grid','弄懂一项技术',['ofdma','mlo','twt'].map(id=>`<a href="#features/${id}">${features[id][0]}</a>`).join('')],
+    ['stories','layers','看懂完整流程',`<a href="#stories/connect">${storyDefs.find(d=>d.id==='connect').title}</a>`],
+    ['paths','search','解决实际问题',`<a href="#paths/full">${scenarios.full.question}</a>`]
+  ];
+  return `<section class="study-entry" aria-labelledby="study-question"><div class="wrap">
+    <div class="study-intro"><h2 id="study-question">你想了解什么？</h2>
+      <a href="#features/start/1">${icon('book',16)}新手入门 · 六步学 Wi-Fi ${icon('right',15)}</a></div>
+    ${shortcuts.map(([route,symbol,label,examples])=>`<div class="study-route">
+      <a class="study-link" href="#${route}">${icon(symbol,19)}<strong>${label}</strong><span>${pageNames[route]} ${icon('right',15)}</span></a>
+      <div class="study-examples">${examples}</div>
+    </div>`).join('')}
+  </div></section>`;
+}
 function timelinePage() {
   app.innerHTML = `<section class="hero"><div class="wrap hero-inner"></div></section>
+    ${learningEntries()}
     <section class="track" aria-label="演进时间轴">
       <div class="wrap track-head">
         <h2>${icon('timeline',24)}演进时间轴</h2>
@@ -106,6 +122,10 @@ function timelinePage() {
 function showEra(g, animate = true) {
   current = g;
   const hero = app.querySelector('.hero-inner');
+  // A longer headline above the controls must not move the next tap target.
+  const controls=app.querySelector('.track-head');
+  const top=Math.round(controls.getBoundingClientRect().top);
+  const keepPosition=hero.hasChildNodes()&&scrollY>0&&top>=0&&top<innerHeight;
   hero.innerHTML = heroContent(g);
   if (animate) {
     hero.classList.remove('enter');
@@ -119,6 +139,7 @@ function showEra(g, animate = true) {
   });
   refreshTrend();
   revealSelection(animate);
+  if(keepPosition)window.scrollBy(0,Math.round(controls.getBoundingClientRect().top)-top);
   if (animate) history.replaceState(null, '', '#timeline/' + g.id);
 }
 function revealSelection(animate) {
@@ -253,7 +274,7 @@ function detailPanel(g, selected = g.features[0]) {
 }
 function searchPanel() {
   openPanel('搜索图鉴', `<label class="search-field">${icon('search',21)}<input type="search" placeholder="搜问题、技术或标准，如隔墙网速慢" aria-label="搜索图鉴" autocomplete="off"></label>
-    <div class="search-hints">${['网速慢','穿墙信号差','走动掉线','待机耗电','OFDM 与 OFDMA 区别'].map(label=>`<button>${label}</button>`).join('')}</div>
+    <div class="search-hints">${['网速慢','新手入门','穿墙信号差','走动掉线','待机耗电','OFDM 与 OFDMA 区别'].map(label=>`<button>${label}</button>`).join('')}</div>
     <div class="results" aria-live="polite"></div>`, 'search-panel');
   const input = panel.querySelector('input');
   const results = panel.querySelector('.results');

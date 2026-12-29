@@ -41,16 +41,83 @@ function generationGroups(key) {
     ['通用',sharedMechanisms.concat(generationKeys.slice(0,generationKeys.indexOf(key)+1).flatMap(k=>companionTopics[k]||[]))]];
   return rows.map(([label,ids])=>[label,ids.filter(id=>!seen.has(id)&&seen.add(id))]).filter(([,ids])=>ids.length);
 }
+// Stages curate existing lessons. A caption describes what to look for in each one.
+const starterStages=[
+  {title:'认识网络',question:'同名的 Wi-Fi，怎么分清是哪台路由器发的？',
+    topics:[['bss','分清网名和接入点'],['tsf','听路由器报出身份'],['band5','认识频段'],['overlap','看信道怎么排']],
+    stories:['bands']},
+  {title:'建立连接',question:'从扫描到连上 Wi-Fi，手机在哪一步验证口令？',
+    topics:[['rsn','先看安全要求'],['wpa2','关联后验证口令'],['wpa3','关联前验证口令'],['fourway','确认本次连接的密钥']],
+    stories:['connect']},
+  {title:'发送数据',question:'手机什么时候可以发？没等到确认怎么办？',
+    topics:[['cca','听信道忙不忙'],['csma','随机等一会儿再发'],['retry','等确认，超时再试']],
+    stories:['send']},
+  {title:'提高速率',question:'同样一秒钟，怎样把更多信息送过去？',
+    topics:[['ofdm','让多个频率一起传'],['qam64','一个点带几位'],['mcs','选调制和编码档位'],['nss','数并行的数据流'],['bond','增加信道带宽']],
+    stories:['rate']},
+  {title:'多用户传输',question:'几台手机一起收发时，路由器怎么分配资源？',
+    topics:[['ofdma','分开频率'],['mu','利用空间差异'],['trigger','通知谁在何时上传']],
+    stories:['upload','downlink']},
+  {title:'改善体验',question:'走动、待机或邻居网络很忙时，哪些机制能帮上忙？',
+    topics:[['roam','走动时换接入点'],['twt','约好时间再醒来'],['mlo','让数据换条链路'],['obss','能否和邻居同时发']],
+    stories:['reuse','roam','sleep','links']}
+];
+function starterStep(hash){
+  const [page,route,n]=hash.split('/');
+  return page==='#features'&&route==='start'&&/^[1-9]\d?$/.test(n)&&Number(n)<=starterStages.length?Number(n):0;
+}
+function starterBody(step){
+  const stage=starterStages[step-1];
+  if(!stage)return '';
+  const lessons=stage.topics.map(([id,caption],i)=>`<li><a href="#features/${id}">
+    <strong><small>${i+1}</small>${features[id][0]}</strong><span>${caption}</span></a></li>`).join('');
+  const stories=stage.stories.map(key=>`<a class="primary-story" href="#stories/${key}">${storyDefs.find(d=>d.id===key).title}${icon('right',15)}</a>`).join('');
+  return `<h3>${stage.question}</h3><ol>${lessons}</ol>
+    <div class="starter-stories"><b>${icon('layers',16)}看专题</b>${stories}</div>`;
+}
+function starterGuide(step){
+  return `<section class="starter" aria-labelledby="starter-title">
+    <div class="starter-heading"><h2 id="starter-title">${icon('book',19)}新手入门</h2><span>按顺序学，或选一个感兴趣的阶段</span></div>
+    <div class="starter-steps">${starterStages.map(({title},i)=>`<button data-stage="${i+1}" aria-expanded="${step===i+1}" aria-controls="starter-content"><small>${pad(i+1)}</small>${title}</button>`).join('')}</div>
+    <div id="starter-content" aria-live="polite"${step?'':' hidden'}>${starterBody(step)}</div>
+  </section>`;
+}
+function selectStage(button){
+  const guide=button.closest('.starter'),body=guide.querySelector('#starter-content');
+  const step=button.getAttribute('aria-expanded')==='true'?0:Number(button.dataset.stage);
+  for(const b of guide.querySelectorAll('[data-stage]'))b.setAttribute('aria-expanded',step&&b===button?'true':'false');
+  body.hidden=!step;
+  body.innerHTML=starterBody(step);
+  saveCatalog({step});
+}
+function starterLesson(id){
+  const step=starterStep(catalogOrigin),stage=starterStages[step-1];
+  const index=stage?.topics.findIndex(([key])=>key===id)??-1;
+  return index<0?null:{step,stage,index};
+}
+function starterNavigation({step,stage,index}){
+  const link=dir=>{
+    const target=stage.topics[index+dir];
+    if(!target){
+      if(dir<0)return `<a href="${catalogOrigin}">${icon('left',16)}返回本阶段</a>`;
+      const key=stage.stories[0];
+      return `<a class="primary-story" href="#stories/${key}"><span><small>接着看专题</small>${storyDefs.find(d=>d.id===key).title}</span>${icon('right',17)}</a>`;
+    }
+    const [id,caption]=target;
+    return `<a href="#features/${id}">${dir<0?icon('left',17):''}<span><small>${dir<0?'上一项':'下一项'} · ${caption}</small>${features[id][0]}</span>${dir>0?icon('right',17):''}</a>`;
+  };
+  return `<footer class="lesson-nav starter-nav" aria-label="入门阶段 ${pad(step)}">${link(-1)}${link(1)}</footer>`;
+}
 function readCatalog(hash) {
   const [,route,key,...flags]=hash.split('/');
   const gen=route==='gen'&&Object.hasOwn(generationGuide,key)?key:'';
   const section=route==='group'?syllabus.find(t=>t[0]===key):null;
   const path=route==='path'?Math.max(0,scenarioIds.indexOf(key)):0;
   const filters=route==='all'?[key,...flags]:flags;
-  return {gen,section,path,explicit:route==='path'&&scenarioIds.includes(key),beacon:filters.includes('beacon'),compact:filters.includes('compact')};
+  return {step:starterStep(hash),gen,section,path,explicit:route==='path'&&scenarioIds.includes(key),beacon:filters.includes('beacon'),compact:filters.includes('compact')};
 }
-function catalogHash({gen,section,path,explicit,beacon,compact}) {
-  const base=gen?'gen/'+gen:section?'group/'+section[0]:path||explicit?'path/'+scenarioIds[path]:beacon||compact?'all':'';
+function catalogHash({gen,section,path,explicit,step,beacon,compact}) {
+  const base=gen?'gen/'+gen:section?'group/'+section[0]:path||explicit?'path/'+scenarioIds[path]:step?'start/'+step:beacon||compact?'all':'';
   return ['#features',base,beacon?'beacon':'',compact?'compact':''].filter(Boolean).join('/');
 }
 function catalogIds(state) {
@@ -61,13 +128,13 @@ function catalogHeader(state) {
   const ids=catalogIds(state),count=ids.filter(id=>beaconTopics.has(id)).length;
   const links=[['','按主题'],...generationKeys.map(k=>[k,generationGuide[k].name])];
   const nav=section?'':`<nav class="gen-select" aria-label="按代际查找">${links.map(([id,title])=>
-    `<a href="${catalogHash({...state,gen:id,path:0,explicit:false})}" ${id===gen?'aria-current="page"':''}>${title}</a>`).join('')}</nav>`;
+    `<a href="${catalogHash({...state,gen:id,step:0,path:0,explicit:false})}" ${id===gen?'aria-current="page"':''}>${title}</a>`).join('')}</nav>`;
   const intro=g?`<section class="gen-intro"><h2>${g.name} · ${g.standard}${g.draft?' · 草案':''}</h2>
     <p>${g.summary}</p><small>${g.draft?draftNotice:`按相邻代际比较。设备是否支持各项功能需单独核对。 <a target="_blank" rel="noopener noreferrer" href="${generationRefs[gen][1]}">${generationRefs[gen][0]} ${icon('external',13)}</a>`}</small>${gen==='bn'?'<a class="story-more" href="#stories/research/0">查看 Wi-Fi 8 草案储备 →</a>':''}</section>`:section?'':`
     <a class="catalog-help" href="#paths${state.explicit?'/'+scenarioIds[path]:''}">${icon('search',17)}
       ${state.explicit?'按现象分析 · '+studyPaths[path][0]:'从实际问题找技术 · 查看全部场景路径'} ${icon('right',14)}</a>
     ${state.explicit?'<section class="path-feature legacy-path"><div class="path-content">'+pathContent(path)+'</div></section>':''}`;
-  return nav+intro+`<div class="library-controls"><div class="explore-picks" role="group" aria-label="筛选演示">
+  return (!section&&!gen&&!state.explicit?starterGuide(state.step):'')+nav+intro+`<div class="library-controls"><div class="explore-picks" role="group" aria-label="筛选演示">
     <button data-library="all" aria-pressed="${!beacon}">全部 ${ids.length}</button>
     ${count&&count<ids.length||beacon?`<button data-library="beacon" aria-pressed="${beacon}">Beacon 对照 ${count}</button>`:''}
     </div><button data-explore="list" aria-pressed="${compact}">${icon('layers',16)}紧凑列表</button></div>`;
@@ -87,7 +154,7 @@ function generationCaption(id,gen) {
 function filterCatalog(state) {
   const el=app.querySelector('.catalog');
   if (!el) return;
-  el.dataset.origin=state.gen||state.section||state.path||state.explicit||state.beacon||state.compact?catalogHash(state):'';
+  el.dataset.origin=state.gen||state.section||state.path||state.explicit||state.beacon||state.compact?catalogHash({...state,step:0}):'';
   for (const group of el.querySelectorAll('.topic-group')) {
     for(const card of group.querySelectorAll('.topic-card')) {
       card.hidden=state.beacon&&!beaconTopics.has(card.hash.split('/')[1]);
@@ -101,7 +168,7 @@ function saveCatalog(change) {
   const state={...readCatalog(location.hash),...change};
   history.replaceState(null,'',catalogHash(state));
   filterCatalog(state);
-  app.querySelectorAll('.gen-select a').forEach((a,i)=>a.href=catalogHash({...state,gen:generationKeys[i-1]||'',path:0,explicit:false}));
+  app.querySelectorAll('.gen-select a').forEach((a,i)=>a.href=catalogHash({...state,step:0,gen:generationKeys[i-1]||'',path:0,explicit:false}));
 }
 // A canonical lesson link stays shareable. Its breadcrumb remembers the list
 // used to enter it without appending a filter to the lesson's numeric arguments.
@@ -119,14 +186,15 @@ document.addEventListener('click',event=>{
     if(a.closest('.path-links'))path=scenarioIds.indexOf(origin.split('/')[1]);
   }else if(a.closest('.story-page')){
     origin=location.hash;
-    sourcePath=pathSource(history.state?.sourcePath);
+    sourcePath=studySource(history.state?.sourcePath);
   }else if(a.closest('.catalog')){
     origin=a.closest('.catalog').dataset.origin;
+    if(a.closest('.starter'))origin=catalogHash(readCatalog(location.hash));
     if(a.closest('.path-links'))path=readCatalog(location.hash).path;
   }else if(a.closest('.lesson,.brief-compare')){
     origin=catalogOrigin;
     path=currentPath;
-    sourcePath=pathSource(history.state?.guide?.sourcePath);
+    sourcePath=studySource(history.state?.guide?.sourcePath);
   }
   nextLesson={hash:a.hash,origin,sourcePath,path:readingOrder(path,origin).includes(id)?path:-1};
 });
@@ -142,6 +210,8 @@ function enterLesson(id) {
 function catalogReturn() {
   if (!catalogOrigin) return '<a href="#features">技术图谱</a>';
   if (catalogOrigin.startsWith('#stories/')) return storyReturn(catalogOrigin);
+  const step=starterStep(catalogOrigin);
+  if(step)return `<a href="${catalogHash(readCatalog(catalogOrigin))}">${icon('left',13)} 入门 ${pad(step)} · ${starterStages[step-1].title}</a>`;
   if (catalogOrigin.startsWith('#paths/')){
     const key=catalogOrigin.split('/')[1];
     if(Object.hasOwn(scenarios,key))return `<a href="${scenarioHash(key,scenarioChoice(key,catalogOrigin))}">${icon('left',13)} ${scenarios[key].name}</a>`;

@@ -5,8 +5,10 @@ const {readScripts,lessonFiles}=require('./site-files.cjs');
 const source=readScripts('site/icons','content/data',...lessonFiles,'content/topics','labs/labs',
   'labs/multiuser','labs/beacon','labs/rate','labs/aggregation','labs/throughput','frames/frames','cases/case-models','pages/primer','pages/stories','pages/journeys','content/scenarios','pages/explore','pages/catalog','pages/paths','content/observations','content/primers','pages/search');
 const {storyDefs,storyDrafts,storyState,storyHash,storyBody,storyReturn,storySearch,storyResearch,
+  starterStages,starterGuide,studySource,
   syllabus,courseOrder,searchMatches,searchIndex,scenarios,pathsForStory,pathStories,readingOrder,scenarioHash,journeyGroups,pathCategories,studyPaths,scenarioIds,conceptLessons,features,mechanismLessons,throughputModel,aggregationState}=runInNewContext(source+`
   ({storyDefs,storyDrafts,storyState,storyHash,storyBody,storyReturn,storySearch,storyResearch,
+    starterStages,starterGuide,studySource,
     syllabus,courseOrder,searchMatches,searchIndex,scenarios,pathsForStory,pathStories,readingOrder,scenarioHash,journeyGroups,pathCategories,studyPaths,scenarioIds,conceptLessons,features,mechanismLessons,throughputModel,aggregationState})`,
   {trailKeywords:{},document:{addEventListener(){}},pad:n=>String(n).padStart(2,'0')});
 
@@ -173,6 +175,29 @@ test('只改变一个条件，结果应能用教学假设复算',()=>{
     assert.equal(m.result.includes('已可'),!b);
   }
 });
+test('新手阶段只使用现有技术和专题，并保留阶段和筛选条件',()=>{
+  assert.equal(starterStages.length,6);
+  const lessons=new Set();
+  for(const [i,stage] of starterStages.entries()){
+    const num=i+1,html=starterGuide(num),origin='#features/start/'+num+'/beacon/compact';
+    assert.equal(studySource(origin),origin);
+    assert.equal(html.match(/aria-expanded="true"/g).length,1);
+    assert.ok(html.includes('data-stage="'+num+'" aria-expanded="true"'));
+    assert.doesNotMatch(html,/undefined|NaN/);
+    for(const [id,label] of stage.topics){
+      assert.ok(features[id]&&label&&!lessons.has(id),id);
+      assert.ok(html.includes('href="#features/'+id+'"'));
+      lessons.add(id);
+    }
+    assert.ok(stage.stories.length);
+    for(const id of stage.stories){
+      assert.ok(storyDefs.some(d=>d.id===id));
+      assert.ok(html.includes('href="#stories/'+id+'"'));
+    }
+  }
+  assert.equal(lessons.size,23);
+  for(const n of ['0','-1','7','1e0','__proto__','1"onclick='])assert.equal(studySource('#features/start/'+n),'');
+});
 test('主分类唯一，全部场景分支和技术名都可通过检索返回',()=>{
   assert.equal(syllabus.length,16);
   assert.equal(new Set(courseOrder).size,113);
@@ -187,6 +212,7 @@ test('主分类唯一，全部场景分支和技术名都可通过检索返回',
   for(const [query,hash] of Object.entries({
     '老设备拖慢网络':'#stories/legacyair','怎么选频段':'#stories/bands','快速接入流程':'#stories/quickjoin',
     '调制方式的演进':'#stories/evolution','4096 QAM 信号要求':'#stories/denseqam','没有路由器怎么传文件':'#stories/nearby',
+    '新手入门':'#features/start/1','Wi-Fi 入门':'#features/start/1',
     '手机怎么连接WiFi':'#stories/connect','很多手机同时下载':'#stories/downlink',
     '多台手机同时上传':'#stories/upload','Wi-Fi定位不准':'#stories/locate',
     '语音优先':'#stories/voice','Wi-Fi 连接不上':'#paths/security',

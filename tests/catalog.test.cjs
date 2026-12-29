@@ -61,7 +61,7 @@ test('all topics and scenario routes have local drawings and keep their visible 
   }
 });
 test('catalog filters and compact mode survive serialization for generation, topic or scenario',()=>{
-  for (const path of ['#features','#features/group/access','#features/gen/ax','#features/path/slow','#features/path/roam']) {
+  for (const path of ['#features','#features/start/4','#features/group/access','#features/gen/ax','#features/path/slow','#features/path/roam']) {
     for (const beacon of [true,false]) for (const compact of [true,false]) {
       const state={...readCatalog(path),beacon,compact};
       assert.deepEqual({...readCatalog(catalogHash(state))},state);

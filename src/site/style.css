@@ -7,6 +7,8 @@
   --hot:#dd440e;
   --line:#deded8;
   --paper:#faf9f6;
+  --teal:#146e60;
+  --rust:#b43c0c;
   --card:#fffefa;
   --mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
   --sans:Arial,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
@@ -111,6 +113,45 @@ nav a:hover,.refs-btn:hover,.search-btn:hover{color:var(--hot)}
 .enter .hero-text,.enter .plate{animation:enter .35s ease-out}
 @keyframes enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 /* Timeline */
+/* Entry points sit outside the changing hero so selecting an era keeps them in place. */
+.study-entry{border-top:1px solid var(--line);background:var(--card)}
+.study-entry .wrap{display:grid;grid-template-columns:auto repeat(3,1fr);align-items:center;gap:clamp(16px,2vw,36px);min-height:var(--entry-h,94px);padding-block:8px}
+.study-intro h2{font-size:18px;line-height:32px}
+.study-intro a,.study-link,.study-link span,.study-examples{display:flex;align-items:center}
+.study-intro a,.study-link span{color:var(--teal);font-size:13px;font-weight:600;gap:5px}
+.study-route{border-left:1px solid var(--line);padding-left:clamp(16px,2vw,36px)}
+.study-link{gap:8px;min-height:32px;font-size:16px}
+.study-link>svg{color:var(--hot)}
+.study-link span{margin-left:auto}
+.study-examples{gap:16px;color:#595b57;font-size:14px;padding-left:27px}
+.study-examples a,.study-intro a{line-height:30px}
+.study-entry a:hover,.study-link:hover span{color:var(--rust);text-decoration:underline;text-underline-offset:4px}
+@media(max-width:1199px){
+  .study-entry .wrap{gap:13px}
+  .study-route{padding-left:13px}
+  .study-link{gap:5px;font-size:15px}
+  .study-link span{gap:2px;font-size:12px}
+  .study-examples{padding-left:0;font-size:13px}
+}
+@media(max-width:900px){
+  .study-entry .wrap{grid-template-columns:repeat(3,1fr)}
+  .study-intro{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+  .study-intro+.study-route{border:0;padding-left:0}
+}
+@media(max-width:740px){
+  .study-entry .wrap{display:block;max-width:520px;padding-block:10px}
+  .study-intro h2{font-size:16px}
+  .study-intro a{min-height:38px;font-size:12px}
+  .study-route,.study-intro+.study-route{padding:4px 0;border:0;border-top:1px solid var(--line)}
+  .study-link,.study-examples a{min-height:36px}
+  .study-link{gap:9px}
+  .study-link span{font-size:13px}
+  .study-examples{padding-left:28px;gap:22px}
+}
+@media(max-width:359px){
+  .study-intro a>svg:first-child{display:none}
+  .study-intro h2{font-size:15px}
+}
 .track{background:rgba(255,255,255,.37);border-top:1px solid var(--line);padding:24px 0 27px}
 .track-head{gap:17px}
 .track h2{font-size:18px;gap:10px;font-weight:700}
@@ -254,8 +295,9 @@ dialog::backdrop{background:#17171555;backdrop-filter:blur(4px)}
 @media(min-width:901px){
   :root{
     --header:clamp(62px,8.7svh,82px);
-    --track-h:clamp(198px,28.5svh,283px);
-    --scene-h:clamp(440px,100svh - var(--header) - var(--track-h),780px)
+    --entry-h:clamp(80px,10svh,106px);
+    --track-h:clamp(194px,26svh,275px);
+    --scene-h:clamp(375px,100svh - var(--header) - var(--track-h) - var(--entry-h),780px)
   }
   .hero-inner{min-height:var(--scene-h);padding-block:16px}
   .hero-visual{max-width:calc((var(--scene-h) - 34px) * 1.44);justify-self:center;margin-left:3%}
@@ -266,23 +308,36 @@ dialog::backdrop{background:#17171555;backdrop-filter:blur(4px)}
   .era .device{width:clamp(49px,min(5.15vw,7.85svh),84px)}
   .ruler{margin:clamp(7px,1.1svh,12px) 0 clamp(5px,1svh,10px)}
 }
-@media(min-width:901px) and (max-height:830px){
+@media(min-width:901px) and (max-height:940px){
   .hero h1{margin-block:11px 9px}
-  .intro{margin-top:9px;line-height:1.72}
-  .metrics{margin-block:clamp(17px,2.95svh,25px)}
+  .intro{margin-top:9px;line-height:1.68;max-width:98%}
+  .metrics{margin-block:clamp(17px,2.5svh,25px)}
   .btn{height:45px}
-  .track{padding-top:15px}
+  .track{padding-top:12px}
   .track-items{padding-top:10px}
   .ruler{margin-block:7px}
   .era-name{margin-top:0}
   .round,.play{height:34px}
   .round{width:34px}
 }
+@media(min-width:901px) and (max-height:810px){
+  :root{--track-h:clamp(174px,24svh,194px)}
+  .hero h1{font-size:min(8.8vw,12.5svh)}
+  .hero h1.long{font-size:min(6.9vw,10svh)}
+  .hero h2{font-size:clamp(21px,2vw,25px)}
+  .metrics{margin-block:15px}
+  .track{padding-top:10px}
+  .track-items{padding-top:7px}
+  .era .device{width:clamp(46px,min(5vw,6.8svh),55px)}
+  .ruler{margin-block:5px}
+}
 @media(min-width:901px) and (max-height:750px){
-  .hero h2{font-size:24px}
+  .hero h1{font-size:clamp(70px,11.5svh,86px)}
+  .hero h2{font-size:clamp(21px,2vw,24px)}
   .intro{font-size:15px}
   .metrics dd{font-size:25px}
-  .hero-inner{padding-block:12px}
+  .hero-inner{padding-block:10px}
+  .hero .btn{height:41px}
   .era b{font-size:16px}
 }
 @media(max-width:1240px){

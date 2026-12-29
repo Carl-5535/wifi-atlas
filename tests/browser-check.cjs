@@ -438,6 +438,65 @@ async function checkGuidedLessons(page,touch=false){
   }
 }
 
+async function checkStarter(page,touch=false){
+  const press=sel=>page.locator(sel).first()[touch?'tap':'click']();
+  await page.goto(url+'#timeline');
+  const links=page.locator('.study-link');
+  assert.deepEqual(await links.evaluateAll(items=>items.map(a=>a.hash)),['#features','#stories','#paths']);
+  if(touch){
+    const next=page.locator('.controls [data-action="next"]');
+    await next.scrollIntoViewIfNeeded();
+    const {x,y,width,height}=await next.boundingBox();
+    const eras=await page.locator('.era').count();
+    for(let i=0;i<eras;i++){
+      const previous=await page.locator('.era[aria-pressed=true]').getAttribute('data-era');
+      await page.touchscreen.tap(x+width/2,y+height/2);
+      assert.notEqual(await page.locator('.era[aria-pressed=true]').getAttribute('data-era'),previous);
+      assert.ok(Math.abs((await next.boundingBox()).y-y)<=1,'timeline control moved');
+    }
+  }
+  await press('.study-intro a');
+  const stage=n=>page.locator('[data-stage="'+n+'"]');
+  await stage(1).waitFor();
+  assert.equal(await stage(1).getAttribute('aria-expanded'),'true');
+  if(touch)await stage(3).tap();
+  else await stage(3).press('Space');
+  assert.equal(await stage(3).getAttribute('aria-expanded'),'true');
+  assert.equal(page.url(),url+'#features/start/3');
+  await press('.starter li a');
+  await page.waitForSelector('[data-lesson=cca]');
+  assert.equal(await page.locator('.crumbs span').innerText(),'01 / 03');
+  await press('.starter-nav a:last-child');
+  await page.waitForSelector('[data-lesson=csma]');
+  await page.reload();
+  await press('.starter-nav a:last-child');
+  await page.waitForSelector('[data-lesson=retry]');
+  await press('.starter-nav .primary-story');
+  await press('[data-story=next]');
+  const story=page.url();
+  await press('.story-event a');
+  await press('.crumbs a[href^="#stories/"]');
+  await page.waitForSelector('.story-stage');
+  assert.equal(page.url(),story);
+  await press('.story-back a[href="#features/start/4"]');
+  await page.waitForSelector('[data-stage="4"][aria-expanded=true]');
+  await press('[data-library=beacon]');
+  await press('[data-explore=list]');
+  await press('.starter a[href="#features/ofdm"]');
+  await press('.crumbs a');
+  await page.waitForSelector('.catalog.compact');
+  assert.equal(page.url(),url+'#features/start/4/beacon/compact');
+  assert.equal(await stage(4).getAttribute('aria-expanded'),'true');
+  await press('[data-stage="4"]');
+  assert.equal(page.url(),url+'#features/all/beacon/compact');
+  assert.equal(await page.locator('#starter-content').isVisible(),false);
+  await press('.catalog-heading [data-action=search]');
+  await page.locator('.search-field input').fill('新手入门');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('[data-stage="1"][aria-expanded=true]');
+  assert.equal(page.url(),url+'#features/start/1');
+}
+
 async function check() {
   const browser=await chromium.launch({headless:true,channel:process.env.PW_CHANNEL||undefined});
   try {
@@ -490,6 +549,7 @@ async function check() {
     await expand('.evidence-level');
     await ready('.trail-route [data-trail-step="0"][aria-pressed="true"]');
     assert.equal(requested.filter(f=>f==='packet-pdml.js').length,1);
+    await checkStarter(page);
     await checkStories(page);
     await checkCsaStart(page);
     await checkGuidedLessons(page);
@@ -1154,6 +1214,7 @@ async function check() {
     const mobile=await browser.newPage({offline:true,isMobile:true,hasTouch:true,reducedMotion:'reduce',viewport:{width:390,height:844}});
     mobile.on('pageerror',e=>errors.push(e.message));
     mobile.setDefaultTimeout(6500);
+    await checkStarter(mobile,true);
     await checkStories(mobile,true);
     await checkCsaStart(mobile,true);
     await checkGuidedLessons(mobile,true);

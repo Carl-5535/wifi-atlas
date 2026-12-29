@@ -72,7 +72,8 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('#app button');
   if (!b) return;
   const {explore,library,trend,node,pair,use}=b.dataset;
-  if (library) {
+  if (b.dataset.stage) selectStage(b);
+  else if (library) {
     pickExplore(b);
     saveCatalog({beacon:library==='beacon'});
   } else if (trend||node) {

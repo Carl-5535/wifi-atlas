@@ -39,6 +39,8 @@ function catalog(section) {
   </div>`;
 }
 function lessonNavigation(id) {
+  const starter=starterLesson(id);
+  if(starter)return starterNavigation(starter);
   const path=studyPaths[currentPath];
   const sequence=path?readingOrder(currentPath,catalogOrigin):courseOrder;
   const index=sequence.indexOf(id);
@@ -55,12 +57,13 @@ function lesson(id,linked) {
   const [name,title,,body,example]=features[id];
   const [key,group,,,ids]=chapters[id];
   const path=studyPaths[currentPath];
+  const starter=starterLesson(id);
   const sequence=path?readingOrder(currentPath,catalogOrigin):ids;
   const related=stageTopics(id);
   const proof=trailIndex[id]?.[0]||'邻居记录与信道提示';
   return `<article class="lesson interactive-lesson" data-lesson="${id}">
     <div class="crumbs">${catalogReturn()} / <a href="#features/group/${key}">${group}</a>
-      <span>${path?'路径 ':''}${pad(sequence.indexOf(id)+1)} / ${pad(sequence.length)}</span></div>
+      <span>${starter?pad(starter.index+1)+' / '+pad(starter.stage.topics.length):(path?'路径 ':'')+pad(sequence.indexOf(id)+1)+' / '+pad(sequence.length)}</span></div>
     <header class="lesson-heading"><div class="lesson-title">${icon(id,38)}<h1>${name}<span>${title}</span></h1></div><p>${primers[id].intro}</p></header>
     ${['uhr','mapc'].includes(id)?`<div class="draft-notice">Wi-Fi 8 · P802.11bn 草案示意 · ${draftSource}</div>`:''}
     ${primerView(id)}
