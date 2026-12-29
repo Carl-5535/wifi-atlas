@@ -27,12 +27,6 @@ const generationRefs={
   axe:['Wi-Fi Alliance · 6E 认证公告',sources[4][2]],
   be:['IEEE 802.11be-2024','https://standards.ieee.org/ieee/802.11be/7516/']
 };
-const scenarioIds=['packets','airtime','users','discovery','roam','sleep','dense','slow','signal','security','links','latency',
-  'coverage','overlapping','relay','errors','wave','join','missing6','offline','full','oneband','narrow','late','cast','antennas'];
-const scenarioIcons={packets:'ampdu',airtime:'clock',users:'users',discovery:'search',roam:'roam',sleep:'twt',
-  dense:'mapc',slow:'downlink',signal:'pulse',security:'shield',links:'mlo',latency:'uhr',
-  coverage:'budget',overlapping:'overlap',relay:'mesh',errors:'fec',wave:'csi',join:'passpoint',
-  missing6:'psc',offline:'bss',full:'cca',oneband:'emlsr',narrow:'puncture',late:'tim',cast:'direct',antennas:'mimo'};
 const catalogTitle=key=>generationGuide[key]?.name||'技术图谱';
 const draftSource=`<a href="https://www.ieee802.org/11/email/stds-802-11-tgbn/msg06422.html" target="_blank" rel="noopener noreferrer">IEEE TGbn · D2.2 发布通知 ${icon('external',13)}</a>`;
 const draftNotice=`${draftSource} · 2026-12-26 核对。版本信息仅用于说明制定进度。`;
@@ -69,12 +63,10 @@ function catalogHeader(state) {
   const nav=section?'':`<nav class="gen-select" aria-label="按代际查找">${links.map(([id,title])=>
     `<a href="${catalogHash({...state,gen:id,path:0,explicit:false})}" ${id===gen?'aria-current="page"':''}>${title}</a>`).join('')}</nav>`;
   const intro=g?`<section class="gen-intro"><h2>${g.name} · ${g.standard}${g.draft?' · 草案':''}</h2>
-    <p>${g.summary}</p><small>${g.draft?draftNotice:`按相邻代际比较。设备是否支持各项功能需单独核对。 <a target="_blank" rel="noopener noreferrer" href="${generationRefs[gen][1]}">${generationRefs[gen][0]} ${icon('external',13)}</a>`}</small>${gen==='bn'?'<a class="story-more" href="#stories/research/0">查看 Wi-Fi 8 草案储备 →</a>':''}</section>`:section?'':`<details class="path-quick" ${state.explicit?'open':''}><summary>按场景找技术 · ${studyPaths.length} 条路径</summary><section class="lead-course">
-    <a class="story-more" href="#paths">按实际问题查找 · 全部场景路径 →</a>
-    <div class="path-select" role="group" aria-label="选择使用场景">${studyPaths.map(([title],i)=>`<button data-path="${i}" aria-pressed="${i===path}">${icon(scenarioIcons[scenarioIds[i]],17)}${title}</button>`).join('')}</div>
-    <div class="path-content" aria-live="polite">${pathContent(path)}</div>
-    <div class="lead-art" aria-hidden="true"><span class="device sprite-6" style="--x:0%;--y:100%"></span>${icon('waves',105)}</div>
-  </section></details>`;
+    <p>${g.summary}</p><small>${g.draft?draftNotice:`按相邻代际比较。设备是否支持各项功能需单独核对。 <a target="_blank" rel="noopener noreferrer" href="${generationRefs[gen][1]}">${generationRefs[gen][0]} ${icon('external',13)}</a>`}</small>${gen==='bn'?'<a class="story-more" href="#stories/research/0">查看 Wi-Fi 8 草案储备 →</a>':''}</section>`:section?'':`
+    <a class="catalog-help" href="#paths${state.explicit?'/'+scenarioIds[path]:''}">${icon('search',17)}
+      ${state.explicit?'按现象分析 · '+studyPaths[path][0]:'从实际问题找技术 · 查看全部场景路径'} ${icon('right',14)}</a>
+    ${state.explicit?'<section class="path-feature legacy-path"><div class="path-content">'+pathContent(path)+'</div></section>':''}`;
   return nav+intro+`<div class="library-controls"><div class="explore-picks" role="group" aria-label="筛选演示">
     <button data-library="all" aria-pressed="${!beacon}">全部 ${ids.length}</button>
     ${count&&count<ids.length||beacon?`<button data-library="beacon" aria-pressed="${beacon}">Beacon 对照 ${count}</button>`:''}
@@ -121,12 +113,22 @@ document.addEventListener('click',event=>{
   if (!a||event.defaultPrevented||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||a.hash===location.hash) return;
   const id=a.hash.split('/')[1];
   if (!Object.hasOwn(chapters,id)) return;
-  const catalog=a.closest('.catalog');
-  const fromPath=!!a.closest('.path-links');
-  const path=fromPath?a.closest('.path-page')?scenarioIds.indexOf(location.hash.split('/')[1]):readCatalog(location.hash).path:a.closest('.lesson,.brief-compare')?currentPath:-1;
-  const origin=a.closest('.story-page')?location.hash:catalog?catalog.dataset.origin:a.closest('.lesson,.brief-compare')?catalogOrigin:'';
-  nextLesson={hash:a.hash,origin:fromPath&&!origin?'#features/path/'+scenarioIds[path]:origin,
-    path:studyPaths[path]?.[3].includes(id)?path:-1};
+  let path=-1,origin='',sourcePath='';
+  if(a.closest('.path-page')){
+    origin=pathSource(location.hash);
+    if(a.closest('.path-links'))path=scenarioIds.indexOf(origin.split('/')[1]);
+  }else if(a.closest('.story-page')){
+    origin=location.hash;
+    sourcePath=pathSource(history.state?.sourcePath);
+  }else if(a.closest('.catalog')){
+    origin=a.closest('.catalog').dataset.origin;
+    if(a.closest('.path-links'))path=readCatalog(location.hash).path;
+  }else if(a.closest('.lesson,.brief-compare')){
+    origin=catalogOrigin;
+    path=currentPath;
+    sourcePath=pathSource(history.state?.guide?.sourcePath);
+  }
+  nextLesson={hash:a.hash,origin,sourcePath,path:readingOrder(path,origin).includes(id)?path:-1};
 });
 function enterLesson(id) {
   const pending=nextLesson;
@@ -134,13 +136,16 @@ function enterLesson(id) {
   const clicked=pending?.hash===location.hash;
   const context=clicked?pending:history.state?.guide;
   catalogOrigin=context?.origin||'';
-  currentPath=studyPaths[context?.path]?.[3].includes(id)?context.path:-1;
+  currentPath=readingOrder(context?.path,catalogOrigin).includes(id)?context.path:-1;
   if (clicked) history.replaceState({...history.state,guide:context},'');
 }
 function catalogReturn() {
   if (!catalogOrigin) return '<a href="#features">技术图谱</a>';
   if (catalogOrigin.startsWith('#stories/')) return storyReturn(catalogOrigin);
-  if (catalogOrigin.startsWith('#paths/')&&studyPaths[currentPath]) return `<a href="#paths/${scenarioIds[currentPath]}">${icon('left',13)} ${studyPaths[currentPath][0]}</a>`;
+  if (catalogOrigin.startsWith('#paths/')){
+    const key=catalogOrigin.split('/')[1];
+    if(Object.hasOwn(scenarios,key))return `<a href="${scenarioHash(key,scenarioChoice(key,catalogOrigin))}">${icon('left',13)} ${scenarios[key].name}</a>`;
+  }
   const {gen,section,path,beacon}=readCatalog(catalogOrigin);
   const title=gen?catalogTitle(gen):section?.[1]||(currentPath>=0?studyPaths[path][0]:'技术图谱');
   return `<a href="${catalogOrigin}">${icon('left',13)} ${title}${beacon?' · Beacon':''}</a>`;

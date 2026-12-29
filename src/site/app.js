@@ -269,10 +269,11 @@ function searchPanel() {
   function filterResults() {
     const matches=searchMatches(index,input.value);
     hints.hidden=Boolean(input.value.trim())&&matches.length>0;
-    results.innerHTML = matches.map(([group,name,caption,attr])=>{
-      const tag = attr.startsWith('href')?'a':'button';
-      return `<${tag} ${attr}><span><strong>${name}</strong><small>${caption}</small></span><span>${group} ${icon('right',16)}</span></${tag}>`;
-    }).join('') || '<p class="empty">没找到相关内容。试试上面的常见问题，或输入技术名称和标准编号。</p>';
+    results.innerHTML = groupedResults(matches).map(({name,rows})=>
+      '<h3 class="result-group">'+name+'</h3>'+rows.map(([,title,caption,attr])=>{
+        const tag=attr.startsWith('href')?'a':'button';
+        return `<${tag} ${attr}><span><strong>${title}</strong><small>${caption}</small></span>${icon('right',16)}</${tag}>`;
+      }).join('')).join('') || '<p class="empty">没找到相关内容。试试上面的常见问题，或输入技术名称和标准编号。</p>';
   }
   input.addEventListener('input',filterResults);
   input.addEventListener('keydown', e=>{
@@ -328,6 +329,7 @@ document.addEventListener('click',e=>{
   if (!btn) return;
   const d = btn.dataset;
   if ('dismiss' in d) panel.close();
+  if (d.searchCompare) {showComparison(d.searchCompare,true);panel.querySelector('.brief-compare a')?.focus();return}
   if (d.action) return actions[d.action]();
   if (d.era) {
     stopPlay();

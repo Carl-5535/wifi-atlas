@@ -36,6 +36,20 @@ async function checkStories(page,touch=false){
   await press('.path-feature a[href="#features/neighbor"]');
   await press('.crumbs a[href="#paths/roam"]');
   await page.waitForSelector('.path-feature');
+  // A branch survives both a story round-trip and reloading the next lesson.
+  await page.goto(url+'#paths/security');
+  await press('[data-branch-choice="1"]');
+  await press('.primary-story');
+  await press('[data-story="next"]');
+  await press('.story-event a');
+  await press('.crumbs a[href^="#stories/"]');
+  await press('.story-back a[href="#paths/security/1"]');
+  await press('.path-links a');
+  await press('.lesson-nav a:last-child');
+  await page.waitForSelector('[data-lesson=dot1x]');
+  await page.reload();
+  await press('.crumbs a[href="#paths/security/1"]');
+  await page.waitForSelector('[data-branch-choice="1"][aria-pressed=true]');
   await press('nav a[href="#stories"]');
   await press('.story-drafts a');
   await page.waitForSelector('.story-page>h1');
@@ -187,7 +201,7 @@ async function checkScenarioTables(page,touch=false){
     if(id==='mesh')assert.equal(await page.locator('.brief .cable').count(),1);
     if(id==='uora')assert.equal(await page.locator('.brief .pending').count(),3);
     if(id==='uhr')assert.equal(await table.locator('.delay-bar').first().evaluate(el=>getComputedStyle(el,'::after').borderTopStyle),'dashed');
-    if(id==='roam'||id==='multicast'){
+    if(id==='multicast'){
       assert.ok(await table.locator('.duration-scale').evaluate(el=>el.clientHeight<28),'single-line time scale');
     }
   }
@@ -281,6 +295,7 @@ async function checkGuidedLessons(page,touch=false){
   await choose('speed',1);
   assert.equal(await page.locator('.tp-extra[open],.tp-breakdown[open]').count(),2);
   await open('roam');
+  await press('[data-jump-case]');
   await press('[data-example=ft][data-value="2"]');
   await press('.trail-route [data-trail-step="1"]');
   await press('.lab [data-reset]');
@@ -515,7 +530,7 @@ async function check() {
             if(a.hash&&!targets.includes(a.href)) failed.push([id,'unknown source',a.href]);
           }
           document.querySelector('.sample-evidence').open=true;
-          document.querySelectorAll('.extra-wire,.sample-wire,.wire-raw,.wire-table').forEach(node=>node.open=true);
+          document.querySelectorAll('.case-extension,.extra-wire,.sample-wire,.wire-raw,.wire-table').forEach(node=>node.open=true);
           check(id);
           if(Object.hasOwn(extraLessons,id)){
             const item=extraLessons[id],root=document.querySelector('.lesson');
@@ -603,7 +618,12 @@ async function check() {
           check(id);
           const links=document.querySelectorAll('.path-links a');
           if(links.length!==studyPaths[scenarioIds.indexOf(id)][3].length)failed.push([id,'scenario links missing']);
-          if(document.querySelectorAll('[data-path] svg[aria-hidden=true]').length!==scenarioIds.length)failed.push([id,'scenario icons']);
+          if(!document.querySelector('.catalog-help[href="#paths/'+id+'"]'))failed.push([id,'scenario entry']);
+          for(const n of [0,1,2]){
+            history.replaceState(null,'',scenarioHash(id,n));route();check(id+'/'+n);
+            const targets=Array.from(document.querySelectorAll('.route-answer .path-links a'),a=>a.hash.split('/')[1]);
+            if(targets.join(' ')!==scenarios[id].branches[n].topics)failed.push([id,n,'wrong branch']);
+          }
         }
         return failed;
       },targets);
@@ -834,7 +854,7 @@ async function check() {
       assert.equal((await page.locator('.extra-wire .wire-bits b').allTextContents()).join(''),'00000100');
       await find('.extra-wire [aria-label="下一字段"]').press('Enter');
       assert.equal(await page.locator('.extra-wire [aria-label="下一字段"]:focus').count(),1);
-      await open('/csma','[data-jump-wire]');
+      await open('/edca','[data-jump-wire]');
       await click('[data-jump-wire]');
       await ready('.sample-wire[open] .decode-tree');
       await click('.sample-wire .wire-raw>summary');
@@ -912,6 +932,10 @@ async function check() {
       const detail=()=>find('.trail-detail').innerText();
       const takeaway=()=>find('.protocol-trail .case-takeaway').innerText();
       await enterTrail('rsn');
+      await step('看选择');
+      assert.match(await detail(),/802\.1X/);
+      await open('/dot1x','.protocol-trail');
+      await click('[data-trail-mode="1"]');
       await step('M1');
       const roleIcons=()=>page.locator('.trail-stamp b svg').evaluateAll(nodes=>nodes.map(svg=>svg.innerHTML));
       const downlink=await roleIcons();
@@ -935,9 +959,7 @@ async function check() {
       assert.match(await detail(),/未见 M4/);
       assert.equal(await page.locator('.interrupted[aria-pressed=true][aria-label*="异常"] svg').count(),1);
       assert.equal(await page.locator('.protocol-trail .field-position').count(),0);
-      assert.equal(await page.locator('.trail-reader').count(),0);
-      // Only this lesson's modes are offered; PMF's process stays on the PMF page.
-      assert.equal((await page.locator('[data-trail-mode]').allInnerTexts()).join(','),'企业 802.1X,公共 OWE');
+      assert.equal((await page.locator('[data-trail-mode]').allInnerTexts()).join(','),'按条件追踪,企业接入报文');
       await enterTrail('pmf');
       await click('[data-trail-condition="1"]');
       await step('解除认证');
@@ -999,11 +1021,14 @@ async function check() {
       await click('[data-trail-condition="1"]');
       assert.match(await takeaway(),/两轮分时/);
       await enterTrail('mlo');
+      assert.equal(await page.locator('[data-trail-mode]').count(),0);
+      await open('/tidmap','.protocol-trail');
       await click('[data-trail-mode="1"]');
       assert.match(await takeaway(),/数据经链路 1/);
       await click('[data-trail-condition="1"]');
       assert.match(await takeaway(),/数据经链路 0/);
       await enterTrail('bss');
+      await click('[data-trail-mode="0"]');
       await click('[data-trail-condition="2"]');
       await step('提交能力');
       assert.match(await detail(),/缺基本速率/);
@@ -1013,10 +1038,9 @@ async function check() {
       await click('.catalog-heading [data-action=search]');
       await find('.search-field input').fill('FTIE');
       await page.keyboard.press('Enter');
-      await ready('[data-lesson=roam]');
+      await ready('[data-lesson=ft]');
       await expand('.evidence-level');
-      await click('[data-jump-trail]');
-      await click('[data-trail-mode="1"]');
+      await click('[data-trail-mode="2"]');
       await step('FT 请求');
       assert.match(await detail(),/经 DS/);
       await click('[data-trail-condition="2"]');
@@ -1029,8 +1053,8 @@ async function check() {
         await ready('.path-links');
         assert.equal(page.url(),url+'#features/path/'+key);
       }
-      await enterTrail('twt');
-      await click('[data-trail-mode="2"]');
+      await open('/uapsd','.protocol-trail');
+      await click('[data-trail-mode="1"]');
       await step('下行');
       await click('[data-trail-inspect]');
       assert.equal(await selected(),'qos');
@@ -1038,7 +1062,9 @@ async function check() {
       await click('[data-trail-condition="2"]');
       await step('超时');
       assert.equal(await page.locator('.trail-reader').count(),0);
+      await enterTrail('twt');
       await click('[data-trail-mode="4"]');
+      await click('[data-trail-inspect]');
       assert.equal(await selected(),'info');
       await open('/rnr','.lab-compare');
       await click('.lab [data-choice=ssid][data-value="1"]');
@@ -1054,6 +1080,10 @@ async function check() {
       await click('[data-trail-inspect]');
       assert.equal(await selected(),'width');
       await enterTrail('csma');
+      await step('冻结');
+      assert.match(await detail(),/暂停计数/);
+      await open('/edca','.protocol-trail');
+      await click('[data-trail-mode="1"]');
       await click('[data-trail-step="2"]');
       assert.match(await detail(),/虚拟碰撞/);
       await enterTrail('qam4096');
@@ -1116,15 +1146,19 @@ async function check() {
     await mobile.goto(url+'#features');
     await mobile.locator('.ftm-card strong svg').tap();
     await mobile.locator('[data-lesson=ftm] .crumbs a').first().tap();
-    await mobile.locator('.path-quick>summary').tap();
-    await mobile.getByRole('button',{name:'待机耗电',exact:true}).tap();
+    await mobile.locator('.catalog-help').tap();
+    await mobile.locator('.path-cards [href="#paths/sleep"]').tap();
     await mobile.locator('.path-links a').first().tap();
     await mobile.locator('[data-lesson=twt] [data-brief="2"]').tap();
     assert.match(await mobile.locator('.brief-feedback').innerText(),/都在第 5 格收/);
     await mobile.locator('.brief-more summary').tap();
     await mobile.locator('.evidence-level>summary').tap();
     await mobile.locator('[data-lesson=twt] [data-jump-trail]').tap();
-    await mobile.locator('[data-trail-mode="2"]').tap();
+    await mobile.locator('.crumbs a').first().tap();
+    await mobile.locator('[data-branch-choice="1"]').tap();
+    await mobile.locator('.path-links a[href="#features/uapsd"]').tap();
+    await mobile.locator('[data-lesson=uapsd] .evidence-level>summary').tap();
+    await mobile.locator('[data-trail-mode="1"]').tap();
     await mobile.locator('[data-trail-step="1"] svg').tap();
     assert.equal(await mobile.locator('.trail-stamp b').textContent(),'STA → AP');
     await mobile.locator('[data-trail-step="3"] svg').tap();
@@ -1138,7 +1172,7 @@ async function check() {
     assert.equal(await mobile.locator('.trail-reader select').inputValue(),'fc');
     await mobile.locator('.crumbs a').first().tap();
     await mobile.locator('.path-links').waitFor();
-    assert.equal(mobile.url(),url+'#features/path/sleep');
+    assert.equal(mobile.url(),url+'#paths/sleep/1');
     await mobile.goto(url+'#features/path/relay');
     await mobile.locator('.path-links a').first().tap();
     await mobile.locator('[data-lesson=mesh] [data-brief="2"]').tap();

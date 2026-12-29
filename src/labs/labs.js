@@ -547,5 +547,11 @@ function labFor(id) {
   if(id==='dfs')return dfsLab();
   if (['bss','mbssid','legacy','compat','acs'].includes(id)) return networkLab(id);
   if (['uhr','roam','dual','band5'].includes(id)) return contextLab(id);
-  return ({discovery:discoveryLab,security:securityLab,spatial:streamsLab,resource:schedulingLab,modulation:modulationLab,access:schedulingLab})[chapters[id][0]](id);
+  // Lab ownership stays stable when the reading directory changes.
+  if (['rnr','fd','upr'].includes(id)) return discoveryLab(id);
+  if (['rsn','wpa2','wpa3','pmf'].includes(id)) return securityLab(id);
+  if (['mapc','mru','twt'].includes(id)) return schedulingLab(id);
+  if (['siso','mimo','mlo'].includes(id)) return streamsLab(id);
+  if (['dsss','cck','qam64','qam256','qam1024','qam4096'].includes(id)) return modulationLab(id);
+  throw new Error('Missing experiment for '+id);
 }

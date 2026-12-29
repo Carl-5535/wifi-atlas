@@ -185,9 +185,11 @@ test('mode rows offer only the current lesson\'s own modes',()=>{
   // Shared models: other lessons' processes stay on their pages.
   for (const id of ['psc','upr','fd','qam4096','csa','wpa2','uhr','rts','dsss']) assert.equal(row(id),'',id);
   // Modes a lesson owns explicitly, and every mode of a model it uses alone.
-  assert.equal(row('rsn'),'企业 802.1X,公共 OWE');
+  for(const id of ['rsn','acs','roam','csma','mlo']) assert.equal(row(id),'',id);
+  assert.equal(row('twt'),'个体 TWT,广播 TWT');
+  assert.equal(row('dot1x'),'按条件追踪,企业接入报文');
   assert.equal(row('mapc'),'协调分时,协调复用');
-  assert.equal(row('csma'),'队列争用,TXOP 预算');
+  assert.equal(row('edca'),'按条件追踪,队列争用');
   assert.equal(row('cck'),'5.5 Mbps CCK,11 Mbps CCK');
   assert.equal(row('ofdma'),'上行分频,下行分频');
   assert.equal(row('mu'),'上行分流,探测与下行分流');
@@ -220,7 +222,15 @@ test('security choices change RSN, RSNXE, EAP and EAPOL fields and lengths',()=>
   }
   assert.equal(field(protectedNotice(false),'mmie'),undefined);
   assert.equal(raw(protectedNotice(true),'mmie')[1],16);
-  assert.equal(trailModel('rsn',{condition:1}).steps.some(s=>s.label==='M4'),false);
+  assert.equal(trailModel('dot1x',{mode:1,condition:1}).steps.some(s=>s.label==='M4'),false);
+});
+test('四次握手只显示收到的消息，缺回复时停在对应的等待步骤',()=>{
+  for(const [condition,labels] of ['M1,等待 M2','M1,M2,M3,M4','M1,M2,M3,等待 M4'].entries()){
+    const {steps}=trailModel('fourway',{condition});
+    assert.equal(steps.map(s=>s.label).join(','),labels);
+    assert.equal(steps.at(-1).warn,condition!==1);
+    assert.equal(!!steps.at(-1).frame,condition===1);
+  }
 });
 test('SAE commits and confirms pair two directions before association and EAPOL',()=>{
   const {steps}=trailModel('wpa3');
@@ -338,5 +348,5 @@ test('scan, rates and FT paths distinguish current and target APs',()=>{
     assert.equal(raw(transitionPacket(ds,false,true),'current')[5],1);
     assert.equal(le(transitionPacket(ds,true,false,true),'status'),54);
   }
-  assert.match(trailModel('roam',{mode:1,condition:2}).result,/79 ms/);
+  assert.match(trailModel('ft',{mode:2,condition:2}).result,/79 ms/);
 });

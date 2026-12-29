@@ -1,6 +1,54 @@
 // Process and calculation views share navigation without changing main lab state.
 // Each lesson offers only the modes it owns: the lesson's initial mode, plus any mode it lists
 // as a fourth entry when a shared model has modes without a page of their own.
+// Keep the established packet cases addressable as advanced modes. The default
+// view isolates the decision owned by this lesson using the same frame bytes.
+function focusedTrail(build,slot,label,explain){
+  return (mode,condition)=>{
+    const original=build(mode===slot?0:mode,mode===slot?0:condition);
+    const modes=[...original.modes,label];
+    if(mode!==slot)return {...original,modes};
+    return {modes,conditions:[],condition:0,ledger:true,refs:original.refs,...explain()};
+  };
+}
+function identityCheck(){
+  const [ask,reply]=associationTrail(0,0).steps;
+  return {scope:'只看主动探测的前两帧。手机已知道要找的网名 Studio。',figure:'从名称到具体接入点',
+    steps:[
+      trailStep('找网名',ask.role,'Studio','请求里的 SSID 指明要找的网名。此时还没有选定某一个接入点。',ask.frame,'ssid'),
+      trailStep('核对名称',reply.role,'Studio','响应中的 SSID 与目标一致。同名的多个接入点都可能回应。',reply.frame,'ssid'),
+      trailStep('认地址',reply.role,'尾字节 01','再读同一份响应的 BSSID，给这一条候选记录标上地址。',reply.frame,'bssid')],
+    result:'同名的候选可以有不同地址。用 SSID 找一组网络，再用 BSSID 识别这一条记录。',limit:'这里只识别候选。要看后续接入结果，可打开主动或被动扫描的完整例帧。'};
+}
+function reassociationCheck(){
+  const [, , , , ,request,reply]=handoffTrail(0,0).steps;
+  return {scope:'手机已选定同名网络的 AP B。只截取重关联请求和回应，前置交换已完成。',figure:'原 AP A → 目标 AP B',
+    steps:[
+      trailStep('读原地址',request.role,'原 AP A','请求体里的 Current AP Address 指出手机原来接入的 A。',request.frame,'current'),
+      trailStep('认目标',request.role,'目标 AP B','同一份请求的帧头 BSSID 是目标 B。比较它和刚才的原地址。',request.frame,'bssid'),
+      trailStep('查回应',reply.role,'状态 0','B 接纳了重关联。再检查终端是否成功验证并恢复数据。',reply.frame,'status')],
+    result:'目标地址发生变化且重关联被接纳。本例随后观察到 B 上的数据，确认切换完成。',limit:'两次读请求只对应一帧。完整的两种 FT 交换见 802.11r。'};
+}
+function suiteCheck(){
+  const [advert,join,reply]=accessTrail(2,0).steps;
+  return {scope:'企业网络示例。只核对公告、关联请求与关联回应。',figure:'从通告到选择',
+    steps:[
+      trailStep('看加密',advert.role,'CCMP','读成对数据加密套件。组数据套件在另一个字段中。',advert.frame,'pairCipher'),
+      trailStep('看认证',advert.role,'802.1X','同一个 RSN 元素还列出了认证与密钥管理方式。',advert.frame,'akm'),
+      trailStep('看选择',join.role,'类型 1','手机的关联请求选用公告中支持的 802.1X。若没有共同套件，就不能按这个配置继续。',join.frame,'akm'),
+      trailStep('看接纳',reply.role,'状态 0','AP 接受本次关联。这条状态码不能证明用户身份验证已通过。',reply.frame,'status')],
+    result:'套件有交集，双方才能按同一安全配置继续。身份验证和密钥握手另见安全专题。',limit:'固定一组匹配结果。参数实验可改变双方能力。'};
+}
+function contentionCheck(){
+  const beacon=queueTrail(0,0).steps[0].frame;
+  return {scope:'两台设备用同一类普通业务。示例省略帧时长，甲抽到 2 格，乙抽到 5 格。',figure:'两台设备争同一条信道',
+    steps:[
+      trailStep('听信道','甲、乙','等待空闲','先从公告读出普通队列的竞争参数。信道持续空闲达到等待要求，才开始倒数。',beacon,'ac0'),
+      trailStep('退避','甲、乙','甲 0 · 乙 3','经过两个完整空闲时隙，甲先到零，乙还剩三格。'),
+      trailStep('冻结','乙','保留 3 格','甲开始发送。乙检测到忙，暂停计数，不重新抽签。'),
+      trailStep('继续','乙','3 → 0','本轮交换结束，乙再等够空闲间隔，继续倒数三格后尝试发送。')],
+    result:'中途有人发送，剩下的格数会保留。两台设备一起归零时可能发生碰撞。',limit:'倒数来自教学记录，不能从公告直接读出。设备内部不同队列的比较见语音专题。'};
+}
 const trailIndex={
   rnr:['从信道提示到确认目标',rnrTrail,0],
   psc:['从扫描清单到目标信标',scanTrail,0],band6:['从低频段找到 6 GHz',bandTrail,0],
@@ -10,10 +58,10 @@ const trailIndex={
   dual:['同名网络的接入选择',identityTrail,0],mbssid:['跨两个周期还原配置',identityTrail,1],
   bond:['辅助信道忙时怎样发送',widthTrail,0],wide:['宽度变化与实际发送',widthTrail,1],
   bw320:['从位图数可用频块',widthTrail,2],mru:['分配索引与用户归属',widthTrail,3],
-  acs:['选信道与异色复用',reuseTrail,0],
+  acs:['比较候选信道的忙时和重试',reuseTrail,0,[0]],
   legacy:['速率和成员资格',erpTrail,0],compat:['ERP 保护如何生效',erpTrail,1],
-  csma:['同一终端的队列竞争',queueTrail,0,[0,1]],rts:['预约时长与超时',queueTrail,2,[2]],
-  twt:['手机怎样约好唤醒时间',wakeTrail,3,[3,4,0,1,2]],
+  csma:['侦听、退避与冻结',focusedTrail(queueTrail,3,'设备争用',contentionCheck),3,[3]],rts:['预约时长与超时',queueTrail,2,[2]],
+  twt:['手机怎样约好唤醒时间',wakeTrail,3,[3,4]],
   dsss:['解扩和差分判决',spreadTrail,0,[0]],cck:['从相位生成码字',spreadTrail,2,[1,2]],
   ofdm:['频偏与相邻载波泄漏',leakageTrail,0],
   qam64:['64-QAM 的判决余量',evmTrail,0],qam256:['256-QAM 的判决余量',evmTrail,1],
@@ -23,30 +71,31 @@ const trailIndex={
   mcs:['试发与速率回退',rateTrail,2],throughput:['链路瓶颈与排队',rateTrail,3],
   mapc:['协调开销与并发收益',coordinationTrail,0,[0,1]],uhr:['慢包与丢包的代价',coordinationTrail,2,[2]],
   wpa2:['从 PSK 到数据帧',accessTrail,0,[0]],wpa3:['SAE 与安全能力',accessTrail,1,[1]],
-  rsn:['企业认证与四次握手',accessTrail,2,[2,3]],pmf:['管理帧如何受保护',accessTrail,4,[4]],
+  rsn:['安全套件怎样选定',focusedTrail(accessTrail,5,'套件选择',suiteCheck),5,[5]],pmf:['管理帧如何受保护',accessTrail,4,[4]],
   amsdu:['子帧与重传范围',aggregateTrail,0],ampdu:['分隔符与错误恢复',aggregateTrail,1],
   blockack:['窗口与多 TID 确认',ackTrail,0],
-  ofdma:['上行触发与确认',scheduleTrail,0,[0,2]],mu:['探测反馈与用户分流',scheduleTrail,3,[1,3]],
-  mlo:['从建链到链路切换',multiLinkTrail,0],
-  bss:['扫描、关联与能力协商',associationTrail,0],roam:['从邻居建议到 FT',handoffTrail,0],
-  ...Object.fromEntries(Object.entries(extraLessons).map(([id,p])=>[id,[p.heading,(_,c)=>lessonProcess(p,c),0]]))
+  ofdma:['用 RU 看懂上下行分频',scheduleTrail,0,[0,2]],mu:['从反馈判断两路能否分开',scheduleTrail,3,[1,3]],
+  mlo:['核对各链路的建链结果',multiLinkTrail,0,[0]],
+  bss:['从 SSID 认出具体 BSS',focusedTrail(associationTrail,2,'识别网络',identityCheck),2,[2,0,1]],
+  roam:['用重关联确认切换',focusedTrail(handoffTrail,2,'核对切换',reassociationCheck),2,[2]],
+  ...Object.fromEntries(Object.entries(extraLessons).map(([id,p])=>[id,[id==='fourway'?'按消息编号核对四次握手':p.heading,(mode,c)=>lessonProcess(p,c,mode),0]]))
 };
 const trailKeywords={
   psc:'Preferred Scanning Channel 扫描表',ftm:'Follow Up Dialog Token 时钟偏差 RTT',
   csa:'ECSA 扩展信道切换 Channel Switch Wrapper',dfs:'CAC NOP 雷达',mbssid:'EMA Profile Periodicity Non-Inheritance 配置继承',
-  acs:'Spatial Reuse Parameter Set Non-SRG 干扰权重',bw320:'Disabled Subchannel Bitmap 频块',mru:'EHT-SIG 分配索引 47',
-  compat:'ERP Use Protection NonERP Present',legacy:'Membership Selector 成员资格',csma:'虚拟碰撞 内部碰撞 EDCAF',
-  rts:'NAV CTS Timeout',twt:'广播 TWT Broadcast TWT EOSP More Data 服务期 QoS Null',
+  obss:'Spatial Reuse Parameter Set Non-SRG',acs:'干扰权重',bw320:'Disabled Subchannel Bitmap 频块',mru:'EHT-SIG 分配索引 47',
+  compat:'ERP Use Protection NonERP Present',legacy:'Membership Selector 成员资格',edca:'虚拟碰撞 内部碰撞 EDCAF',
+  rts:'NAV CTS Timeout',twt:'广播 TWT Broadcast TWT',uapsd:'EOSP More Data 服务期 QoS Null',
   dsss:'Barker 巴克码 DBPSK 差分解调',cck:'DQPSK 码字 相位',ofdm:'ICI CFO 频率泄漏 加窗',
   qam64:'EVM 误差矢量幅度',qam256:'EVM 相位误差',qam1024:'EVM 均方根',qam4096:'EVM 星座归一化',
   mimo:'信道矩阵 空间解码 秩',gi:'HE-LTF Radiotap',mcs:'Minstrel 探测速率',throughput:'有线瓶颈 排队时延',
   mapc:'Co-TDMA Co-SR 协调开销',uhr:'截止时间 超期率 尾时延',
   wpa2:'PSK M1 M2 M3 M4',wpa3:'RSNXE Hash-to-Element H2E SAE Commit Confirm',
-  rsn:'EAPOL-Key Replay Counter Key Information OWE',pmf:'MMIE BIP 管理帧保护 解除认证',
+  fourway:'EAPOL-Key Replay Counter Key Information',pmf:'MMIE BIP 管理帧保护 解除认证',
   amsdu:'子帧填充 两层聚合',ampdu:'MPDU Delimiter CRC-8 分隔符 重传范围',
   blockack:'Multi-TID BA 256 位图 多 TID',ofdma:'Multi-STA BA Multi-STA Block Ack HE SIG-B 多站确认',
-  mu:'HE MIMO Control 压缩反馈 量化角度',mlo:'Per-STA Profile TID-to-Link Mapping EML Operating Mode',
-  bss:'VHT MCS Map 基本速率',roam:'FTIE MDIE Over-the-DS Over-the-Air 移动域'
+  mu:'HE MIMO Control 压缩反馈 量化角度',tidmap:'TID-to-Link Mapping',mlo:'Per-STA Profile',emlsr:'EML Operating Mode',
+  bss:'VHT MCS Map 基本速率',ft:'FTIE MDIE Over-the-DS Over-the-Air 移动域'
 };
 function trailStep(label,role,value,note,frame=null,key='',warn=false) {
   return {label,role,value,note,frame,key,warn};
@@ -77,10 +126,6 @@ function trailChoices(name,items,picked,id) {
   const shown=name==='mode'?(trailIndex[id][3]??indices.filter(i=>trailOffers(id,i))):indices;
   if(shown.length<2)return '';
   const buttons=list=>list.map(i=>`<button data-trail-${name}="${i}" aria-pressed="${i===picked}">${items[i]}</button>`).join('');
-  if(id==='twt'&&name==='mode'){
-    return '<div class="wake-modes"><b>预约唤醒</b><div class="wire-flags" role="group" aria-label="预约唤醒">'+buttons(shown.slice(0,2))+
-      '</div><b>其他省电方式的报文</b><div class="wire-flags" role="group" aria-label="其他省电方式">'+buttons(shown.slice(2))+'</div></div>';
-  }
   return `<div class="wire-flags" role="group" aria-label="${name==='mode'?'过程选择':name==='budget'?'计算参数':'对照条件'}">${buttons(shown)}</div>`;
 }
 // Only named radio endpoints get device graphics. Arrows also occur in
@@ -146,7 +191,7 @@ function trailButton(step,i,trail) {
 }
 // Extend the same walkthrough with a timing budget. No second scenario selector.
 function trailBudget(id,t,state){
-  const scan=id==='bss';
+  const scan=id==='bss'&&t.mode!==2;
   if(!scan&&!(id==='ofdma'&&t.mode===0))return '';
   const example=studyCase(id,scan?{scan:1-t.mode,station:t.condition,silent:state.budget}:
     {miss:t.condition,payload:state.budget});

@@ -3,12 +3,12 @@ const assert=require('node:assert/strict');
 const {runInNewContext}=require('node:vm');
 const {readScripts,lessonFiles}=require('./site-files.cjs');
 const source=readScripts('site/icons','content/data',...lessonFiles,'content/topics','labs/labs',
-  'labs/rate','labs/aggregation','labs/throughput','frames/frames','cases/case-models','pages/primer','pages/stories','pages/journeys','pages/explore','pages/catalog','pages/paths');
+  'labs/multiuser','labs/beacon','labs/rate','labs/aggregation','labs/throughput','frames/frames','cases/case-models','pages/primer','pages/stories','pages/journeys','content/scenarios','pages/explore','pages/catalog','pages/paths','content/observations','content/primers','pages/search');
 const {storyDefs,storyDrafts,storyState,storyHash,storyBody,storyReturn,storySearch,storyResearch,
-  journeyGroups,pathCategories,studyPaths,scenarioIds,conceptLessons,features,mechanismLessons,throughputModel,aggregationState}=runInNewContext(source+`
+  syllabus,courseOrder,searchMatches,searchIndex,scenarios,pathsForStory,pathStories,readingOrder,scenarioHash,journeyGroups,pathCategories,studyPaths,scenarioIds,conceptLessons,features,mechanismLessons,throughputModel,aggregationState}=runInNewContext(source+`
   ({storyDefs,storyDrafts,storyState,storyHash,storyBody,storyReturn,storySearch,storyResearch,
-    journeyGroups,pathCategories,studyPaths,scenarioIds,conceptLessons,features,mechanismLessons,throughputModel,aggregationState})`,
-  {document:{addEventListener(){}},pad:n=>String(n).padStart(2,'0')});
+    syllabus,courseOrder,searchMatches,searchIndex,scenarios,pathsForStory,pathStories,readingOrder,scenarioHash,journeyGroups,pathCategories,studyPaths,scenarioIds,conceptLessons,features,mechanismLessons,throughputModel,aggregationState})`,
+  {trailKeywords:{},document:{addEventListener(){}},pad:n=>String(n).padStart(2,'0')});
 
 test('每条专题分支都可定位，步骤链接对应独立技术，非法参数回到起点',()=>{
   assert.equal(storyDefs.length,25);
@@ -102,8 +102,53 @@ test('五组专题与问题路径完整覆盖各自目录，每条路径都有�
   assert.deepEqual(members(journeyGroups),sorted(storyDefs.map(d=>d.id)));
   assert.deepEqual(members(pathCategories),sorted(scenarioIds));
   assert.equal(studyPaths.length,26);
-  for(const d of storyDefs)for(const path of d.paths)assert.ok(scenarioIds.includes(path),path);
-  for(const key of scenarioIds)assert.ok(storyDefs.some(d=>d.paths.includes(key)),key);
+  for(const d of storyDefs)assert.ok(pathsForStory(d.id).length,d.id);
+  for(const key of scenarioIds){
+    assert.ok(pathStories(key).length,key);
+    for(const [n,branch] of scenarios[key].branches.entries()){
+      const topics=readingOrder(scenarioIds.indexOf(key),scenarioHash(key,n));
+      assert.ok(topics.length>=2&&topics.length<=3);
+      assert.equal(new Set(topics).size,topics.length);
+      for(const id of topics)assert.ok(features[id],id);
+      if(!branch.story)continue;
+      const state=storyState('#stories/'+branch.story);
+      assert.ok(state.def,branch.story);
+      assert.ok(topics.some(id=>state.def.subjects.split(' ').includes(id)),key+' / '+branch.label);
+      if(branch.story.includes('/'))assert.equal(state.hash,'#stories/'+branch.story);
+      assert.equal(state.index,0);
+    }
+  }
+});
+
+test('主分类唯一，全部场景分支和技术名都可通过检索返回',()=>{
+  assert.equal(syllabus.length,16);
+  assert.equal(new Set(courseOrder).size,113);
+  assert.equal(courseOrder.length,113);
+  const index=searchIndex();
+  const first=q=>searchMatches(index,q)[0][3].split('"')[1];
+  for(const id of courseOrder)assert.equal(first(features[id][0]),'#features/'+id);
+  for(const [id,s] of Object.entries(scenarios)){
+    assert.equal(s.branches.length,3);
+    for(const [i,b] of s.branches.entries())assert.equal(first(b.label),scenarioHash(id,i),b.label);
+  }
+  for(const [query,hash] of Object.entries({
+    '手机怎么连接WiFi':'#stories/connect','很多手机同时下载':'#stories/downlink',
+    '多台手机同时上传':'#stories/upload','Wi-Fi定位不准':'#stories/locate',
+    '语音优先':'#stories/voice','Wi-Fi 连接不上':'#paths/security',
+    'Wi-Fi 6 有哪些技术':'#features/gen/ax','Wi-Fi 6 和 Wi-Fi 7 的区别':'#compare/ax,be',
+    'WMM':'#features/edca','EAPOL':'#features/fourway'
+  }))assert.equal(first(query),hash,query);
+  assert.match(searchMatches(index,'OFDMA 与 MU-MIMO 区别')[0][3],/data-search-compare/);
+});
+test('选择不同分支会更换实际参与的技术',()=>{
+  const ids=(id,...args)=>model(id,...args).list.map(x=>x.topic);
+  assert.ok(!ids('downlink',0,0).includes('ofdma'));
+  assert.ok(ids('downlink',1,0).includes('ofdma'));
+  assert.ok(ids('downlink',2,0).includes('mu'));
+  assert.ok(!ids('group',0,0).includes('gcr'));
+  assert.ok(!ids('mesh',2,0).includes('hwmp'));
+  assert.ok(!ids('roam',1,0).includes('neighbor'));
+  assert.equal(ids('upload',0,0)[6],'ofdma');
 });
 test('旧的多人上传地址保留进度，调整资源和填充会改变并行收益',()=>{
   const legacy=storyState('#stories/upload/1-2-6');

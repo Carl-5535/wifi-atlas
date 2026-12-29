@@ -5,7 +5,7 @@ const {readScripts,lessonFiles}=require('./site-files.cjs');
 
 const source=readScripts('frames/frames','site/icons','content/data',...lessonFiles,'content/topics','labs/labs','labs/rate',
   'labs/aggregation','labs/throughput','labs/multiuser','labs/beacon','content/observations','cases/case-models',
-  'pages/explore','pages/catalog','pages/primer','content/primers','pages/search');
+  'content/scenarios','pages/explore','pages/catalog','pages/primer','content/primers','pages/search');
 const api=runInNewContext(source+'\n({wakeSchedule,neighborSearch,dfsPlans,dfsLab,beaconView,primers,courseOrder,primerView,primerScene,comparisonFor,topicComparisons,studyPaths,pathSteps,scenarioIds,pathLink,searchIndex,searchMatches,searchText,readCatalog,catalogHash})',
   {document:{addEventListener(){}},trailKeywords:{},labState:Object.freeze({})});
 const {primers,courseOrder,primerView,primerScene,comparisonFor,topicComparisons,studyPaths,pathSteps,scenarioIds,pathLink}=api;
@@ -123,10 +123,9 @@ test('fixed channel columns distinguish a skipped target, an early radar hit and
   assert.match(primers.csa.show(1).result,/44/);
   assert.match(primers.csa.show(2).result,/失联/);
 });
-test('one time scale preserves the fixed roaming overhead and each unicast reply',()=>{
+test('one roaming comparison tracks BSSID changes alongside the time scale for each unicast reply',()=>{
   const widths=id=>compareRows(id).map(row=>Array.from(row.matchAll(/width:([\d.]+)%/g),m=>Number(m[1])));
-  assert.deepEqual(widths('roam'),[[48,52],[12,52]]);
-  assert.match(compareRows('roam')[1],/省 36 ms/);
+  assert.deepEqual(compareRows('roam').map(row=>row.replace(/<[^>]+>/g,'')),['A够强A','A接近A','AB 更好B']);
   const [broadcast,group,individual]=widths('multicast');
   assert.deepEqual(broadcast,[100]);
   assert.deepEqual(group,[100]);
@@ -215,7 +214,7 @@ test('intro comparisons agree with the selected example and its units',()=>{
   const results=id=>Array.from(primers[id].choices,(_,i)=>primers[id].show(i).result);
   assert.deepEqual(results('ofdma'),['3 轮发给 3 台','1 轮发给 3 台']);
   assert.deepEqual(results('twt'),['每四格醒，多等 2 格','每四格醒，多等 2 格','两种计划都在第 5 格收']);
-  assert.deepEqual(results('roam'),['中断 100 毫秒','中断 64 毫秒']);
+  assert.deepEqual(results('roam'),['保持 A','暂不切换','从 A 切到 B']);
   assert.deepEqual(results('ftm'),['约 3 米','约 6 米']);
   assert.deepEqual(results('mcs'),['优先用高档','优先用低档']);
   assert.deepEqual(results('phy'),['573.5 Mbps','1201 Mbps']);

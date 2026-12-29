@@ -149,8 +149,8 @@ function multiLinkTrail(mode,condition=0) {
   return {modes:['建链结果','TID 映射','EMLSR 切换'],conditions:[['两条获准','副链路被拒'],['接受限制','拒绝限制','默认映射'],['启用','关闭']][mode],condition,steps,
     figure:trailStrips([['0 · 5 GHz',[['已建链',1,'yes'],[pinned?'不允许':'可用',1,pinned?'no':''],[link?'本轮空闲':'TID 6',1,link?'skip':'yes']]],
       ['1 · 6 GHz',[[rejected?'拒绝':'已建链',1,rejected?'no':'yes'],[rejected?'—':active?'初始控制':'可用'],[link?'TID 6':'未使用',1,link?'yes':'skip']]]]),
-    scope:'固定两个接口，在同一对 MLD 间切换建链结果、业务映射和工作模式。',
+    scope:'固定两个接口，先核对各链路获准状态，再读本轮实际的数据地址。',
     result:`可用链路 ${rejected?'仅 0':'0、1'}，本轮数据经链路 ${link}。${choice}`,
-    limit:'合成关联片段省略安全元素和继承细节。图中列表示决策顺序，不按时间比例。下方双频实验的 100 μs 是独立切换预算。',
+    limit:'合成关联片段省略安全元素和继承细节。图中列表示决策顺序，不按时间比例。',
     refs:{'Per-STA Profile · Linux 6.12':wlanSource+'#L5356-L5417','EML 与 MLD 能力':wlanSource+'#L4975-L5018','协商映射解析':linuxTree+'net/mac80211/mlme.c#L7203-L7282','Wireshark 4.6 · 运行通知':dissector+'#L15387-L15470','ns-3 · EMLSR 过渡':'https://www2.nsnam.org/docs/models/html/wifi-design.html'}};
 }

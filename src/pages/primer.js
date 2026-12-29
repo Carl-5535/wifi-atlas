@@ -111,12 +111,12 @@ function changePrimer(root,button) {
   feedback.dataset.width=String(previous.width);
 }
 
-function showComparison(id) {
+function showComparison(id,fromSearch=false) {
   const [,question,rows]=comparisonFor(id);
   const single=rows.every(([key])=>key===id);
   const content=rows.map(([key,label,text])=>{
-    const current=id===key,tag=current?'div':'a';
-    const href=document.querySelector(`.lesson-nav a[href="#features/${key}"],.lesson-nav a[href^="#features/${key}/"]`)?.hash||pathLink(currentPath,key);
+    const current=!fromSearch&&id===key,tag=current?'div':'a';
+    const href=fromSearch?"#features/"+key:document.querySelector(`.lesson-nav a[href="#features/${key}"],.lesson-nav a[href^="#features/${key}/"]`)?.hash||pathLink(currentPath,key);
     const link=current?'':` href="${href}" data-dismiss`;
     return `<${tag}${link} class="compare-topic">
       <strong>${icon(key,21)}${single?label:features[key][0]}${current?'':icon('right',15)}</strong>

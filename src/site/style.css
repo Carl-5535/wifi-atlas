@@ -245,7 +245,9 @@ dialog::backdrop{background:#17171555;backdrop-filter:blur(4px)}
 .search-field input{min-width:0;flex:1;outline:none}
 .results{margin-top:10px}
 .results>*{width:100%;text-align:left}
-.results>* span+span{display:flex;gap:8px;align-items:center;font-size:13px;white-space:nowrap;color:var(--muted)}
+.results>.result-group:not(.empty){font-size:13px;font-weight:600;border:0;padding:16px 0 1px;color:#146e60}
+.results :is(button,a)>span{min-width:0;overflow-wrap:anywhere}
+.results :is(button,a)>svg{flex:none;color:var(--muted)}
 .empty{text-align:center;padding:38px 0}
 
 /* Keep the complete timeline in view at common laptop and desktop heights. */

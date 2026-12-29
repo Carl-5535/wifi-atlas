@@ -62,7 +62,11 @@ function concept(id,name,title,term,refs,intro,question,variant,setting,fields,n
     basis:term+'。对照 '+(ref==='multicast'?'RFC 9119':(conceptRefs[ref]||mechanismRefs[ref])[0])+' 与标准资料，图中条件为独立教学输入，固定参数不代表所有设备。',limit,check,
     example:options[1]+'，'+adjust+'为'+values[1]+'。'+actions[1][2]+actions[2][2],simulate:get});
   lesson.workedExample=()=>{const m=lesson.run(1,1);return options[1]+'，'+adjust+'为'+values[1]+'。'+m.math+m.result+'。'};
-  if(sample){lesson.wire=true;lesson.sample=sample}
+  if(sample){
+    lesson.wire=true;
+    if(Array.isArray(sample))lesson.packetCases=sample;
+    else lesson.sample=sample;
+  }
   lesson.gen=({trigger:['ax'],color:['ax'],obss:['ax'],sounding:['ac'],puncture:['be'],tidmap:['be'],emlsr:['be']})[id]||[];
   conceptLessons[id]=lesson;
 }
@@ -100,7 +104,7 @@ concept('ft','802.11r','快速 BSS 过渡','Fast BSS Transition','mobility',
     const a=[0,8,20][i],b=i===1?0:20*2**v;
     return [[a,b,a+b+' ms'],['从头接入。','直接完成过渡。','先等超时，再走普通接入。'][i],a+' + '+b+' = '+(a+b)+' ms，普通接入预算 '+20*2**v+' ms。',
       measuredRows(['普通','快速','回退'].map((s,j)=>[s,[[[0,8,20][j],'extra'],[j===1?0:20*2**v,'gain']],([0,8,20][j]+(j===1?0:20*2**v))+' ms']),100,i)];
-  },()=>handoffTrail(0).steps.slice(3,5));
+  },[['空口 FT',c=>handoffTrail(0,c)],['经分布系统 FT',c=>handoffTrail(1,c)]]);
 concept('pmksa','PMKSA','认证缓存','PMKSA Caching','mobility',
   '手机回到访问过的企业网络时，双方若还保留匹配的认证记录，就可能省去完整认证。','回到同名网络，一定能用上缓存吗？',
   '本地记录|没有缓存|仍有效|已过期','目标记录|不匹配|匹配|已清除','对端|可复用|完整 EAP',
@@ -120,7 +124,7 @@ concept('edca','EDCA','增强型分布式信道接入','Enhanced Distributed Cha
     const n=i===2?3:2,d=Math.floor([3,7,15][i]*v/2),t=16+(n+d)*9;
     return [[n,d,t+' μs'],'在本次抽签下要等 '+t+' μs。','16 + ('+n+' + '+d+') × 9 = '+t+' μs。',
       measuredRows(['语音','视频','普通'].map((s,j)=>{const a=16+(j===2?3:2)*9,b=9*Math.floor([3,7,15][j]*v/2);return [s,[[a,'extra'],[b,'gain']],a+b+' μs']}),178,i)];
-  },()=>queueTrail(0).steps.slice(0,1));
+  },[['队列争用',c=>queueTrail(0,c)]]);
 concept('txop','TXOP','发送机会','Transmission Opportunity','traffic',
   '赢得信道后，队列可以在允许的时间里继续发送。还要留够时间让对方回复。','这一轮还能再放一份吗？',
   '剩余时间|440 μs|740 μs|1510 μs','每份预算|220 μs|370 μs|500 μs','预算 μs|用掉 μs|可发份数',
@@ -130,7 +134,7 @@ concept('txop','TXOP','发送机会','Transmission Opportunity','traffic',
   (i,v)=>{
     const a=[440,740,1510][i],t=[220,370,500][v],n=Math.floor(a/t);
     return [[a,n*t,n],'还能用 '+(a-n*t)+' μs，放不下下一整份。',a+' ÷ '+t+' 向下取整为 '+n+'。',strip([['发送',airtimeSlots(n,'发',6)],['上限',[[a+' μs','green',a],...(a<1510?[['','idle',1510-a]]:[])]]])];
-  },()=>queueTrail(1).steps.slice(0,1));
+  },[['TXOP 预算',c=>queueTrail(1,c)]]);
 concept('color','BSS Coloring','BSS 着色','BSS Color','srModel he',
   '邻居也用同一条信道。帧开头的颜色编号能帮助接收端快速区分不同网络。','两个网络颜色一样时怎么办？',
   '收到的颜色|11|23|未启用','本地颜色|7|11|23','本地|收到|判断',
@@ -154,7 +158,7 @@ concept('obss','OBSS_PD','异网检测门限','OBSS Packet Detection','srModel h
       b+(b<a?' < ':' ≥ ')+a+' dBm。以 −90 dBm 为图示起点。',
       measuredRows(['−82','−72','−67'].map((s,j)=>[s,[[b+90,'extra']],s+' dBm']),30,i,(a+90))+
       '<small>蓝条为邻居功率，竖线为选中门限。</small>'];
-  },()=>reuseTrail(1).steps.slice(0,1));
+  },[['OBSS_PD 复用',c=>reuseTrail(1,c)]]);
 concept('tim','TIM / DTIM','缓存流量指示','Traffic Indication Map','apsdRef',
   '路由器先替睡着的设备存消息，定期在信标里告诉大家，谁有消息要取。','每次看到信标都能收到组播吗？',
   '缓存|仅单播|仅组播|两种都有','DTIM Count|2|0|1','AID 3 位|组提示位|当前提示',
@@ -165,14 +169,14 @@ concept('tim','TIM / DTIM','缓存流量指示','Traffic Indication Map','apsdRe
     const a=+(i!==1),b=+(i!==0&&v===1);
     return [[a,b,['无','单播','组播','两种'][a+2*b]],['查自己的位就能找到消息。','只在计数为零时看到组提示。','单播和组地址提示分开读。'][i],
       'Count = '+[2,0,1][v]+'。单播位 '+a+'，组提示 '+b+'。',strip([['AID',Array.from('01234567')],['提示',lineCells(8,k=>k===3&&a?'1':'0',k=>k===3?'green':'idle')],['组播',[[b?'有提示':'无提示',b?'blue':'idle']]]])];
-  },()=>wakeTrail(1).steps.slice(0,1));
+  },[['DTIM 组播',c=>wakeTrail(1,c)]]);
 concept('uapsd','U-APSD','触发式省电交付','Unscheduled Automatic Power Save Delivery','apsdRef',
   '手机有上行消息时可以顺便叫醒下行队列，让路由器趁这段时间把缓存送过来。','一次触发能把缓存全取走吗？',
   '本轮|未触发|上限 2|上限 4','语音缓存|1 份|3 份|6 份','原有|送达|剩余',
   '设队列·终端和 AP·按业务类别协商触发和交付能力。|触发·终端 → AP·终端在可触发的队列发送 QoS 数据或 QoS Null，AP 开始服务期。|结束·AP → 终端·结束标记 EOSP 表示本次服务期结束，缓存仍可能有剩余。',
   '只看一个启用的语音队列，假设每帧携带一份、无聚合和丢失。',
   '检查 EOSP 和 More Data 各自的含义。设备可以结束本次接收，稍后再取剩下的消息。',
-  (i,v)=>deliveryCells([1,3,6][v],i*2,['没有触发，不开始服务期。','本次最多交付两份。','本次上限提高到四份。'][i]),()=>wakeTrail(2).steps.slice(2,4));
+  (i,v)=>deliveryCells([1,3,6][v],i*2,['没有触发，不开始服务期。','本次最多交付两份。','本次上限提高到四份。'][i]),[['U-APSD 服务期',c=>wakeTrail(2,c)]]);
 function deliveryCells(n,cap,why){
   const k=Math.min(n,cap);
   return [[n,k,n-k],why,'送达 min('+n+', '+cap+') = '+k+'，剩 '+(n-k)+' 份。',
@@ -222,7 +226,7 @@ concept('emlsr','EMLSR','增强型多链路单无线电','Enhanced Multi-Link Si
     const t=32<<v;
     return [[['0','1','无'][i],t,i===2?'仅监听':'链路 '+i],i===2?'没有启动本轮下行。':'主收发资源转到链路 '+i+'。',
       '配置恢复预算 '+t+' μs，本轮实际计入 '+(i===2?0:t)+' μs。',strip([0,1].map(j=>['链路 '+j,['听',[j===i?'通知':'听','blue'],[j===i?'收':i===2?'听':'停',j===i?'green':'idle'],'听']]))];
-  },()=>multiLinkTrail(2).steps.slice(2,4));
+  },[['EMLSR 切换',c=>multiLinkTrail(2,c)]]);
 concept('tidmap','TID Mapping','业务与链路映射','TID-to-Link Mapping','linksRef eht',
   '同一部手机的不同业务可以有不同的可用链路清单。轮到语音时先看它能走哪几条。','有一条空闲，就能马上走吗？',
   'TID 6 规则|仅链路 0|仅链路 1|都允许','空闲链路|只有 0|只有 1|两条','允许|空闲|可选',
@@ -234,7 +238,7 @@ concept('tidmap','TID Mapping','业务与链路映射','TID-to-Link Mapping','li
     return [[labels[i+1],labels[v+1],labels[mask]],mask?'有可用候选，仍要争用。':'允许的路都在忙。',
       '按链路取交集，掩码 '+(i+1)+' 与 '+(v+1)+' 按位与为 '+mask+'。',
       strip([i+1,v+1,mask].map((m,k)=>[['允许','空闲','候选'][k],[0,1].map(j=>[m&(1<<j)?'链路 '+j:'—',m&(1<<j)?'green':'idle'])]))];
-  },()=>multiLinkTrail(1).steps.slice(2,4));
+  },[['TID 映射',c=>multiLinkTrail(1,c)]]);
 const rateSamples=[[10,10,9],[10,9,4],[9,5,1]];
 function sampleRates(v){
   return rateSamples[v].map((success,i)=>success*[12,24,48][i]/10);
@@ -256,7 +260,7 @@ concept('pspoll','PS-Poll','省电轮询','Power Save Poll','apsdRef',
   '查位图·手机·检查 TIM 里自己 AID 对应的位置是否为一。|请求·手机 → AP·发出 PS-Poll，请求携带关联标识。本例 AP 直接交付一份。|再判断·手机·收到数据后检查 More Data，决定是否继续轮询。',
   '传统单播取件，不含 U-APSD。示例每个成功轮询只返回一份。',
   '检查应答和数据里是否还有后续缓存。信标只是取件线索，真正到手以数据交换结果为准。',
-  (i,v)=>deliveryCells([2,3,5][v],i,'本例成功取回 '+i+' 份。'),()=>wakeTrail(0).steps.slice(1,2));
+  (i,v)=>deliveryCells([2,3,5][v],i,'本例成功取回 '+i+' 份。'),[['传统单播',c=>wakeTrail(0,c)]]);
 concept('addba','ADDBA / DELBA','块确认会话','Block Ack Agreement','baSession',
   '双方先谈好哪条业务用块确认、接收窗口有多大。结束会话后就不能继续沿用原来的约定。','发出请求就能用块确认吗？',
   '回应|拒绝|接受|接受再拆除','请求窗口|8 帧|32 帧|64 帧','提议窗口|曾建立|当前窗口',
@@ -276,7 +280,7 @@ concept('dot1x','802.1X','基于端口的接入控制','Port-Based Network Acces
   '只画企业无线接入，轮数是观察记录，未固定具体 EAP 方法和后端协议。',
   '关联成功、身份通过和受控端口开放是不同事件。还需检查密钥协商以及授权策略。',
   (i,v)=>[[2*v+1,['进行中','成功','失败'][i],['继续验证','四次握手','不放行'][i]],['姓名还需核实。','本例已经获得后续握手需要的材料。','认证被拒，业务继续受限。'][i],
-    '已观察 '+(2*v+1)+' 轮，以最后的 EAP 状态判断下一步。'],()=>accessTrail(2).steps.slice(3,6));
+    '已观察 '+(2*v+1)+' 轮，以最后的 EAP 状态判断下一步。'],[['企业接入报文',c=>accessTrail(2,c)]]);
 concept('owe','OWE','机会性无线加密','Opportunistic Wireless Encryption','oweRef',
   '公共热点不要求输入口令，也可以和每台设备分别建立无线加密。热点身份还要另行确认。','没输入密码，这条链路加密了吗？',
   '热点|传统开放|仅 OWE|过渡网络','终端|仅开放|优先 OWE|只用 OWE','支持 OWE|选择|数据保护',
@@ -289,7 +293,7 @@ concept('owe','OWE','机会性无线加密','Opportunistic Wireless Encryption',
       ['本热点只提供开放入口。','只接受具备 OWE 的终端。','两个入口中优先选择双方都支持的加密入口。'][i],
       '终端策略 '+['仅开放','优先加密','只用加密'][v]+'。求双方可用方式的交集。',
       steps(['可选',['开放','OWE','两种'][i]],['选择',c,'blue'],['身份','未核验','idle'])];
-  },()=>accessTrail(3).steps.slice(1,3));
+  },[['公共热点报文',c=>accessTrail(3,c)]]);
 concept('fourway','四次握手','成对密钥确认','Four-Way Handshake','eapRef mac',
   '双方已有共同的密钥基础后，还要用四条消息确认这次连接所需的保护已经准备好。','路由器没收到最后一条会怎样？',
   '首次交换|缺 M2|四条齐全|缺 M4','每条预算|1 ms|2 ms|4 ms','已观察|用时 ms|AP 视角',

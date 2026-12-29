@@ -28,7 +28,7 @@ function catalog(section) {
   return `<div class="catalog">
     <div class="catalog-heading">
       <h1>${section?section[1]:'技术图谱'}</h1>
-      <p>${section?section[3]:'按代际、技术主题或使用场景查找交互演示。'}</p>
+      <p>${section?section[3]:'按主题或代际选一项技术，先看它解决什么问题。'}</p>
       <button class="btn secondary" data-action="search">${icon('search',18)}搜索技术</button>
     </div>
     ${catalogHeader(state)}
@@ -40,13 +40,13 @@ function catalog(section) {
 }
 function lessonNavigation(id) {
   const path=studyPaths[currentPath];
-  const sequence=path?path[3]:courseOrder;
+  const sequence=path?readingOrder(currentPath,catalogOrigin):courseOrder;
   const index=sequence.indexOf(id);
   const link=dir=>{
     const next=index+dir,target=sequence[next];
     if (!target) return path?`<a class="path-end" href="${catalogOrigin}">${icon('grid',16)}返回${path[0]}</a>`:
       `<a href="#features">${dir<0?'全部技术':'返回技术图谱'}</a>`;
-    const hint=path?(dir<0?'上一步':'下一步')+' · '+pathSteps[currentPath][next]:dir<0?'上一项':'下一项';
+    const hint=path?(dir<0?'上一步':'下一步')+' · '+stepCaptions[target]:dir<0?'上一项':'下一项';
     return `<a href="${pathLink(currentPath,target)}">${dir<0?icon('left',17):''}<span><small>${hint}</small>${features[target][0]}</span>${dir>0?icon('right',17):''}</a>`;
   };
   return `<footer class="lesson-nav">${link(-1)}${link(1)}</footer>`;
@@ -55,7 +55,7 @@ function lesson(id,linked) {
   const [name,title,,body,example]=features[id];
   const [key,group,,,ids]=chapters[id];
   const path=studyPaths[currentPath];
-  const sequence=path?path[3]:ids;
+  const sequence=path?readingOrder(currentPath,catalogOrigin):ids;
   const related=stageTopics(id);
   const proof=trailIndex[id]?.[0]||'邻居记录与信道提示';
   return `<article class="lesson interactive-lesson" data-lesson="${id}">
@@ -78,9 +78,10 @@ function lesson(id,linked) {
     </details>
     <details class="lesson-level evidence-level">
       <summary>${icon('book',19)}${packetExamples[id]||extraLessons[id]?.wire||['fd','upr','csma'].includes(id)?'收发过程与报文':'过程与依据'}<small>${proof}</small>${icon('down',18)}</summary>
-      ${extraLessons[id]?'':caseJump(id)}
+      ${extraLessons[id]&&!separateCase(id)?'':caseJump(id)}
       ${trailIndex[id]?`<section class="case-panel protocol-trail" tabindex="-1" aria-label="${trailIndex[id][0]}">${trailView(id,{})}</section>`:''}
-      ${separateCase(id)?'<section class="case-panel worked-example" tabindex="-1" aria-label="配套实验"></section>':''}
+      ${separateCase(id)?`<details class="case-extension"><summary>延伸算例 · ${separateCase(id)[1]}</summary>
+        <section class="case-panel worked-example" tabindex="-1" aria-label="配套实验"></section></details>`:''}
       ${['fd','upr'].includes(id)?'<section class="case-panel discovery-reader" aria-label="发现帧逐字段解读"></section>':''}
       <div class="beacon-view">${beaconView(id)}</div>
       ${morePackets(id)}
@@ -94,7 +95,7 @@ function lesson(id,linked) {
       <div class="lesson-copy"><h2>${icon('book',19)}原理与应用</h2><p>${example}</p>
       ${related.length?`<div class="milestones">相关节点 ${related.map(g=>`<a href="#timeline/${g.id}">${g.name} ${icon('external',13)}</a>`).join('')}</div>`:''}</div>
     </details>
-    ${typeof storyRelated==='function'?storyRelated(id):''}
+    ${lessonConnections(id)}
     ${lessonNavigation(id)}
   </article>`;
 }

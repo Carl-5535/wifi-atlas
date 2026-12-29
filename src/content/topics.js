@@ -1,22 +1,27 @@
 // 学习目录按机制组织，时间轴继续保留每代的代表性技术。
 const syllabus = [
-  ['discovery','6 GHz 发现','waves','终端去哪里找网络，在哪里收到线索？',['psc','rnr','fd','upr']],
-  ['location','定位与感知','locate','信号可以测量距离，也可以反映周围环境的变化。',['ftm','sensing','ranging']],
-  ['spectrum','信道与频谱','bandwidth','接入点可以根据干扰情况选择信道，换信道前可通过 CSA 通知终端。',['band6','bw320','dfs','csa','acs','band5','dual','bond','wide','overlap','interference','afc','color','obss','puncture']],
-  ['access','网络与接入','home','从网络名称、速率集到终端接入和切换。',['bss','mbssid','legacy','compat','cca','csma','rts','roam','tsf','mesh','hwmp','fils','direct','aware','neighbor','btm','ft']],
-  ['security','安全与认证','shield','区分身份认证、数据保护与管理帧保护。',['wpa2','wpa3','rsn','pmf','dpp','passpoint','privacy','pmksa','dot1x','owe','fourway']],
-  ['spatial','天线与链路','layers','对照单链路、多链路和多条空间流。',['mlo','siso','mimo','mu','uhr','stbc','beam','smps','sounding','emlsr','tidmap']],
-  ['resource','多用户调度','chip','设备如何分享频率、空间和时间？',['ofdma','mru','twt','mapc','fairness','uora','rtwt','bsr','ulpower','qosmap','edca','txop','trigger','tim','pspoll','uapsd','wur']],
-  ['modulation','调制与编码','grid','观察扩频、子载波和星座图怎样承载比特。',['dsss','cck','ofdm','qam64','qam256','qam1024','qam4096','fec','dcm','evm','interleave','ehtdup']],
-  ['propagation','信号与传播','pulse','信号在路上怎样变化，接收机怎样还原它？',['budget','pathloss','fading','preamble','csi','equalizer','cfo']],
-  ['delivery','帧与交付','layers','看地址、确认与收件人，追踪一份消息的去向。',['macaddr','retry','multicast','fcs','reorder','gcr','addba']],
-  ['rate','速率与吞吐量','speed','固定物理层速率，对照聚合、确认和重传分别占用多少时间。',['mcs','gi','nss','phy','amsdu','ampdu','blockack','throughput','autorate']]
+  ['access','网络发现与接入','home','手机怎样认出一个网络，又怎样加入它？',['tsf','bss','mbssid','legacy','compat','fils']],
+  ['discovery','6 GHz 发现','waves','在哪些信道上听，收到什么信息才能确认目标？',['psc','rnr','fd','upr']],
+  ['security','安全与认证','shield','从入网凭据到数据保护，分清身份验证与加密。',['rsn','wpa2','wpa3','dot1x','owe','fourway','pmf','dpp','passpoint','privacy']],
+  ['mobility','漫游与切换','roam','手机何时换接入点，怎样减少中断？',['roam','neighbor','btm','ft','pmksa']],
+  ['spectrum','频段与信道','bandwidth','从频段和可用带宽，到选信道与切换。',['overlap','band5','band6','dual','bond','wide','bw320','puncture','acs','dfs','csa','afc']],
+  ['contention','信道竞争与优先级','csma','先判断忙闲，再看哪台设备、哪个队列先发。',['cca','csma','rts','qosmap','edca','txop']],
+  ['reuse','干扰与空间复用','color','认出邻居之后，什么时候能同时发？',['interference','color','obss','mapc']],
+  ['resource','多用户调度','chip','多台设备怎样分享频率和时间？',['ofdma','mru','bsr','trigger','ulpower','uora','fairness']],
+  ['power','省电与唤醒','twt','谁替手机存消息，手机醒来怎样取？',['tim','pspoll','uapsd','twt','rtwt','smps','wur']],
+  ['spatial','天线与空间传输','layers','多根天线怎样提高覆盖或同时发送多份数据？',['siso','mimo','nss','stbc','csi','sounding','beam','mu']],
+  ['links','多链路与可靠性','mlo','多条链路怎样分工，如何衡量可靠性？',['mlo','tidmap','emlsr','uhr']],
+  ['modulation','调制与编码','grid','比特怎样加上冗余，再变成可传输的符号？',['dsss','cck','ofdm','qam64','qam256','qam1024','qam4096','fec','interleave','dcm','ehtdup']],
+  ['propagation','信号与传播','pulse','信号在路上怎样变化，接收机怎样还原它？',['budget','pathloss','fading','preamble','equalizer','cfo','evm','gi']],
+  ['delivery','帧、聚合与交付','layers','从寻址、打包到确认，跟踪丢失的数据如何补齐。',['macaddr','fcs','retry','amsdu','ampdu','addba','blockack','reorder','multicast','gcr']],
+  ['rate','速率与性能','speed','对照标称速率、实际交付和速率调整。',['mcs','phy','throughput','autorate']],
+  ['location','组网、定位与感知','locate','设备怎样发现彼此、转发数据和测量周围环境？',['mesh','hwmp','direct','aware','ftm','ranging','sensing']]
 ];
 
 // 简称、标题、原理、读图提示、关联的时间轴节点、检索别名
 const protocolTopics = {
   ...Object.fromEntries(Object.entries(extraLessons).map(([id,p])=>[id,extraTopic(p)])),
-  roam:['漫游','802.11k、v、r 与切换时延','终端决定何时换接入点。邻居报告可以缩小扫描范围，切换建议可以影响候选选择，快速过渡可以缩短重新接入的时间。','802.11k 的 Neighbor Report 列出候选 BSS 和信道。802.11v 的 BSS Transition Management（BTM）可向终端提出切换建议。802.11r 的 Fast BSS Transition（FT）要求双方支持兼容的安全配置和移动域。三者可分别使用，收到建议不能证明终端已经漫游。',['n','ac','ax','axe','be','bn'],'802.11k 802.11v 802.11r kvr 11k 11v 11r FT BTM 漫游断音 roam neighbor report 快速过渡'],
+  roam:['漫游','切换接入点与 BSSID','手机持续评估原连接。即使网名相同，换到另一个接入点也要重新建立关联。改变两个接入点的信号，看手机会留在原处还是尝试切换。','在同一网络中，终端可继续使用原接入点，或选择另一个 BSSID 重新关联。用重关联请求中的原 AP 地址、响应中的状态码以及后续数据帧核对切换是否完成。触发条件由终端策略决定。',['n','ac','ax','axe','be','bn'],'802.11k 802.11v 802.11r kvr 11k 11v 11r FT BTM 漫游断音 roam neighbor report 快速过渡'],
   rts: ['RTS/CTS','隐藏节点与信道预约','A 和 B 都能听到 AP，却可能听不到彼此。比较开启和关闭 RTS/CTS 时的碰撞次数、预约开销和应用吞吐量。','RTS（请求发送）和 CTS（允许发送）是两种控制帧。发送方先按 CSMA/CA 竞争信道，赢得机会后发出 RTS。AP 回送 CTS，旁听到 CTS 的终端根据 Duration 更新网络分配向量（NAV），在预约期内推迟发送。RTS 也可能碰撞。实际网络中是否启用保护，还取决于帧长、设备策略和信道条件。',['legacy','n','ac','ax','be'],'RTS/CTS RTS CTS RTSCTS Request to Send Clear to Send 隐藏节点 隐藏终端 隐蔽站 Hidden Node Hidden Terminal 预约 虚拟载波侦听 NAV Duration 碰撞 吞吐量'],
   csma: ['CSMA/CA','载波侦听与冲突避免','终端只在信道空闲时倒数。改变终端数量和初始退避值，逐时隙检查冻结、碰撞与重传。','终端通过物理载波侦听和虚拟载波侦听（NAV）判断信道忙闲。需要退避时，它从 0 到 CW 的整数中随机选一个，只在满足等待条件后的完整空闲时隙里递减。别的终端占用信道时，保留剩余计数。发送失败的一方扩大竞争窗口，重新抽取退避值。',['n','ac','ax','be'],'CSMA/CA CSMACA CSMA CA DCF 竞争窗口 CWmin CWmax 碰撞 冻结 随机退避 重传 ACK DIFS backoff contention 吞吐量'],
   throughput: ['Throughput','吞吐量与逐项损耗','同样的连接速率，应用每秒能收到多少数据？用同一批报文，逐项加入封装、信道等待、确认和重传，再看真正留给应用的部分。','吞吐量取决于统计哪些字节，以及传完这些字节用了多长时间。每台终端交付八份不重复的 MSDU。先算 MAC 层有效吞吐量，再只统计交给应用的载荷。选择 CSMA/CA 后，所有终端共享信道，合计吞吐量按整轮交付的总比特数除以总耗时计算。PHY Rate 已经计入调制、编码率和保护间隔，无需再次扣除。',['n','ac','ax','axe','be'],'Throughput Goodput PHY Rate 有效吞吐量 实际吞吐量 应用层 速率损耗 开销 UDP TCP ACK A-MSDU A-MPDU Block ACK 重传 丢包 空口效率'],

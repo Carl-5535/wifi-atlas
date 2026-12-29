@@ -53,7 +53,7 @@ function queueTrail(mode,condition=0) {
     s('内部仲裁','终端选择',same?'VO 获胜':vo.time<be.time?'VO 先发':'BE 先发',same?'同一台终端只发出 VO。BE 发生内部虚拟碰撞，竞争窗从 15 增至 31，重新抽取退避值。空口没有两份帧相撞。':'后归零的队列冻结，待信道重新空闲并满足 AIFS 再继续。',null,'',same)
   ];
   return {modes,conditions:tx?['每轮 440 μs','每轮 740 μs','每轮 1510 μs']:['同刻归零','下载先发','语音先发'],condition,steps,
-    scope:'固定 WMM 通告。区分同一终端的两条队列和主实验中的两台终端。',
+    scope:tx?'按公告检查发送机会，再对照示例交换的完整耗时。':'对照同一终端的两个业务队列。二者按各自的参数退避，内部仲裁只放行一个队列。',
     figure:trailReadings(tx?[['预算',vo.txop+' μs'],['完整交换',count+' 轮'],['已用',used+' μs']]:[['语音 VO',vo.time+' μs'],['下载 BE',be.time+' μs'],['内部碰撞',same?'有':'无']]),
     result:tx?'把 ACK 和帧间隔计入 TXOP。只计算数据发送时间会多装一轮或高估余量。':'语音有更有利的竞争参数，也可能因抽到较长的退避而晚于普通下载。',
     limit:'只演示一轮本地竞争。TXOP 不含接入前等待，未模拟特殊延长、分片或重试。',refs};

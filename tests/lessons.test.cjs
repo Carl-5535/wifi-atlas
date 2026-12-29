@@ -5,7 +5,7 @@ const {readScripts,lessonFiles}=require('./site-files.cjs');
 const {trailModel,wireTreeModel,wifiCrc}=require('./trail-samples.cjs');
 const source=readScripts('frames/frames','site/icons','content/data',...lessonFiles,'content/topics',
   'labs/labs','labs/rate','labs/aggregation','labs/throughput','labs/multiuser',
-  'labs/beacon','content/observations','pages/explore','pages/catalog','pages/primer','content/primers','pages/search');
+  'labs/beacon','content/observations','content/scenarios','pages/explore','pages/catalog','pages/primer','content/primers','pages/search');
 const {lessonSettings,extraLessons,trialFigure,linkPlan,dcmObservation,dcmMasks,allocationTrial,courseOrder,primers,studyPaths,searchIndex,searchMatches,catalogIds,beaconTopics,topicComparisons}=
   runInNewContext(source+'\n({lessonSettings,extraLessons,trialFigure,linkPlan,dcmObservation,dcmMasks,allocationTrial,courseOrder,primers,studyPaths,searchIndex,searchMatches,catalogIds,beaconTopics,topicComparisons})',
     {document:{addEventListener(){}},caseIndex:{},trailKeywords:{}});
@@ -59,7 +59,9 @@ test('all three stages have distinct pages, visible experiment results, process 
       assert.ok(p.check,id);
       assert.equal(t.result,p.check);
       assert.ok(!t.result.includes(run(id,i).math),id);
-      for(const step of t.steps){
+      const sample=(p.packetCases||p.sample)&&id!=='fourway'?trailModel(id,{mode:1}):null;
+      if(sample){assert.equal(sample.conditions.length>0,!!p.packetCases);assert.ok(!t.steps.some(s=>s.frame),id)}
+      for(const step of [...t.steps,...sample?.steps||[]]){
         if(!step.frame)continue;
         packet=true;
         const model=wireTreeModel(step.frame);
@@ -99,7 +101,7 @@ test('search recognizes all new names, aliases, everyday questions and technical
   }
   for(const [phrase,key] of Object.entries({
     '看到网络但发不出去':'coverage','1、6、11':'overlapping','Mesh 变慢':'relay','传输出错':'errors',
-    '有人经过':'wave','自动入网':'join','怎么扫码配网':'join','地址变了':'join'
+    '有人经过':'wave/1','自动入网':'join','怎么扫码配网':'join','地址变了':'join'
   }))assert.equal(best(phrase),'#paths/'+key,phrase);
   for(const [term,id] of Object.entries({'扫码配网':'dpp','BCC':'fec','LDPC':'fec','R-TWT':'rtwt','OBO':'uora','Hotspot 2.0':'passpoint','Wi-Fi Sensing':'sensing','802.11bf':'sensing','802.11bh':'privacy'})){
     assert.equal(best(term),'#features/'+id,term);

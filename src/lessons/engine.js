@@ -220,16 +220,32 @@ function extraLab(p) {
   const result=trial?.result??m.result,reason=trial?.reason??trialReason(p,i,v,m);
   return experiment(p.ask,control,slider+drawing+calculation,'<b>'+prefix+result+'</b>　'+reason);
 }
-function lessonProcess(p,condition=p.start??1) {
+function lessonProcess(p,condition,mode=0) {
+  if(p.packetCases&&mode>0){
+    const [,build]=p.packetCases[mode-1];
+    const packet=build(condition);
+    return {...packet,modes:['按条件追踪',...p.packetCases.map(([title])=>title)]};
+  }
+  condition??=p.start??1;
   const m=p.run(condition,p.setting);
   const coding=p===signalLessons.fec;
   const sequence=m.trace.map(([label,role,value,note,frame,key,warn],index)=>trailStep(label,role,value,note,
     frame?lessonPacket(...frame):p.packet?.(index)??null,key,warn));
-  if(p.sample)for(const step of p.sample()){
-    sequence.push({...step,label:'例帧 · '+step.label,note:'独立报文示例，参数另取。'+step.note});
+  const handshake=p===conceptLessons.fourway;
+  const modes=p.packetCases?['按条件追踪',...p.packetCases.map(([title])=>title)]:p.sample&&!handshake?['按条件追踪','独立例帧']:[p.heading];
+  let steps=sequence,scope=p.scope,figure=coding?'两份独立的 HE 接收记录':p.ledger??m.result;
+  if(handshake){
+    const received=m.stats[0][1];
+    steps=p.sample().slice(0,received);
+    if(received<4)steps.push(trailStep('等待 M'+(received+1),'AP','未收到','本轮收件记录到此为止。只能确认 AP 还在等回应，不能据此断定手机没有发送。',null,'',true));
+    scope='按收件顺序核对消息。缺少回应时停止，不补入后续例帧。';
+  }else if(mode===1&&p.sample){
+    steps=p.sample();
+    scope='固定报文，独立于参数实验和条件分支。点选步骤，核对协议字段与原始字节。';
+    figure=p.name+' · 报文节选';
   }
-  return {modes:[p.heading],conditions:coding?[]:p.options,condition,scope:p.scope,
-    ledger:true,figure:coding?'两份独立的 HE 接收记录':p.ledger??m.result,steps:sequence,calculation:!sequence.some(s=>s.frame),
+  return {modes,conditions:coding||mode===1?[]:p.options,condition,scope,
+    ledger:true,figure,steps,calculation:!steps.some(s=>s.frame),
     result:p.check,limit:p.limit,basis:p.basis,refs:Object.fromEntries(p.refs.map(ref=>extraRefs[ref]))};
 }
 // Signed decimals are formatted only for display. Never use rounded text in the model.

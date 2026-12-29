@@ -14,8 +14,11 @@ const caseIndex={
   mlo:['双频并发','STR、NSTR 与 EMLSR','STR NSTR EMLSR 多链路选择 链路切换'],
   uhr:['尾部时延','P95、P99 与丢包','P95 P99 尾部时延 长尾 丢包 视频卡顿']
 };
+// Keep numeric models independent from the page hosting each worked example.
+const caseOwners={acs:'obss',wide:'puncture',twt:'tim',mcs:'autorate',csma:'edca'};
+const studyKeys=Object.fromEntries(Object.keys(caseIndex).map(key=>[caseOwners[key]||key,key]));
 function separateCase(id){
-  return ['bss','ofdma','uhr'].includes(id)?null:caseIndex[id];
+  return ['bss','ofdma','uhr'].includes(id)?null:caseIndex[studyKeys[id]];
 }
 const acSettings=[
   ['BE',3,4,10,0,'普通数据'],['BK',7,4,10,0,'后台'],['VI',2,3,4,94,'视频'],['VO',2,2,3,47,'语音']

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {runInNewContext}=require('node:vm');
 const {readScripts,lessonFiles}=require('./site-files.cjs');
 const source=readScripts(
-  'site/icons','content/data',...lessonFiles,'content/topics','labs/beacon','pages/explore','pages/catalog',
+  'site/icons','content/data',...lessonFiles,'content/topics','labs/beacon','content/scenarios','pages/explore','pages/catalog',
   'labs/rate','labs/aggregation','labs/labs','content/observations','pages/primer'
 );
 const {stageTopics,spectrumPlan,generationKeys,generationGroups,catalogHash,readCatalog,catalogIds,courseOrder,beaconTopics,
@@ -55,7 +55,8 @@ test('all topics and scenario routes have local drawings and keep their visible 
   const catalog=catalogHeader(readCatalog('#features'));
   assert.doesNotMatch(catalog,/undefined|NaN/);
   for(const [i,[name,,,topics]] of studyPaths.entries()){
-    assert.ok(catalog.includes(`</svg>${name}</button>`));
+    assert.doesNotMatch(catalog,/data-path=|class="path-select"/);
+    assert.ok(catalogHeader(readCatalog('#features/path/'+scenarioIds[i])).includes('href="#paths/'+scenarioIds[i]+'"'),name);
     for(const id of topics)assert.ok(pathContent(i).includes(topicIcons[id]+'</svg>'+features[id][0]));
   }
 });
@@ -101,7 +102,8 @@ test('preferred scanning channels follow 5 + 16n and jump into a block of the cu
 test('slow download path opens the exact same radio and batch settings',()=>{
   const urls=Array.from(pathContent(scenarioIds.indexOf('slow')).matchAll(/href="([^"]+)"/g),m=>m[1].split('/'));
   const [phy,tp,agg]=urls;
-  assert.deepEqual(urls.map(a=>a[1]),['phy','throughput','ampdu']);
+  assert.deepEqual(urls.slice(0,3).map(a=>a[1]),['phy','throughput','ampdu']);
+  for(const link of urls.slice(3))assert.equal(link.length,2);
   assert.equal(phy[3],tp[2]);
   assert.equal(tp[2],agg[2]);
   assert.equal(phy[2],linkKey(trafficLink(aggregationState(tp[2],'throughput'))));
