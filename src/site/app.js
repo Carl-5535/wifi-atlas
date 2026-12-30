@@ -273,6 +273,12 @@ function detailPanel(g, selected = g.features[0]) {
     <a class="inline-link" href="#features/${selected}" data-dismiss>查看 ${f[0]} 交互演示 ${icon('right',18)}</a><br><a class="inline-link" href="#features" data-dismiss>查看完整技术图谱 ${icon('right',18)}</a>`);
 }
 function searchPanel() {
+  const existing=panel.open&&panel.querySelector('.search-field input');
+  if(existing){
+    panel.scrollTop=0;
+    existing.focus({preventScroll:true});
+    return;
+  }
   openPanel('搜索图鉴', `<label class="search-field">${icon('search',21)}<input type="search" placeholder="搜问题、技术或标准，如隔墙网速慢" aria-label="搜索图鉴" autocomplete="off"></label>
     <div class="search-hints"></div>
     <div class="results" aria-live="polite"></div>`, 'search-panel');
@@ -310,35 +316,59 @@ function searchPanel() {
 }
 
 const render = {timeline: timelinePage, features: featuresPage, paths: pathsPage, stories: storiesPage, compare: comparePage, branches: branchesPage};
-// Inert templates keep file:// paths and stylesheet order intact. Classic
-// scripts download together but execute in source order, once per document.
+// Keep a slot for each file so a failed stylesheet can be replaced in place.
+// Over HTTP, fetch scripts in parallel but execute each only after its dependencies.
 let lessonReady=false,lessonLoading,routeVersion=0;
-function loadLessonAssets(){
-  if(!lessonLoading){
-    const jobs=[];
-    for(const group of document.querySelectorAll('template[data-lesson-assets]')){
-      for(const source of group.content.children){
-        const script=source.tagName==='SCRIPT';
-        const node=document.createElement(script?'script':'link');
-        jobs.push(new Promise((resolve,reject)=>{
-          node.onload=resolve;
-          node.onerror=reject;
-        }));
-        if(script){
-          node.async=false;
-          node.src=source.getAttribute('src');
-        }else{
-          node.rel='stylesheet';
-          node.href=source.getAttribute('href');
-        }
-        group.before(node);
+const lessonAssets=[];
+function prepareLessonAssets(){
+  for(const group of document.querySelectorAll('template[data-lesson-assets]')){
+    for(const source of group.content.children){
+      const script=source.tagName==='SCRIPT',path=source.getAttribute(script?'src':'href');
+      let slot=document.createComment(path);
+      if(script&&location.protocol!=='file:'){
+        slot=document.createElement('link');
+        slot.rel='preload';
+        slot.as='script';
+        slot.href=path;
       }
+      group.before(slot);
+      lessonAssets.push({script,path,slot});
     }
-    lessonLoading=Promise.all(jobs).then(()=>{lessonReady=true});
   }
+}
+function loadLessonFile(asset){
+  if(asset.job)return asset.job;
+  const node=document.createElement(asset.script?'script':'link');
+  asset.job=new Promise((resolve,reject)=>{
+    node.onload=()=>resolve();
+    node.onerror=()=>{
+      asset.job=null;
+      reject(new Error(asset.path));
+    };
+  });
+  if(asset.script)node.src=asset.path;
+  else {
+    node.rel='stylesheet';
+    node.href=asset.path;
+  }
+  asset.slot.replaceWith(node);
+  asset.slot=node;
+  return asset.job;
+}
+function loadLessonAssets(){
+  if(lessonLoading)return lessonLoading;
+  if(!lessonAssets.length)prepareLessonAssets();
+  const styles=[];
+  let scripts=Promise.resolve();
+  for(const asset of lessonAssets){
+    if(asset.script)scripts=scripts.then(()=>loadLessonFile(asset));
+    else styles.push(loadLessonFile(asset));
+  }
+  lessonLoading=Promise.all([...styles,scripts]).then(()=>{lessonReady=true})
+    .catch(error=>{lessonLoading=null;throw error});
   return lessonLoading;
 }
-function route() {
+function route(moveFocus=true) {
   const version=++routeVersion;
   if(lessonReady){stopCsma();stopMu()}
   stopPlay();
@@ -346,8 +376,11 @@ function route() {
   const [name,id] = location.hash.slice(1).split('/');
   if(!lessonReady&&name==='features'&&(id==='802.11mc'||Object.hasOwn(chapters,id))){
     app.innerHTML='<p class="wrap subpage" role="status">正在打开技术演示…</p>';
-    loadLessonAssets().then(()=>{if(version===routeVersion)route()},()=>{
-      if(version===routeVersion)app.innerHTML='<p class="wrap subpage" role="alert">演示资源加载失败，请检查本地文件或网络后刷新页面。</p>';
+    loadLessonAssets().then(()=>{if(version===routeVersion)route(moveFocus)},error=>{
+      if(version!==routeVersion)return;
+      app.innerHTML='<div class="wrap subpage"><p role="alert">未能加载 <code></code>，请检查本地文件或网络后重试。</p><button class="btn secondary" data-action="retryLesson">重新加载演示</button></div>';
+      app.querySelector('code').textContent=error.message;
+      app.querySelector('button').focus();
     });
     return;
   }
@@ -365,20 +398,32 @@ function route() {
     else item.removeAttribute('aria-current');
   });
   const view=resumeList();
-  if(page==='compare')comparePage(!!view?.differences);
+  if(page==='compare')comparePage(studySettings().differences);
   else render[page]();
   markTerms(app);
   const experiment=app.querySelector('.experiment-level[open]');
-  if (experiment) experiment.scrollIntoView({block:'start'});
+  if (experiment) {
+    experiment.scrollIntoView({block:'start'});
+    if(moveFocus)experiment.querySelector('summary').focus({preventScroll:true});
+  }
   else if(view)restorePosition(view);
-  else window.scrollTo(0,0);
+  else {
+    window.scrollTo(0,0);
+    const heading=app.querySelector('h1');
+    if(moveFocus&&heading){
+      heading.tabIndex=-1;
+      heading.focus({preventScroll:true});
+    }
+  }
 }
 function updateCompare() {
-  history.replaceState({study:history.state?.study??history.state?.view?.study}, '', '#compare/'+compareIds.join(','));
-  comparePage(!!app.querySelector('.compare-page.differences'));
+  const saved=studySettings();
+  history.replaceState(saved, '', '#compare/'+compareIds.join(','));
+  comparePage(saved.differences);
   markTerms(app);
 }
 const actions = {
+  retryLesson:()=>route(),
   play:togglePlay, next:()=>step(1), prev:()=>step(-1),
   search:searchPanel, refs:refsPanel, detail:()=>detailPanel(current), close:()=>panel.close(),
   compare:()=>{
@@ -447,6 +492,6 @@ document.addEventListener('keydown',e=>{
   }
 });
 document.addEventListener('visibilitychange',()=>{ if (document.hidden) stopPlay(true); });
-window.addEventListener('hashchange',route);
+window.addEventListener('hashchange',()=>route());
 window.addEventListener('resize',()=>revealSelection(false));
-route();
+route(false);

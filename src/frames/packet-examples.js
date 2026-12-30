@@ -33,6 +33,7 @@ const packetRefs={
 };
 const exampleAp=[2,0,0,0,0,1],exampleSta=[2,0,0,0,0,2],broadcastAddr=[255,255,255,255,255,255];
 const byOrder='按字节顺序',oneByte='单字节';
+const rnrPsd127='127 是特殊编码，表示本字段未指定该 20 MHz 信道的最大功率谱密度（PSD）。实际发射功率仍须符合当地规定。';
 function managementSample(id,v) {
   const packet=wireFrame(),add=packet.add;
   const secure=['rsn','pmf','wpa2','wpa3'].includes(id);
@@ -91,7 +92,7 @@ function managementSample(id,v) {
     if(n>=13) add('RNR','short','Short SSID',wireLE(wifiCrc([83,116,117,100,105,111]),4),'对名称 Studio 求 CRC-32，按小端存放。匹配后仍需核对完整名称。');
     if(n>=8) add('RNR','params','BSS Parameters',[v===3?34:2],`B1 同名 = 1，B5 主动广播探测响应提示 = ${Number(v===3)}。这里未设置其他位，B5 不指示 FILS Discovery。`,oneByte);
     if(n>=13) {
-      add('RNR','psd','20 MHz PSD',[127],'127 是特殊编码，表示无本地功率限制，不据此推算当地规则。',oneByte);
+      add('RNR','psd','20 MHz PSD',[127],rnrPsd127,oneByte);
     }
     if(n>=16) {
       add('RNR','mldId','MLD ID',[0],'0 表示邻居与发送本信标的 AP 属于同一多链路设备。该字节标识设备关系，不能当作链路号。',oneByte);

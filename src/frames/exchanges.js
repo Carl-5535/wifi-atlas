@@ -200,6 +200,7 @@ const exchangeNotes={
   }
 };
 const exchangeSources={
+  rnr:{'Wireshark 4.6.0 · RNR 的 20 MHz PSD 字段':dissector+'#L49815-L49817','PSD 特殊值 127':dissector+'#L19232-L19245'},
   ofdma:triggerSources,mu:triggerSources,
   roam:{'邻居报告 · 类型和位号':hostFields+'#2323','BTM · 请求与响应':hostFields+'#1898','BTM · 状态码':hostFields+'#1931','FT · 认证算法':hostFields+'#95'},
   blockack:{'ADDBA · 字段':wlanSource+'#L1433-L1448','参数掩码':wlanSource+'#L1948-L1953','BAR · 图号见实现注释':wlanSource+'#L1732-L1757'},

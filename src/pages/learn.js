@@ -67,7 +67,9 @@ function lesson(id,linked,sample) {
   return `<article class="lesson interactive-lesson" data-lesson="${id}">
     <div class="crumbs">${catalogReturn()}${catalogOrigin.split('/').slice(0,3).join('/')==='#features/group/'+key?'':` / <a href="#features/group/${key}">${group}</a>`}
       <span>${starter?pad(starter.index+1)+' / '+pad(starter.stage.topics.length):(path?'路径 ':'')+pad(sequence.indexOf(id)+1)+' / '+pad(sequence.length)}</span>${starButton(id)}</div>
-    <header class="lesson-heading"><div class="lesson-title">${icon(id,38)}<h1>${name}<span>${title}</span></h1></div><p>${primers[id].intro}</p></header>
+    <header class="lesson-heading"><div class="lesson-title">${icon(id,38)}<h1>${name}<span>${title}</span></h1></div><p>${primers[id].intro}</p>
+      ${id==='band6'?band6Notice:''}
+    </header>
     ${['uhr','mapc'].includes(id)?`<div class="draft-notice">Wi-Fi 8 · P802.11bn 草案示意 · ${draftSource}</div>`:''}
     <nav class="reading-bar" aria-label="本页定位">
       <button data-readpart="brief">原理演示</button><button data-readpart="lab">参数实验</button>

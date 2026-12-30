@@ -1,3 +1,9 @@
+const mainland6GHz='中国大陆目前未开放 6 GHz 频段供普通 Wi-Fi 使用。';
+const band6Notice=`<aside class="band-note" aria-label="6 GHz 适用地区">
+  <strong>地区限制</strong>　${mainland6GHz}本例假设当地允许使用所示信道。
+  <span><a target="_blank" rel="noopener noreferrer" href="https://www.miit.gov.cn/jgsj/wgj/wjfb/art/2021/art_58b24430cb93476fb18a51fe7a350b61.html">工信部频段规定</a>
+  · <a target="_blank" rel="noopener noreferrer" href="https://www.miit.gov.cn/jgsj/wgj/gzdt/art/2023/art_92c8962a03a44a37becc2963cb3c8df9.html">6 GHz 划分说明</a></span>
+</aside>`;
 // timeline 中的年份是里程碑年份。新增条目时保留已有 id，使用 features 的键关联技术。
 const timeline = [
   {
@@ -49,7 +55,7 @@ const timeline = [
   {
     id: 'axe', name: 'Wi-Fi 6E', year: '2021', standard: '802.11ax', art: 6, device: '一对网状网络接入点',
     title: '把 Wi-Fi 6 扩展到 6 GHz',
-    intro: 'Wi-Fi 6E 沿用 Wi-Fi 6 的传输技术。接入点和终端都支持 6 GHz 时，可以在当地开放的频谱中选择信道。可用的连续带宽仍取决于部署环境。',
+    intro: 'Wi-Fi 6E 沿用 Wi-Fi 6 的传输技术。接入点和终端都支持 6 GHz 时，可以在当地开放的频谱中选择信道。'+mainland6GHz,
     rate: '9.6 Gbps', width: '160 MHz', bands: '2.4 / 5 / 6', modulation: '1024-QAM', antennas: '上下行 MU-MIMO',
     features: ['band6', 'wide', 'ofdma'],
     note: 'Wi-Fi 6E 的名称于 2020 年公布，认证于 2021 年启动。它和 Wi-Fi 6 同属 802.11ax。'

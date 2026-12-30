@@ -410,6 +410,10 @@ async function checkGuidedLessons(page,touch=false){
   assert.deepEqual(await page.locator('.lab .readings dd').allTextContents(),['37 号','0','Studio-6']);
   await choose('ssid',1);
   assert.deepEqual(await page.locator('.lab .readings dd').allTextContents(),['37 号','1','Studio']);
+  await press('[data-jump-wire]');
+  await press('.extra-wire .wire-raw>summary');
+  await at('.extra-wire select').selectOption('psd');
+  assert.match(await at('.extra-wire').innerText(),/127 是特殊编码.*未指定.*最大功率谱密度/);
   await open('dfs');
   assert.equal(await page.locator('.lab .steps,.lab [data-choice=radar]').count(),0);
   const dfsSelection=async(index,readout)=>{
@@ -563,6 +567,34 @@ async function checkLearningScenes(page,touch=false){
   await page.goBack();
   await page.waitForSelector('.common-controls select');
   assert.equal(await page.locator('[data-common=band]').inputValue(),'4');
+  await press('[data-explore=differences]');
+  await press('[data-action=swap]');
+  await page.reload();
+  await page.waitForSelector('.common-study[open]');
+  assert.equal(page.url(),url+'#compare/be,ax');
+  assert.equal(await page.locator('[data-explore=differences]').getAttribute('aria-pressed'),'true');
+  assert.ok(await page.locator('[data-common=high]').isChecked());
+  assert.deepEqual(await panel.locator('select').evaluateAll(els=>els.map(el=>el.value)),['0','4','2','2','1','2']);
+  // A second comparison must have its own inputs, even after navigating back twice.
+  await press('.tech-link');
+  await page.waitForSelector('.lesson');
+  await press('nav [data-page=compare]');
+  await page.waitForSelector('.common-study');
+  assert.equal(await page.locator('[data-common=band]').inputValue(),'2');
+  await press('.common-study summary');
+  await page.locator('[data-common=band]').selectOption('1');
+  await page.goBack();
+  await page.waitForSelector('.lesson');
+  await page.goBack();
+  await page.waitForSelector('.common-study[open]');
+  assert.equal(await page.locator('[data-common=band]').inputValue(),'4');
+  await press('.common-study summary');
+  await press('.tech-link');
+  await page.waitForSelector('.lesson');
+  await press('.crumbs a');
+  await page.waitForSelector('.common-study');
+  assert.equal(await panel.evaluate(el=>el.open),false);
+  assert.equal(await page.locator('[data-common=band]').inputValue(),'4');
   for(const key of ['home','mmwave','vehicle','iot']){
     await page.goto(url+'#branches/'+key);
     await page.waitForSelector('.branch-visual');
@@ -652,9 +684,30 @@ async function checkLinkedExamples(page,touch=false){
 async function checkReadingReturn(page,touch=false){
   const press=selector=>page.locator(selector).first()[touch?'tap':'click']();
   const wait=selector=>page.locator(selector).first().waitFor();
+  const region=async()=>{
+    const note=page.locator('.band-note');
+    assert.match(await note.innerText(),/中国大陆.*6 GHz.*假设当地允许/);
+    assert.equal(await note.locator('a[href^="https://www.miit.gov.cn/"]').count(),2);
+    assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth));
+  };
+  await page.goto(url+'#features/gen/axe');
+  await wait('.gen-intro');
+  await region();
+  await press('.topic-card[href="#features/band6"]');
+  await wait('[data-lesson=band6]');
+  await region();
+  assert.equal(await page.locator('.lesson h1:focus').count(),1);
+  await page.goto(url+'#features/dcm/1-15');
+  await wait('.experiment-level[open]');
+  assert.equal(page.url(),url+'#features/dcm/1-15');
+  assert.equal(await page.locator('.experiment-level>summary:focus').count(),1);
   await page.goto(url+'#paths/missing6');
+  await wait('.path-feature');
+  await region();
   await press('.primary-story');
   await wait('.story-total');
+  await region();
+  assert.equal(await page.locator('.story-page>h1:focus').count(),1);
   assert.match(await page.locator('.story-total').innerText(),/未发现/);
   await press('[data-story="pick-0-3"]');
   assert.match(await page.locator('.story-total').innerText(),/等齐信息 63 TU/);
@@ -663,6 +716,14 @@ async function checkReadingReturn(page,touch=false){
   await press('.search-btn');
   const input=page.locator('.search-field input');
   await input.fill('什么是 RU');
+  await page.locator('.results a').first().focus();
+  await page.locator('#panel').evaluate(el=>el.scrollTop=el.scrollHeight);
+  await page.keyboard.press('Control+k');
+  assert.equal(await input.inputValue(),'什么是 RU');
+  assert.ok(await input.evaluate(el=>el===document.activeElement));
+  assert.equal(await page.locator('#panel').evaluate(el=>el.scrollTop),0);
+  await page.keyboard.press('Meta+k');
+  assert.equal(await input.inputValue(),'什么是 RU');
   assert.equal(await page.locator('.results a').first().getAttribute('href'),'#features/ofdma');
   await input.fill('OFDMAA');
   await wait('.results .empty');
@@ -728,9 +789,49 @@ async function checkReadingReturn(page,touch=false){
   }
 }
 
+async function checkLessonRetry(browser){
+  for(const failed of ['csma.js','radio.css']){
+    const page=await browser.newPage({offline:true,reducedMotion:'reduce'});
+    const errors=[],requests=[];
+    page.setDefaultTimeout(6500);
+    page.on('pageerror',error=>errors.push(error.message));
+    page.on('request',request=>requests.push(request.url().split('/').at(-1)));
+    await page.route('**/'+failed,route=>route.abort(),{times:1});
+    await page.goto(url+'#features');
+    await page.locator('.topic-card[href="#features/ofdma"]').press('Enter');
+    const alert=page.locator('#app [role=alert]');
+    assert.ok((await alert.innerText()).includes(failed));
+    const retry=page.locator('[data-action=retryLesson]');
+    assert.ok(await retry.evaluate(el=>el===document.activeElement));
+    if(failed==='csma.js'){
+      assert.ok(!requests.includes('rts.js'),'dependent script ran without csma.js');
+      await retry.press('Enter');
+      await page.waitForSelector('[data-lesson=ofdma]');
+      await page.locator('.crumbs a').first().click();
+      await page.waitForSelector('.topic-card[href="#features/ofdma"]:focus');
+    }else{
+      await page.goto(url+'#features');
+      await page.waitForSelector('.catalog');
+    }
+    await page.locator('.topic-card[href="#features/rts"]').click();
+    await page.waitForSelector('[data-lesson=rts]');
+    const files=await page.evaluate(()=>[...document.querySelectorAll('template[data-lesson-assets]')]
+      .flatMap(t=>[...t.content.children].map(el=>el.getAttribute('src')||el.getAttribute('href'))));
+    for(const path of files){
+      const name=path.split('/').at(-1);
+      assert.equal(requests.filter(f=>f===name).length,name===failed?2:1,name);
+    }
+    assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('link[rel=stylesheet]')]
+      .map(el=>el.getAttribute('href')).filter(href=>href.startsWith('src/labs/'))),files.filter(f=>f.startsWith('src/labs/')&&f.endsWith('.css')));
+    assert.deepEqual(errors,[]);
+    await page.close();
+  }
+}
+
 async function check() {
   const browser=await chromium.launch({headless:true,channel:process.env.PW_CHANNEL||undefined});
   try {
+    await checkLessonRetry(browser);
     const page=await browser.newPage({offline:true,reducedMotion:'reduce'});
     const errors=[];
     page.setDefaultTimeout(6500);

@@ -17,7 +17,7 @@ function neighborTrailFrame(long,upr,channel) {
   p.add(g,'neighbor','BSSID',targetAp,'AP B 的地址末尾 03，通告方 AP A 末尾 01：同一台路由器的两个频段各有一个 BSSID。',byOrder);
   p.add(g,'short','Short SSID',wireLE(wifiCrc([83,116,117,100,105,111]),4),'对 Studio 的 6 B 求 CRC-32，按小端存放。匹配时仍需核对完整名称和地址。');
   p.add(g,'params','BSS Parameters',[upr?34:2],`B1 为 1 表示同名，B5 为 ${+upr}${upr?'，提示该邻居会主动广播探测响应':'，没有 UPR 提示'}。这里只读提示位，不能推断是否存在 FILS Discovery。`,oneByte);
-  p.add(g,'psd','20 MHz PSD',[127],'此处用 127 这一特殊编码，不据此推算本地可用发射功率。',oneByte);
+  p.add(g,'psd','20 MHz PSD',[127],rnrPsd127,oneByte);
   if(long) {
     p.add(g,'mldId','MLD ID',[0],'示例属于报告方所在的 MLD。该字节标识设备关系，不能当作链路号。',oneByte);
     p.add(g,'linkInfo','MLD Parameters · 后两字节',[65,0],'小端 0x0041。B0～3 给出 Link ID 1，B4～11 是变化计数 4，B12、B13 均为 0。收到提示不代表已经建链。');

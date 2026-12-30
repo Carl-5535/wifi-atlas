@@ -35,6 +35,15 @@ test('all supplemental frames have consistent offsets, field selectors and FCS',
     }
   }
 });
+test('RNR distinguishes missing PSD from the 127 code for an unspecified maximum',()=>{
+  assert.equal(get(packetModel('rnr',3),'psd'),undefined);
+  for(const variant of [4,5]){
+    const field=get(packetModel('rnr',variant),'psd');
+    assert.equal(field.octets[0],127);
+    assert.match(field.note,/未指定.*最大功率谱密度.*当地规定/);
+    assert.match(packetDetails('rnr',{variant}),/PSD 特殊值 127/);
+  }
+});
 test('missing, zero, and set fields are different observations',()=>{
   assert.equal(get(packetModel('csa',0),'count'),undefined);
   assert.equal(hexBytes(packetModel('csa',1).bytes.slice(44,-4)),'25 03 01 2c 03');

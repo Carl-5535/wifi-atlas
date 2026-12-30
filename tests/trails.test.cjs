@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {trailIndex,trailView,trailModel,trailOffers,accessFrame,eapolPacket,protectedNotice,delimiterCrc,aggregateStream,setupLink,linkAction,capabilityFrame,transitionPacket,feedbackReport,wifiCrc}=require('./trail-samples.cjs');
+const {trailIndex,trailCases,trailView,trailModel,trailOffers,accessFrame,eapolPacket,protectedNotice,delimiterCrc,aggregateStream,setupLink,linkAction,capabilityFrame,transitionPacket,feedbackReport,wifiCrc}=require('./trail-samples.cjs');
 const field=(frame,key)=>frame.fields.find(f=>f.key===key);
 const raw=(frame,key)=>Buffer.from(field(frame,key).octets);
 const le=(frame,key)=>raw(frame,key).readUInt16LE();
@@ -53,7 +53,7 @@ test('walkthrough branches render all field offsets including partial frames and
     const initial=trailModel(id);
     assert.equal(initial.active,initial.steps[0],id);
     assert.ok(initial.steps.some(s=>s.frame)||initial.calculation,id);
-    for(let mode=0;mode<initial.modes.length;mode++) for(let condition=0;condition<build(mode).conditions.length;condition++){
+    for(const [mode,condition] of trailCases(build)){
       const t=trailModel(id,{mode,condition});
       assert.equal(t.index,0,id+'/'+mode+'/'+condition);
       assert.equal(t.active,t.steps[0],id);

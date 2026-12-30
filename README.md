@@ -25,7 +25,11 @@
 | 代际对比 | [Wi-Fi 6 与 Wi-Fi 7](index.html#compare/ax,be) | 选取常用组合、交换位置、对比[峰值和带宽](preview/compare.png)，五组常用代际还可以切换[传输条件](preview/rate-study.png)，展开[同条件试算](preview/common-rate.png)区分连接速率和每台吞吐量 |
 | 应用分支 | [物联网](index.html#branches/iot) | 在四种[应用场景](preview/branches.png)中挑选感兴趣的问题，看[家庭回程](preview/relay-map.png)、[上报耗电](index.html#branches/iot)、[毫米波绕行](preview/beam-path.png)与[车辆交会](index.html#branches/vehicle)，再跳转到单项机制 |
 
-首页从 Wi-Fi 7 开始，点击「自动播放」可从 1997 年顺序浏览。在时间轴页面使用左右方向键或在主图上左右滑动可切换年代。按 Ctrl K 或 ⌘ K 搜索，回车打开第一项，Esc 关闭弹窗。
+首页从 Wi-Fi 7 开始，点击「自动播放」可从 1997 年顺序浏览。在时间轴页面使用左右方向键或在主图上左右滑动可切换年代。按 Ctrl K 或 ⌘ K 搜索，再按一次会回到输入框并保留关键词。回车打开第一项，Esc 关闭弹窗。
+
+在[代际对比](index.html#compare/ax,be)展开「同条件试算」，改变申请带宽后可交换左右两代。刷新或返回时，当前历史记录保留试算参数、展开状态和「只看差异」选项。另开一轮对比可以独立设置参数。
+
+[6 GHz 示例](index.html#features/band6)假设当地允许使用相应信道。中国大陆目前未开放 6 GHz 频段供普通 Wi-Fi 使用。参见[工信部无线电管理通知](https://www.miit.gov.cn/jgsj/wgj/wjfb/art/2021/art_58b24430cb93476fb18a51fe7a350b61.html)与[频率划分说明](https://www.miit.gov.cn/jgsj/wgj/gzdt/art/2023/art_92c8962a03a44a37becc2963cb3c8df9.html)。
 
 ## 新手入门
 
@@ -347,6 +351,8 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 [数据碰撞预览](preview/rts.png) · [CTS 与 NAV 预览](preview/rts-on.png) · [Throughput 预约开销预览](preview/rts-throughput.png)
 
 ## 项目结构
+
+首次打开技术详情时，若脚本或样式读取失败，页面会显示文件路径。检查文件或网络后，点击「重新加载演示」即可继续。也可返回图谱，再打开任一技术详情。已经成功执行的脚本在同一页面内只运行一次。
 
 [首页入口](index.html)启动时加载通用资源。技术详情专用脚本和样式在 `template[data-lesson-assets]` 中按依赖顺序声明，首次进入详情时加载一次。解析表在需要报文的收发过程展开后读取。同一功能的 JavaScript 和 CSS 放在一起。浏览器按 `defer` 脚本在页面中的顺序执行，新增脚本时将它放在依赖项之后，保留 [app.js](src/site/app.js) 在最后启动页面。CSS 中的图片路径相对于样式文件，页面里的图片和海报路径相对于 `index.html`。
 

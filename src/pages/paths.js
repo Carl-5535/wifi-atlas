@@ -24,6 +24,7 @@ function pathAnswer(id,n){
 function pathGuide(id,n){
   const {question,answer,branches}=scenarios[id];
   return `<h1>${question}</h1><p>${answer}</p>
+    ${id==='missing6'?band6Notice:''}
     <div class="route-options" role="group" aria-label="选择现象">${branches.map((b,j)=>
       '<button data-branch-choice="'+j+'" aria-pressed="'+(n===j)+'">'+b.label+'</button>').join('')}</div>
     <div class="route-answer" aria-live="polite">${pathAnswer(id,n)}</div>`;

@@ -217,7 +217,9 @@ function catalogHeader(state) {
   const nav=section?'':`<nav class="gen-select" aria-label="按代际查找">${links.map(([id,title])=>
     `<a href="${catalogHash({...state,gen:id,step:0,path:0,explicit:false})}" ${id===gen?'aria-current="page"':''}>${title}</a>`).join('')}</nav>`;
   const intro=g?`<section class="gen-intro"><h2>${g.name} · ${g.standard}${g.draft?' · 草案':''}</h2>
-    <p>${g.summary}</p><small>${g.draft?draftNotice:`按相邻代际比较。设备是否支持各项功能需单独核对。 <a target="_blank" rel="noopener noreferrer" href="${generationRefs[gen][1]}">${generationRefs[gen][0]} ${icon('external',13)}</a>`}</small>${gen==='bn'?'<a class="story-more" href="#stories/research/0">查看 Wi-Fi 8 草案储备 →</a>':''}</section>`:section?'':`
+    <p>${g.summary}</p><small>${g.draft?draftNotice:`按相邻代际比较。设备是否支持各项功能需单独核对。 <a target="_blank" rel="noopener noreferrer" href="${generationRefs[gen][1]}">${generationRefs[gen][0]} ${icon('external',13)}</a>`}</small>
+    ${gen==='axe'?band6Notice:''}
+    ${gen==='bn'?'<a class="story-more" href="#stories/research/0">查看 Wi-Fi 8 草案储备 →</a>':''}</section>`:section?'':`
     <a class="catalog-help" href="#paths${state.explicit?'/'+scenarioIds[path]:''}">${icon('search',17)}
       ${state.explicit?'按现象分析 · '+studyPaths[path][0]:'从实际问题找技术 · 查看全部场景路径'} ${icon('right',14)}</a>
     ${state.explicit?'<section class="path-feature legacy-path"><div class="path-content">'+pathContent(path)+'</div></section>':''}`;
@@ -288,9 +290,7 @@ function rememberList(link){
     settingsFolded:root.querySelector('.story-stage')?.dataset.folded==='true',
     folded:[...root.querySelectorAll('.topic-grid[hidden]')].map(grid=>grid.dataset.group),
     index:[...root.querySelectorAll('a,.tech-link')].indexOf(link),
-    study:history.state?.study??history.state?.view?.study,
-    common:history.state?.common??history.state?.view?.common,
-    differences:root.classList.contains('differences'),
+    ...studySettings(),
     use:Number(root.querySelector('[data-use][aria-pressed=true]')?.dataset.use||0)};
   history.replaceState({...history.state,view},'');
   return view;

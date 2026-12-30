@@ -122,10 +122,23 @@ function studyFigure(key,i,order){
   });
   return branchScene(key,i,rows)+lanes.join('')+`<p class="study-copy">${copy}</p><small>${note}</small>`;
 }
+// A breadcrumb brings back the list snapshot. Edits on this entry take
+// precedence over that snapshot until the next departure.
+function studySettings(){
+  const state=history.state||{},view=state.view;
+  return {
+    study:state.study??view?.study,
+    common:state.common??view?.common,
+    differences:state.differences??view?.differences??false
+  };
+}
+function saveStudy(change){
+  history.replaceState({...history.state,...change},'');
+}
 function studyView(key,reverse=false){
   if(!studyChoices[key])return '';
   const [question,...options]=studyChoices[key],order=reverse?[1,0]:[0,1];
-  const saved=history.state?.view?.study??history.state?.study;
+  const saved=studySettings().study;
   const index=saved?.key===key&&options[saved.i]?saved.i:0;
   return `<section class="study-demo" data-study="${key}" data-reverse="${reverse}">
     <header><h3>${question}</h3><span>教学示例</span></header>
@@ -183,8 +196,7 @@ document.addEventListener('click',e=>{
     const figure=host.querySelector('.study-figure');
     figure.innerHTML=studyFigure(key,i,host.dataset.reverse==='true'?[1,0]:[0,1]);
     markTerms(figure);
-    const study={key,i},view=history.state?.view;
-    history.replaceState({...history.state,study,view:view?{...view,study}:view},'');
+    saveStudy({study:{key,i}});
   } else if (b.dataset.stage) selectStage(b);
   else if (library) {
     pickExplore(b);
@@ -212,7 +224,10 @@ document.addEventListener('click',e=>{
     const pressed=b.getAttribute('aria-pressed')!=='true';
     b.setAttribute('aria-pressed',pressed);
     if (explore==='list') saveCatalog({compact:pressed});
-    else app.querySelector('.compare-page').classList.toggle('differences',pressed);
+    else {
+      app.querySelector('.compare-page').classList.toggle('differences',pressed);
+      saveStudy({differences:pressed});
+    }
   }
 });
 
@@ -254,10 +269,9 @@ function commonResult(key,order,settings){
   return '<div class="common-bars">'+rows+'</div><p>'+hint+'</p><small>教学估算 · 每台轮流发 '+sample.bytes+
     ' B，每次另花 150 μs，信道有 '+Math.round(100*sample.occupied)+'% 时间被占用。每台吞吐量 = 一份数据的比特数 ÷ 全员一轮时间。按持续有数据计算，语音只模拟包长。假设都能用所选流数，信号档位指定调制和编码，保护间隔 0.8 μs。忽略重传、多用户调度和多链路。</small>';
 }
-let lastCommon={};
 function commonStudy(key,order){
   if(!key.includes('-'))return '';
-  const settings=history.state?.view?.common??history.state?.common??lastCommon;
+  const settings=studySettings().common||{};
   const selects=commonFields.map(([name,title,options,initial])=>'<label>'+title+'<select data-common="'+name+'">'+
     options.map((label,j)=>'<option value="'+j+'"'+((settings[name]??initial)===j?' selected':'')+'>'+label+'</option>').join('')+'</select></label>').join('');
   const high=key.includes('be')?'<label><input type="checkbox" data-common="high"'+(settings.high?' checked':'')+'> 良好信号下允许 Wi-Fi 7 用 4096-QAM</label>':'';
@@ -265,14 +279,17 @@ function commonStudy(key,order){
     '<p>两侧同时改，观察每台分到多少。试算独立于上方示例。</p><div class="common-controls">'+selects+'</div>'+high+
     '<div class="common-result" aria-live="polite">'+commonResult(key,order,settings)+'</div></details>';
 }
+document.addEventListener('toggle',e=>{
+  if(!e.target.matches('.common-study')||!e.target.isConnected)return;
+  const common=studySettings().common;
+  if(e.target.open!==!!common?.open)saveStudy({common:{...common,open:e.target.open}});
+},true);
 document.addEventListener('change',e=>{
   if(!e.target.matches('[data-common]'))return;
-  const host=e.target.closest('.study-demo'),common={open:true};
+  const host=e.target.closest('.study-demo'),common={...studySettings().common,open:true};
   host.querySelectorAll('[data-common]').forEach(el=>common[el.dataset.common]=el.type==='checkbox'?el.checked:Number(el.value));
-  lastCommon=common;
   host.querySelector('.common-result').innerHTML=commonResult(host.dataset.study,host.dataset.reverse==='true'?[1,0]:[0,1],common);
-  const view=history.state?.view;
-  history.replaceState({...history.state,common,view:view?{...view,common}:view},'');
+  saveStudy({common});
 });
 function branchScene(key,i,rows){
   if(key.includes('-'))return '';

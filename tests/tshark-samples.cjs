@@ -1,5 +1,5 @@
 // Enumerate the same constructors used by all four packet readers.
-const {extraLessons,wireTreeModel,packetExamples,packetModel,trailIndex,discoveryFrame,noticeFrame}=require('./trail-samples.cjs');
+const {extraLessons,wireTreeModel,packetExamples,packetModel,trailIndex,trailCases,discoveryFrame,noticeFrame}=require('./trail-samples.cjs');
 function samples(visit){
   for(const [id,[,variants]] of Object.entries(packetExamples)){
     for(const i of variants.keys()){
@@ -8,8 +8,7 @@ function samples(visit){
     }
   }
   for(const [id,[,build]] of Object.entries(trailIndex)){
-    const modes=build(0).modes;
-    for(const m of modes.keys())for(const c of build(m).conditions.keys()){
+    for(const [m,c] of trailCases(build)){
       for(const [i,step] of build(m,c).steps.entries()){
         if(step.frame)visit(step.frame,['trail',id,m,c,i].join('/'));
       }

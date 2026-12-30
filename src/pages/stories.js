@@ -368,7 +368,9 @@ function storyBreadcrumb(def){
 function storiesPage(){
   const state=storyState(location.hash),{def,draft}=state;
   const content=def?`<div class="story-back"><a href="#stories">${icon('left',15)}技术专题</a>${storyBreadcrumb(def)}</div>
-    <h1>${def.title}</h1><p>${def.intro}</p><div class="story-stage">${storyBody(state)}</div>
+    <h1>${def.title}</h1><p>${def.intro}</p>
+    ${def.id==='find6'?band6Notice:''}
+    <div class="story-stage">${storyBody(state)}</div>
     <p class="story-note">本例假设　${def.note}</p>
     <div class="story-subjects">${storyTopics(def,state.model)}</div>
     ${relatedPaths(b=>branchStories(b).some(key=>key.split('/')[0]===def.id))}`

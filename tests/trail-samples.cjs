@@ -8,7 +8,14 @@ const source=readScripts(
   'trails/queue-trails','trails/signal-trails','trails/performance-trails','pages/primer','frames/lesson-packets','trails/trails'
 );
 const study=runInNewContext(source+'\n({extraLessons,packetNodes,packetReference,wireTreeModel,wireAction,wireInspector,packetExamples,packetModel,discoveryFrame,noticeFrame,studyCase,caseIndex,trailIndex,trailView,trailModel,trailOffers,accessFrame,eapolPacket,protectedNotice,delimiterCrc,aggregateStream,setupLink,linkAction,capabilityFrame,transitionPacket,feedbackReport,wifiCrc,cckSymbol})',{document:{addEventListener(){}}});
-module.exports=study;
+// A mode with no condition buttons still has one default walkthrough.
+function* trailCases(build){
+  for(const mode of build(0).modes.keys()){
+    const count=build(mode).conditions.length||1;
+    for(let condition=0;condition<count;condition++)yield [mode,condition];
+  }
+}
+module.exports={...study,trailCases};
 if(require.main===module){
   const samples={};
   // Export each builder once. Preserve the identifiers used by the independent checker.
@@ -17,13 +24,11 @@ if(require.main===module){
     const build=study.trailIndex[id][1];
     if(done.has(build))continue;
     done.add(build);
-    for(let m=0;m<build(0).modes.length;m++){
-      for(let c=0;c<build(m).conditions.length;c++){
-        for(const [i,step] of build(m,c).steps.entries()){
-          if(!step.frame)continue;
-          const key=[id,m,c,i].join('/');
-          samples[key]={hex:Buffer.from(step.frame.bytes).toString('hex'),label:step.label};
-        }
+    for(const [m,c] of trailCases(build)){
+      for(const [i,step] of build(m,c).steps.entries()){
+        if(!step.frame)continue;
+        const key=[id,m,c,i].join('/');
+        samples[key]={hex:Buffer.from(step.frame.bytes).toString('hex'),label:step.label};
       }
     }
   }
