@@ -11,12 +11,12 @@ const storyDefs=[
     note:'37 号在本轮 PSC 列表内，9 号在列表外。只扫 PSC 时假设每条未命中的信道听 100 TU。为分开观察两段时间，抵达目标均设为其周期内第 37 TU。忽略换台和报文自身时长。'},
   {id:'send',title:'一份数据是怎么发送出去的？',tag:'从排队到确认',icon:'retry',
     intro:'手机发出一份照片数据。接收端有没有拿到，和手机有没有听到回话，是两个不同的问题。',
-    subjects:'qosmap cca csma rts fcs retry',controls:[['第一次交换','都收到','数据损坏','确认丢失','同时抢发'],['发送前','直接竞争','加 RTS / CTS']],model:deliveryStory,
+    subjects:'qosmap cca csma rts fcs retry',controls:[['第一次交换','都收到','数据损坏','确认丢失','同时抢发','隐藏节点'],['发送前','直接竞争','加 RTS / CTS']],model:deliveryStory,
     note:'普通单播、序号 37，先等信道空闲。最多重试一次，假设第二次成功。同时抢发时，首次请求或数据碰撞，重试时两机退避错开。图中格子表示事件顺序，不按耗时缩放。'},
   {id:'upload',title:'多台手机如何同时上传数据？',tag:'从排队量到多用户确认',icon:'ofdma',
     intro:'甲、乙、丙都想上传。路由器先弄清谁有多少数据，再分配频率，最后逐台确认。试着让其中一台漏听通知。',
-    subjects:'csma bsr ofdma trigger ulpower fcs blockack uora',controls:[['乙的情况','正常','漏听触发','校验失败'],['甲待发','600 B','1200 B','1800 B'],['乙 / 丙待发（B）','75 / 75','300 / 300','600 / 150'],['每格容量','150 B','300 B','600 B']],initial:[0,1,1,1],model:uploadStory,
-    note:'三台均已报告。只模拟首轮乙异常，此后均成功。每轮固定按 2∶1∶1 分频，不转让空格。100 μs 可送满一格。轮流每人用全带，另付 30 μs。并行每轮付 60 μs，按最慢的计划时长对齐。示例容量不代表实际 RU 规格。'},
+    subjects:'csma bsr ofdma trigger ulpower fcs blockack uora',controls:[['乙的情况','正常','漏听触发','校验失败'],['甲待发','600 B','1200 B','1800 B'],['乙 / 丙待发（B）','75 / 75','300 / 300','600 / 150','600 / 300'],['每格容量','150 B','300 B','600 B']],initial:[0,1,1,1],model:uploadStory,
+    note:'按甲乙丙顺序轮流发送，每人一次清空队列，均成功。并行方式先获取三份报告，异常只发生在并行首轮的乙。每轮固定按 2∶1∶1 分频，不转让空格。100 μs 可送满一格。轮流每人用全带，另付 30 μs。并行每轮付 60 μs，按最慢的计划时长对齐。示例容量不代表实际 RU 规格。'},
   {id:'speed',title:'连接速率 1201 Mbps，实际为什么跑不到？',tag:'从标称速率到有效载荷',icon:'throughput',
     intro:'八份数据（A 到 H）走同一条无线链路。试试一起发、逐份发、出错后补发，找出本轮最花时间的环节。',
     subjects:'phy macaddr csma mcs nss gi amsdu ampdu blockack retry throughput',controls:[['发送方式','逐份发','A-MSDU','A-MPDU'],['首次损坏','无','仅 C','C 和 G']],initial:[2,0],model:speedStory,
@@ -38,7 +38,7 @@ function connectionStory(mode,bad){
       storyStep('配网','配置端','新设备','交付网络配置','设备请求配置，手机通过受保护的通道交付网名和凭据。本例选 WPA2，后续仍需正常接入。'+(bad?'假定下发的是旧口令。':''),'dpp'),
       ...demo.list.map(s=>({...s,from:device(s.from),to:device(s.to),why:s.why.replaceAll('手机','新设备')}))
     ];
-    return {...demo,list,caption:'前三步交付配置，随后设备使用 WPA2 接入。表中对照两种口令验证时机。',result:'DPP 已交付配置。'+demo.result};
+    return {...demo,list,flow:i=>connectSequence(list,i),caption:'前三步交付配置，随后设备使用 WPA2 接入。表中对照两种口令验证时机。',result:'DPP 已交付配置。'+demo.result};
   }
   const sae=mode===1;
   const auth=sae?'SAE':'开放系统认证',method=sae?'wpa3':'wpa2';
@@ -52,7 +52,7 @@ function connectionStory(mode,bad){
     storyStep('握手','双方','确认密钥',bad?'四次握手失败':'四次握手完成',bad?'两端凭据不一致，不能完成握手。已经关联也不能正常传受保护的数据。':'双方通过四次握手确认并安装本次连接所需的密钥。'+(sae?'前面完成的 SAE 不能替代这一步。':''),'fourway',!!bad));
   if(!bad)list.push(storyStep('放行','手机','路由器','受保护的数据','现在可以在这条无线链路上传数据。后面还可能需要获取网络地址。',method));
   const ok=['通过','ok'],skip=['未到','skip'],stop=['停止','bad'];
-  return {list,figure:storyMatrix(['网络','认证','关联','握手','数据'],[
+  return {list,flow:i=>connectSequence(list,i),figure:storyMatrix(['网络','认证','关联','握手','数据'],[
     ['WPA2',['开放','ok'],ok,bad?stop:ok,bad?skip:['可传','ok']],
     ['WPA3',bad?stop:['SAE','ok'],bad?skip:ok,bad?skip:ok,bad?skip:['可传','ok']]],mode),
     caption:'同一部手机，两种网络都按上方口令条件判断。',result:bad?(sae?'停在 SAE 认证，尚未关联。':'已关联，停在四次握手。'):'认证、关联和握手都通过，链路可以传数据。'};
@@ -65,7 +65,7 @@ function discoveryStory(scan,mode){
       storyStep('逐条听','手机','6 GHz','5 → 21 → 37','三条各听 100 TU。目标在 9 号，手机始终没有调到那里。','psc'),
       storyStep('错过','6 GHz AP','手机','没有收到目标公告','即便 9 号发送'+broadcast+'，手机在其他信道上也收不到。可扩大扫描范围，或利用指明目标信道的 RNR。',['tsf','fd','upr'][mode],true)
     ];
-    const flow=i=>flowLanes('本轮监听范围',i,[['提示',[['没有信道线索',0]]],['手机',[['5',1],['21',1],['37',1]]],['目标',[['9 号 · '+broadcast,2,'warn']]]]);
+    const flow=i=>progressLanes('本轮监听范围',i,[['提示',[['没有信道线索',0]]],['手机',[['5',1],['21',1],['37',1]]],['目标',[['9 号 · '+broadcast,2,'warn']]]]);
     return {list,flow,figure:storyMatrix(['信道','5','9','21','37'],[['手机',['听'],['漏掉','bad'],['听'],['听']],['目标',['—'],['广播','blue'],['—'],['—']]],0),
       caption:'本轮听了 300 TU。换广播类型仍无法跨信道接收。试试「RNR → 9」，看手机能否直接找到同一个目标。',result:'未发现目标，扫描清单没有覆盖 9 号信道。'};
   }
@@ -81,22 +81,34 @@ function discoveryStory(scan,mode){
     const d=discoverySchedule('fd',{mode:j});
     return [name,[[search,'extra'],[d.next-arrival,'gain'],[d.ready-d.next,'cost']],search+d.ready-arrival+' TU'];
   });
-  const flow=i=>flowLanes('先找信道，再等广播',i,[
+  const flow=i=>progressLanes('先找信道，再等广播',i,[
     ['低频段',[[sweep?'没看到 RNR':'RNR 指向 '+channel,0]]],
     ['信道号',[[sweep?'5':'跳过 5',1,sweep?'':'muted'],[sweep?'21':'跳过 21',1,sweep?'':'muted'],[channel,1]]],
-    ['时刻 TU',[[arrival+' 开听',2],[next+' '+['信标','FD','UPR'][mode],2,'info'],...(mode===1?[[ready+' 信标',3]]:[])]],
+    ['时刻 TU',[[arrival+' 开听',1],[next+' '+['信标','FD','UPR'][mode],2,'info'],...(mode===1?[[ready+' 信标',3]]:[])]],
     ['接入条件',[[mode===1?'补齐后核对':'直接核对',list.length-1]]]
   ],channel===9?'RNR 帮手机找到 9 号信道，随后还得听目标自己的公告。':'37 号是信道，'+arrival+' TU 是到达时刻。两者的数字只是碰巧相同。');
   return {list,flow,figure:measuredRows(rows,263,mode),caption:'蓝色找信道，绿色等第一帧，橙色等补充信标。FD 先给线索，UPR 在本例中一次给齐。1 TU = 1.024 ms。',
     result:'找信道 '+search+' TU + 等齐信息 '+(ready-arrival)+' TU = '+elapsed+' TU（'+concise(elapsed*1.024,3)+' ms）。'};
 }
 function deliveryStory(loss,protect){
+  if(loss===4){
+    const flow=i=>progressLanes('甲乙听不到彼此，AP 能听到两台',i,[
+      ['甲',[['有数据',0],[protect?'RTS':'直接发',1],['发送数据',2]]],
+      ['AP',[['等候',0],[protect?'广播范围内可听到 CTS':'接收甲',1,'info'],[protect?'收到甲':'信号重叠',2,protect?'':'warn']]],
+      ['乙',[['听不到甲',0],[protect?'听见 CTS':'以为空闲',1],[protect?'按预约等待':'也发数据',2,protect?'info':'warn']]]
+    ],'只比较首轮，假设乙能听到 AP 的 CTS。');
+    return guidedTour(flow,journeyTable(['方式','乙','首轮'],[['直接发','也发送','碰撞'],['先预约','等待','甲成功']],protect),
+      '这里让甲先发，乙稍后想发。短请求也可能冲突，预约不能消除所有碰撞。',protect?'乙听到预约，甲首轮成功。':'两份数据在 AP 处碰撞，甲乙都要重试。',
+      ['cca','听信道','乙','信道','听不到甲','甲和乙离得远，彼此都能和 AP 通信，却听不到对方。'],
+      [protect?'rts':'csma','看预约','甲','AP',protect?'RTS → CTS':'未预约',protect?'甲先申请，AP 的 CTS 让乙知道这段时间已被占用。':'甲开始发数据，但乙仍认为空闲。'],
+      ['retry','看结果','AP','甲',protect?'ACK 到达':'没有 ACK',protect?'乙推迟发送，AP 成功收下甲的数据。':'乙在甲还没发完时开始发送，本例 AP 都没收到。',!protect]);
+  }
   if(loss===3){
     const what=protect?'RTS':'数据',reply=protect?'CTS':'ACK';
-    const flow=i=>flowLanes('两台手机同时倒到 0',i,[
+    const flow=i=>progressLanes('两台手机同时倒到 0',i,[
       ['甲',[['1 → 0',0],[what,1,'warn'],['重试',2],['成功',3]]],
       ['乙',[['1 → 0',0],[what,1,'warn'],['再等',2],['暂停',3,'muted']]]
-    ],'两台都没听到回复。重试时甲先到 0，乙听到信道忙，暂停倒数。');
+    ],['数完之前，双方都没有听到别人。','本轮等不到 '+reply+'。','甲倒完了，乙还剩两格。','乙听到信道忙，暂停倒数。'][i]);
     return guidedTour(flow,journeyTable(['轮次','甲退避','乙退避','结果'],[['首次','1 格','1 格','碰撞'],['重试','1 格','3 格','甲先发']],0),
       '预约也需要竞争。启用 RTS / CTS 时，先撞的是短请求。','两台同时发送'+what+'发生碰撞，重试时错开，甲收到确认。',
       ['csma','倒数','甲和乙','信道','同时到 0','信道空闲，两台恰好抽到相同的退避格数。'],
@@ -114,11 +126,11 @@ function deliveryStory(loss,protect){
   if(loss)list.push(storyStep('再发','手机','路由器','仍用序号 37','重新竞争'+(protect?'并完成预约':'')+'后重试。'+(loss===2?'路由器认出重复帧，不再交付，仍回复 ACK。':'这次校验通过，路由器首次交付并回复 ACK。')+'本次确认到达。','retry'));
   const rows=['正常','坏帧','丢确认'].map((x,k)=>[x,...(protect?[[ '预约','blue']]:[]),k===1?['坏','bad']:['收','ok'],k?[k===1?'没回':'丢失','bad']:['收到','ok'],k?['再发','blue']:['—','skip'],['1 份','ok']]);
   const base=protect?4:3;
-  const flow=i=>flowLanes('从排队到确认 · 按事件排列',i,[
+  const flow=i=>progressLanes('从排队到确认 · 按事件排列',i,[
     ['准备',[['进队',0],['听空闲',1]]],
-    ['退避',[['2',2],['1',2],['忙',2,'warn'],['暂停',2,'warn'],['0',2]]],
+    ['退避',[['2',2,'',1,'抽到两个时隙，先等待信道持续空闲。'],['1',2,'',1,'空闲一个时隙，剩一个。'],['忙',2,'warn',1,'邻居先发，听到忙就冻结计数。'],['停 1',2,'warn',1,'忙了多久都不扣，仍剩一个。'],['恢复',2,'',1,'再次等够规定的空闲间隔，才恢复倒数。'],['0',2,'',1,'最后一个空闲时隙过去，可以发'+(protect?'预约请求。':'数据。')]]],
     ...(protect?[['预约',[['RTS →',3,'info'],['← CTS',3,'info']]]]:[]),
-    ['首发',[[loss===1?'37 损坏':'37 收到',base,loss===1?'warn':''],[['ACK 到达','没回 ACK','ACK 丢失'][loss],base+1,loss?'warn':'info']]],
+    ['首发',[[loss===1?'37 损坏':'37 收到',base,loss===1?'warn':''],[['ACK 到达','超时','ACK 丢失 · 超时'][loss],base+1,loss?'warn':'info']]],
     ...(loss?[['重试',[['再争用',base+2],...(protect?[['预约',base+2]]:[]),['37',base+2],[loss===2?'去重':'交付',base+2],['ACK',base+2]]]]:[])
   ],protect?'退避到 0 后先交换 RTS 和 CTS，再发数据。':'忙时停在 1，重新等够空闲时间后才倒到 0。');
   return {list,flow,figure:storyMatrix(['首次',...(protect?['保护']:[]),'数据','确认','重试','交付'],rows,loss),
@@ -133,7 +145,7 @@ function uploadStory(issue,load,other=1,capacity=1){
     storyStep('上报','三台手机','路由器',[bytes,b,c].join(' / ')+' B','甲、乙、丙分别返回队列信息。报告只表示需求，不代表这些数据已经传完。','bsr'),
     storyStep('分资源','路由器','调度器','甲两格，乙丙各一格','上限分别为 '+2*size+'、'+size+'、'+size+' B。超出的部分留到下一轮。','ofdma'),
     storyStep('发通知','路由器',issue===1?'乙漏听':'三台手机','Basic Trigger',issue===1?'乙没有听到这一次数据发送通知，虽然先前报了需求，也不能自行发。':'通知每台手机使用哪些资源、发多久、希望信号到达时多强。','trigger',issue===1),
-    storyStep('调功率','获准的手机','本地估算','目标 −60 dBm','例如甲估计路上损耗 75 dB，要发 15 dBm 才能达到目标。其他手机各自估算。','ulpower'),
+    storyStep('调功率','获准的手机','本地估算','目标 −60 dBm','甲、乙、丙的损耗分别为 65、75、85 dB，发射上限 18 dBm。丙最多到 −67 dBm，仍可用本例档位。漏听通知的手机不发。','ulpower'),
     storyStep('并行发',['甲乙丙','甲和丙','甲乙丙'][issue],'路由器',issue===2?'乙的数据损坏':'同一时段，不同频率',['三台同时上传，路由器逐份检查。','乙的资源空着，甲不能临时拿走。','三台都发了。路由器收好甲和丙，只有乙没通过校验。'][issue],issue===2?'fcs':'ofdma',issue===2),
     storyStep('确认','路由器','手机','Multi-STA Block ACK','逐台核对确认。甲、乙、丙分别还剩 '+[bytes-grant,b-ok,c-third].join('、')+' B。','blockack')];
   return {list,...round};
@@ -235,13 +247,26 @@ function storyActor(name){
 }
 // Lane cells carry the step that explains them. Positions stay fixed even
 // when a failure leaves part of the allocated resource unused.
+// Keep the resource outline without revealing a later outcome.
+function progressLanes(title,index,rows,note=''){
+  return flowLanes(title,index,rows.map(([label,cells])=>[label,cells.map(cell=>{
+    const [,step,,weight]=cell;
+    return (Array.isArray(step)?step[0]:step)>index?['…',-1,'pending',weight]:cell;
+  })]),note);
+}
 function flowLanes(title,index,rows,note='',focusRow=null){
+  let hint='';
   const lanes=rows.map(([label,cells],row)=>'<div class="flow-lane"><b>'+label+'</b>'+
-    cells.map(([name,step,tone='',weight=1])=>{
-      const selected=(focusRow===null||row===focusRow)&&(Array.isArray(step)?step.includes(index):index===step);
+    cells.map(([name,step,tone='',weight=1,detail])=>{
+      const selected=tone!=='pending'&&(focusRow===null||row===focusRow)&&(Array.isArray(step)?step.includes(index):index===step);
+      if(selected&&detail){
+        const first=!hint;
+        if(first)hint=detail;
+        return '<button type="button" class="'+tone+'" style="flex-grow:'+weight+'" aria-current="step" aria-pressed="'+first+'" data-event-detail="'+detail+'">'+name+'</button>';
+      }
       return '<span class="'+tone+'" style="flex-grow:'+weight+'"'+(selected?' aria-current="step"':'')+'>'+name+'</span>';
     }).join('')+'</div>').join('');
-  return '<h3>'+title+'</h3>'+lanes+(note?'<small>'+note+'</small>':'');
+  return '<h3>'+title+'</h3>'+lanes+(hint?'<div class="event-detail">点格子细看 · <span aria-live="polite">'+hint+'</span></div>':'')+(note?'<small>'+note+'</small>':'');
 }
 function flowBars(title,index,max,rows,deadline){
   const bars=rows.map(([name,parts,value])=>'<div class="flow-bar"><b>'+name+'</b><div>'+
@@ -250,10 +275,12 @@ function flowBars(title,index,max,rows,deadline){
     (deadline?'<em style="left:'+100*deadline/max+'%"></em>':'')+'</div><span>'+value+'</span></div>').join('');
   return '<h3>'+title+'</h3>'+bars;
 }
-function storyBody({def,model,choice,index}){
+function storyBody({def,model,choice,index},folded=false){
   const {list,figure,result,caption,link}=model,step=list[index];
   const last=index===list.length-1;
-  return `<div class="story-settings" id="journey-controls">${def.controls.map(([label,...options],i)=>`<div role="group" aria-label="${label}"><b>${label}</b>
+  const labels=def.controls.map((options,i)=>options[0]+' '+options[choice[i]+1]).join(' · ');
+  return `<button class="story-toggle" data-settings-toggle aria-controls="journey-controls" aria-expanded="${!folded}"><b>${folded?'展开':'收起'}条件</b><span>${labels}</span></button>
+    <div class="story-settings" id="journey-controls">${def.controls.map(([label,...options],i)=>`<div role="group" aria-label="${label}"><b>${label}</b>
     ${options.map((value,j)=>`<button data-story="pick-${i}-${j}" aria-pressed="${choice[i]===j}">${value}</button>`).join('')}</div>`).join('')}</div>
     <button data-jump="result" class="story-result-jump">查看整轮对照 ↓</button>
     <div class="story-grid${model.flow?' guided':''}">
@@ -268,7 +295,7 @@ function storyBody({def,model,choice,index}){
       </section>
       <section class="story-box story-results">
         ${model.flow?`<div class="flow-map" data-flow="${def.id}"><div class="flow-step">步骤 ${pad(index+1)}　${step.title}</div>${model.flow(index)}</div>`:''}
-        <div class="flow-end" id="journey-result"><h2>整轮对照</h2><div class="flow-figure">${def.id==='connect'?connectSequence(list,index):''}${figure}</div><div class="flow-summary">${model.finish||''}<p>${caption}</p>
+        <div class="flow-end" id="journey-result"><h2>整轮对照</h2><div class="flow-figure">${figure}</div><div class="flow-summary">${model.finish||''}<p>${caption}</p>
           <div class="story-total" aria-live="polite">${result}</div>
           ${link?`<a class="story-more" href="${link}">带着这组条件看耗时明细 ${icon('right',14)}</a>`:''}<button data-jump="controls" class="story-result-jump">↑ 返回条件和步骤</button></div>
         </div>
@@ -350,6 +377,22 @@ function storiesPage(){
   if(def||draft!=null)document.title=(def?.title||storyDrafts[draft][0])+' · 技术专题 · Wi-Fi 演进图鉴';
 }
 document.addEventListener('click',e=>{
+  const eventCell=e.target.closest('[data-event-detail]');
+  if(eventCell){
+    const map=eventCell.closest('.flow-map');
+    map.querySelectorAll('[data-event-detail]').forEach(el=>el.setAttribute('aria-pressed',el===eventCell));
+    map.querySelector('.event-detail span').textContent=eventCell.dataset.eventDetail;
+    return;
+  }
+  const toggle=e.target.closest('[data-settings-toggle]');
+  if(toggle){
+    const stage=toggle.closest('.story-stage'),folded=toggle.getAttribute('aria-expanded')==='true';
+    toggle.setAttribute('aria-expanded',!folded);
+    toggle.querySelector('b').textContent=folded?'展开条件':'收起条件';
+    stage.dataset.folded=folded;
+    if(history.state?.view?.hash===location.hash)history.replaceState({...history.state,view:{...history.state.view,settingsFolded:folded}},'');
+    return;
+  }
   const button=e.target.closest('button[data-story]');
   if(!button)return;
   const {def,choice,index,model}=storyState(location.hash);
@@ -366,10 +409,11 @@ document.addEventListener('click',e=>{
   history.replaceState(history.state,'',storyHash(def,choice,next));
   const stage=button.closest('.story-stage');
   const state=storyState(location.hash);
-  stage.innerHTML=storyBody(state);
+  stage.innerHTML=storyBody(state,stage.dataset.folded==='true');
   markTerms(stage);
   if(action==='pick')app.querySelector('.story-subjects').innerHTML=storyTopics(def,state.model);
   const target=stage.querySelector('[data-story="'+button.dataset.story+'"]');
   (target.disabled?stage.querySelector('.story-steps [aria-pressed="true"]'):target).focus({preventScroll:true});
-  window.scrollBy(0,target.getBoundingClientRect().top-top);
+  if(!target.closest('.story-actions')||getComputedStyle(target.parentElement).position!=='sticky')
+    window.scrollBy(0,target.getBoundingClientRect().top-top);
 });

@@ -5,6 +5,10 @@ const pathCategories=[
   ['延迟与省电','latency airtime roam sleep late'],
   ['组网与应用','relay cast packets errors wave']
 ];
+function scenarioGraphic(branch){
+  const cells=branch.chain.split('|').map(item=>'<li>'+item+'</li>').join('');
+  return '<ol class="route-chain" aria-label="一组示例">'+cells+'</ol>';
+}
 function pathAnswer(id,n){
   const i=scenarioIds.indexOf(id),branch=scenarios[id].branches[n],topics=routeTopics(branch);
   const other=studyPaths[i][3].filter(key=>!topics.includes(key));
@@ -12,7 +16,7 @@ function pathAnswer(id,n){
     const story=storyDefs.find(d=>d.id===key.split('/')[0]);
     return '<a class="story-more primary-story" href="#stories/'+key+'">'+icon('layers',18)+' 看专题 · '+story.title+icon('right',16)+'</a>';
   }).join('');
-  return `<div class="route-reason"><strong>可能的原因</strong><p>${branch.why}</p></div>
+  return `<div class="route-reason"><strong>可能的原因</strong><p>${branch.why}</p>${scenarioGraphic(branch)}</div>
     <h3>按顺序看这 ${topics.length} 项</h3>${pathCards(i,topics)}
     ${links}
     ${other.length?'<details class="route-extra"><summary>其他相关技术（'+other.length+'）</summary><div class="story-topics">'+other.map(key=>'<a href="#features/'+key+'">'+features[key][0]+'</a>').join('')+'</div></details>':''}`;
@@ -67,9 +71,11 @@ function pathsPage(){
   if(index>=0)document.title=studyPaths[index][0]+' · 场景路径 · Wi-Fi 演进图鉴';
 }
 document.addEventListener('click',event=>{
-  const jump=event.target.closest('[data-jump]');
+  const jump=event.target.closest('.story-page [data-jump]');
   if(!jump)return;
   const target=document.getElementById('journey-'+jump.dataset.jump);
+  if(!target)return;
+  if(jump.dataset.jump==='controls')target.closest('.story-stage').querySelector('[data-settings-toggle][aria-expanded=false]')?.click();
   target.tabIndex=-1;
   target.focus({preventScroll:true});
   target.scrollIntoView({block:'start'});

@@ -37,6 +37,8 @@ function mechanism(spec){
         spec.fields.map((key,j)=>[key,readings[j]]),math,trace);
     },
     trial(i,v,m){
+      const focused=focusedTrial(this,i,v,m);
+      if(focused)return focused;
       const runs=options.map((_,j)=>j===i?m:this.run(j,v));
       const table=labTable([spec.variable,...spec.fields],runs.map((r,j)=>[options[j],...r.stats.map(x=>x[1])]),i);
       const graphic=spec.scale?measuredRows(runs.map((r,j)=>{
@@ -460,3 +462,60 @@ const mechanismLessons={
     }
   })
 };
+// These experiments change a second independent input. Compare all values of
+// that input for the selected protocol state, rather than replay the steps.
+function focusedTrial(p,i,v,m){
+  const {btm,pmksa,color,tim,addba,emlsr,wur,dot1x,ehtdup,fils}=extraLessons;
+  const view=(guide,diagram,result,reason)=>({label:p.variable+' · '+p.options[i],guide,diagram,result,reason});
+  const compare=(head,row)=>labTable([p.adjust,...head],p.values.map((name,j)=>[name,...row(p.run(i,j),j)]),v);
+  const stat=(x,n)=>x.stats[n][1];
+  if(p===btm)return view('固定手机的决定，只变 B 的回应',
+    compare(['请求发给 B','最后记录'],x=>[i===1?'是':i?'未知':'否',stat(x,2)]),
+    '目标核验 · '+stat(m,2),i===1?'收到成功的重关联响应才能确认切换。未收到回应时，结果仍待核实。':'选「尝试切换」才会用到目标的实际答复。');
+  if(p===pmksa)return view('只比较是否省去完整认证',
+    compare(['命中','还需完整 EAP'],x=>[stat(x,1),stat(x,2)]),
+    '复用记录 · '+stat(m,1),'本地记录有效、目标记录也匹配时，才能省去完整 EAP，之后仍要握手。');
+  if(p===color)return view('同一帧，换成本机的不同颜色',
+    compare(['来帧','能否据此认出异网'],x=>[stat(x,1),stat(x,2)==='异色'?'能':'不能']),
+    '仅凭颜色 · '+(stat(m,2)==='异色'?'可以区分':'无法区分'),'没启用或恰好同色时，继续看地址等信息。异色也要单独查发射条件。');
+  if(p===tim)return view('AID 位独立于组地址提示',
+    compare(['单播位','组提示位','距 DTIM'],(x,j)=>[stat(x,0),stat(x,1),p.values[j]+' 格']),
+    '单播位 '+stat(m,0)+' · 组提示位 '+stat(m,1),'固定周期为 3。组提示为零可能只是还没有到 DTIM，不能据此判断队列为空。');
+  if(p===addba){
+    const limit=x=>Math.min(48,Number(stat(x,2))||0);
+    return view('同一业务积压 48 帧，起始序号 100',
+      compare(['窗口内','窗口外'],x=>i===1?[limit(x),48-limit(x)]:['未生效','—']),
+      i===1?'本窗口最多纳入 '+limit(m)+' 帧':'不能按块确认窗口发送',
+      i===1?'窗口长度是序号范围。当前从 100 到 '+(99+Number(stat(m,2)))+'，不代表一轮能全部发完。':'没有活动会话，本例回到普通确认。选「接受」比较在途上限。');
+  }
+  if(p===emlsr){
+    const wait=x=>i===2?0:Math.max(0,stat(x,1)-48);
+    return view('下一份消息在上一轮结束 48 μs 后到',
+      compare(['需要恢复','还要等'],x=>[i===2?'无':stat(x,1)+' μs',wait(x)+' μs']),
+      '额外等待 '+wait(m)+' μs',i===2?'没有启动本轮交换，也就没有本次恢复时间。':'剩余等待取恢复预算减 48 μs，最少为零。暂不计下一次竞争。');
+  }
+  if(p===wur){
+    const cost=x=>i===1?parseInt(stat(x,0))*60:0;
+    return view('仅估计主无线电的启动能量',
+      compare(['启动耗时','启动能量'],x=>[i===1?stat(x,0):'—',cost(x)+' μJ']),
+      '额外启动能量 '+cost(m)+' μJ','假定启动功率为 60 mW，乘启动毫秒数就是微焦。未匹配时不启动，低功耗监听仍会耗电。');
+  }
+  if(p===dot1x){
+    const cost=x=>stat(x,0)*12;
+    return view('示例每次认证往返 12 ms',
+      compare(['已花时间','状态'],x=>[cost(x)+' ms',stat(x,1)]),
+      '认证已用 '+cost(m)+' ms','观察了几轮就累加几轮时间。认证是否成功看服务端结果，未计关联和后续握手耗时。');
+  }
+  if(p===ehtdup)return view('比较相同遮挡下两种放法',
+    spectrumCopies(i,v)+labTable(['放法','可见内容','保留比例'],p.options.map((name,j)=>{
+      const x=p.run(j,v);return [name,stat(x,1)+' / '+stat(x,0),stat(x,2)];
+    }),i),'剩下 '+stat(m,1)+' 份独立内容','重复放的两份 A 只算一份新内容。两半都受扰时，副本也救不回来。');
+  if(p===fils){
+    const unit=[5,10,20][v];
+    return view('假设失败后允许从头接入',
+      labTable(['路径','尝试','常规','合计'],['常规','快速成功','第一格失败','第二格失败'].map((name,k)=>{
+        const fast=[0,2,1,2][k],normal=k===1?0:5;
+        return [name,fast*unit,normal*unit,(fast+normal)*unit+' ms'];
+      }),i),'本轮共 '+m.result,'表中均为毫秒。选「回退常规」按第一格失败计算，若第二格才失败，还会再等 '+unit+' ms。');
+  }
+}

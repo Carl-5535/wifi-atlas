@@ -108,6 +108,93 @@ function starterNavigation({step,stage,index}){
   };
   return `<footer class="lesson-nav starter-nav" aria-label="入门阶段 ${pad(step)}">${link(-1)}${link(1)}</footer>`;
 }
+// The URL owns explicit filters. Only the plain directory uses a saved layout.
+const shelfKey='wifi-atlas.reading.v1';
+function readShelf(){
+  try{
+    const data=JSON.parse(localStorage.getItem(shelfKey));
+    const ids=list=>Array.isArray(list)?[...new Set(list.filter(id=>typeof id==='string'&&courseOrder.includes(id)))]:[];
+    return {recent:ids(data.recent).slice(0,6),stars:ids(data.stars),compact:data.compact===true};
+  }catch{return {recent:[],stars:[],compact:false}}
+}
+const shelf=readShelf();
+function saveShelf(){
+  try{localStorage.setItem(shelfKey,JSON.stringify(shelf))}catch{/* Private browsing can still use the current tab. */}
+}
+function rememberLesson(id){
+  if(shelf.recent[0]===id)return;
+  shelf.recent=[id,...shelf.recent.filter(key=>key!==id)].slice(0,6);
+  saveShelf();
+}
+function shelfView(){
+  const links=ids=>ids.map(id=>'<a href="#features/'+id+'">'+features[id][0]+'</a>').join('');
+  if(!shelf.recent.length&&!shelf.stars.length)return '';
+  return `<details class="reading-shelf"><summary>最近阅读 · ${shelf.recent.length}　收藏 · ${shelf.stars.length}</summary>
+    <div><b>继续阅读</b>${links(shelf.recent)}</div>
+    <div><b>已收藏</b>${links(shelf.stars)||'点技术页上方的星标收藏'}</div></details>`;
+}
+function starButton(id){
+  const saved=shelf.stars.includes(id);
+  return '<button class="star-lesson" data-star="'+id+'" aria-label="收藏当前技术" aria-pressed="'+saved+'">'+(saved?'★':'☆')+'</button>';
+}
+function setGroup(group,open){
+  group.querySelector('.topic-grid').hidden=!open;
+  const button=group.querySelector('[data-fold-group]');
+  button.setAttribute('aria-expanded',open);
+  button.textContent=open?'收起':'展开';
+}
+function refreshJump(el){
+  const bar=el.querySelector('.catalog-jump');
+  if(!bar)return;
+  const groups=[...el.querySelectorAll('.topic-group:not([hidden])')];
+  bar.hidden=!groups.length;
+  const select=bar.querySelector('select');
+  select.innerHTML=groups.map((group,i)=>'<option value="'+i+'">'+group.querySelector('h2').textContent+'</option>').join('');
+  bar.groups=groups;
+  for(const group of groups){
+    if(group.querySelector('[data-fold-group]'))continue;
+    group.querySelector('header').insertAdjacentHTML('beforeend','<button data-fold-group aria-expanded="true">收起</button>');
+  }
+  select.onchange=()=>{
+    const group=groups[select.selectedIndex];
+    setGroup(group,true);
+    group.scrollIntoView({block:'start'});
+    updateFolds(bar);
+  };
+  updateFolds(bar);
+}
+function updateFolds(bar){
+  bar.querySelector('button').textContent=bar.groups.some(g=>!g.querySelector('.topic-grid').hidden)?'全部收起':'全部展开';
+}
+document.addEventListener('scroll',()=>{
+  const bar=document.querySelector('.catalog-jump:not([hidden])');
+  if(!bar?.groups?.length)return;
+  const select=bar.querySelector('select');
+  const current=bar.groups.findIndex(g=>g.getBoundingClientRect().bottom>bar.offsetHeight+12);
+  select.selectedIndex=current<0?bar.groups.length-1:current;
+},{passive:true});
+document.addEventListener('click',e=>{
+  const button=e.target.closest('[data-star],[data-fold-group],[data-fold-all]');
+  if(!button)return;
+  const id=button.dataset.star;
+  if(id){
+    const saved=shelf.stars.includes(id);
+    shelf.stars=saved?shelf.stars.filter(key=>key!==id):[id,...shelf.stars];
+    saveShelf();
+    button.setAttribute('aria-pressed',!saved);
+    button.textContent=saved?'☆':'★';
+    return;
+  }
+  const bar=button.closest('.catalog').querySelector('.catalog-jump');
+  const group=button.closest('.topic-group');
+  if(group)setGroup(group,button.getAttribute('aria-expanded')==='false');
+  else{
+    const open=bar.groups.every(g=>g.querySelector('.topic-grid').hidden);
+    for(const g of bar.groups)setGroup(g,open);
+    bar.scrollIntoView({block:'start'});
+  }
+  updateFolds(bar);
+});
 function readCatalog(hash) {
   const [,route,key,...flags]=hash.split('/');
   const gen=route==='gen'&&Object.hasOwn(generationGuide,key)?key:'';
@@ -154,6 +241,8 @@ function generationCaption(id,gen) {
 function filterCatalog(state) {
   const el=app.querySelector('.catalog');
   if (!el) return;
+  const compact=state.compact||location.hash==='#features'&&shelf.compact;
+  el.querySelector('[data-explore=list]').setAttribute('aria-pressed',compact);
   el.dataset.origin=state.gen||state.section||state.path||state.explicit||state.beacon||state.compact?catalogHash({...state,step:0}):'';
   for (const group of el.querySelectorAll('.topic-group')) {
     for(const card of group.querySelectorAll('.topic-card')) {
@@ -162,10 +251,12 @@ function filterCatalog(state) {
     group.hidden=!group.querySelector('.topic-card:not([hidden])');
   }
   el.querySelector('.no-results').hidden=!!el.querySelector('.topic-card:not([hidden])');
-  el.classList.toggle('compact',state.compact);
+  el.classList.toggle('compact',compact);
+  refreshJump(el);
 }
 function saveCatalog(change) {
-  const state={...readCatalog(location.hash),...change};
+  if('compact' in change){shelf.compact=change.compact;saveShelf()}
+  const state={...readCatalog(location.hash),compact:app.querySelector('.catalog').classList.contains('compact'),...change};
   history.replaceState(null,'',catalogHash(state));
   filterCatalog(state);
   app.querySelectorAll('.gen-select a').forEach((a,i)=>a.href=catalogHash({...state,step:0,gen:generationKeys[i-1]||'',path:0,explicit:false}));
@@ -193,8 +284,12 @@ function rememberList(link){
   const root=link.closest(readingLists)||(link.closest('.study-demo')&&app.querySelector('.branch-study'));
   if(!root)return null;
   const view={hash:location.hash,top:link.getBoundingClientRect().top,y:scrollY,
+    catalogLink:root.matches('.catalog')?{hash:link.hash,shelf:!!link.closest('.reading-shelf'),card:link.matches('.topic-card')}:null,
+    settingsFolded:root.querySelector('.story-stage')?.dataset.folded==='true',
+    folded:[...root.querySelectorAll('.topic-grid[hidden]')].map(grid=>grid.dataset.group),
     index:[...root.querySelectorAll('a,.tech-link')].indexOf(link),
     study:history.state?.study??history.state?.view?.study,
+    common:history.state?.common??history.state?.view?.common,
     differences:root.classList.contains('differences'),
     use:Number(root.querySelector('[data-use][aria-pressed=true]')?.dataset.use||0)};
   history.replaceState({...history.state,view},'');
@@ -207,7 +302,19 @@ function resumeList(){
   return view?.hash===location.hash?view:null;
 }
 function restorePosition(view){
-  const link=app.querySelector(readingLists)?.querySelectorAll('a,.tech-link')[view.index];
+  const root=app.querySelector(readingLists);
+  if(view.settingsFolded)root?.querySelector('[data-settings-toggle][aria-expanded=true]')?.click();
+  let link=root?.querySelectorAll('a,.tech-link')[view.index];
+  if(view.catalogLink){
+    const {hash,shelf,card}=view.catalogLink;
+    const selector=shelf?'.reading-shelf a':card?'.topic-card':'a';
+    link=[...root.querySelectorAll(selector)].find(a=>a.hash===hash)||link;
+    const bar=root.querySelector('.catalog-jump');
+    if(bar){
+      for(const group of bar.groups)if(!group.contains(link)&&view.folded?.includes(group.querySelector('.topic-grid').dataset.group))setGroup(group,false);
+      updateFolds(bar);
+    }
+  }
   const section=link?.closest('details');
   if(section)section.open=true;
   link?.focus({preventScroll:true});

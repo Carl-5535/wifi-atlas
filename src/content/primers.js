@@ -69,7 +69,7 @@ function voiceTimeline(names,schedules) {
 }
 
 const primers={
-  ...Object.fromEntries(Object.entries(extraLessons).map(([id,p])=>[id,extraPrimer(p)])),
+  ...Object.fromEntries(Object.entries(extraLessons).map(([id,p])=>[id,visualPrimer(id,p)])),
   psc:primer('手机找 6 GHz 网络时，可以先听一小批约好的信道，叫优先扫描信道（PSC）。要是路由器在清单外发信标，手机只照清单找就会漏掉它。',
     '只听优先信道，能找到路由器吗？',['主信道 5','主信道 9','9 号有提示'],i=>{
       const stop=['–','idle'],found=['找到','green'],listen=['先听','blue'];
@@ -170,14 +170,20 @@ const primers={
   bond:widthPrimer(20,40,'5 GHz','把两条相邻的 20 MHz 信道合起来用，一次就能占用更宽的一段频率，给同一台设备并行传更多数据。'),
   wide:widthPrimer(80,160,'5 GHz','信道越宽，可以同时用来传数据的频率就越多。Wi-Fi 5 可以用 80 MHz，部分设备还能用到 160 MHz。'),
   bss:primer('Wi-Fi 列表里的网名叫 SSID。即使两处都叫“小屋”，手机仍能靠各自的标识（BSSID）分清信号来自哪里。',
-    '看到一个名字，就只有一个接入点吗？',['不同名','都叫小屋'],same=>{
+    '看到一个名字，就只有一个接入点吗？',['不同名','同一 ESS','一机两网','隐藏网名'],same=>{
+      if(same===2)return scene('一台 AP · 两个 BSS','同一台硬件可以开两个入口',
+        strip([['硬件',['客厅 AP']],['入口',['小屋 · 01','访客 · 02']],['手机',['小屋','访客']]]),
+        '1 台 AP，2 个 BSSID','一个给家人，一个给访客，各用独立标识。两个网名也可能来自同一台设备。');
+      if(same===3)return scene('信标没有带出网名','手机事先保存了目标名称',
+        strip([['信标',['BSSID …01',['网名为空','idle']]],['手机',['定向询问「小屋」']],['AP',['回应并带上网名']]]),
+        '没报名字，仍可发现信号','隐藏网名只是少了一条线索。知道名称的手机仍可能找到它，也仍需完成接入验证。');
       const sources=[['客厅','小屋','BSSID …01'],['走廊',same?'小屋':'书房','BSSID …02']];
       const entries=same?[['小屋','2 个来源 · 01 和 02','match']]:
         [['小屋','来源 01','match'],['书房','来源 02','other']];
       return scene('上方是两个接入点','下方是手机按网名合并的列表',hotspotPair(sources,entries),
-        entries.length+' 个名字，2 个来源',same?'两条线汇到“小屋”。手机仍能分清 01 和 02，这次只选其中一个接入。':
+        entries.length+' 个名字，2 个来源',same?'这里两台 AP 同属一个 ESS。两条线汇到“小屋”。手机仍能分清 01 和 02，这次只选其中一个接入。':
           '“小屋”和“书房”各列一项。即使把走廊也改叫“小屋”，两个接入点仍然用原来的标识。');
-    },'一个接入点只能提供一个网名吗？','一台设备可以提供多个基本服务集（BSS），各有自己的 BSSID。只数列表上的名字，推不出有几台设备。本例每个接入点只提供一个 BSS。'),
+    },'一个接入点只能提供一个网名吗？','一台设备可以提供多个基本服务集（BSS），各有自己的 BSSID。只数列表上的名字，推不出有几台设备。仅凭同名也不能确定两个 BSS 属于同一个 ESS。'),
   mbssid:primer('同一个信道上有多个网络时，可以让其中一个把其他网络的信息也带上。这样就能少发几次重复的公告。',
     '三个网络要发几次信标？',['各发各的','合在一起'],shared=>scene('同一信道 · 一个公告周期','每行一份信标',
       strip(shared?[['信标 1',['办公',['访客','blue'],['会议','orange']]]]:['办公','访客','会议'].map((s,i)=>['信标 '+(i+1),[[s,['green','blue','orange'][i]]]])),
@@ -401,16 +407,44 @@ function streamScene(n,text) {
     rounds+' 轮送完',text);
 }
 function constellationPrimer(low,high) {
-  return primer('发送方用不同的信号状态表示一组数字。把每种状态画成一个点，点越多，一次就能表达越多位信息，但相邻点也更难分辨。',
-    '一个信号点能代表几位？',[low+' 个点',high+' 个点'],i=>{
-      const n=i?high:low,side=Math.sqrt(n),bits=Math.log2(n),step=128/side,center=(step-1)/2;
-      return scene('同样大小的信号图','每个点代表一种状态',
-        `<div class="brief-dots"><svg aria-hidden="true" width="128" height="128" viewBox="0 0 128 128">
-          <pattern id="brief-grid" patternUnits="userSpaceOnUse" width="${step}" height="${step}">
-            <circle cx="${center}" cy="${center}" r="${Math.min(4,step*0.29)}" fill="#146e60"/>
-          </pattern><rect width="128" height="128" fill="url(#brief-grid)"/></svg><p>${side} 行 × ${side} 列<b>${n} 种状态</b></p></div>`,
-        '每次 '+bits+' 比特',i?'点数变为原来的四倍，多表示两位。点靠得更近，受噪声影响时更容易认错。':'点与点离得更远，更容易分清，但每次能表示的信息也少两位。');
-    },'点数变成四倍，速率也会变成四倍吗？','每增加一位，能表示的状态就翻一倍。点数变成四倍只多两位。这里比较单个调制符号，实际速率还要看编码和发送节奏。');
+  const descriptions={
+    64:['横向和纵向各选一个电平，就能在网格里找到一个点。两个方向各有八种选择。','横轴和纵轴怎样拼成 6 位？',['左侧点','右侧点']],
+    256:['同样发一个点，把横纵两个方向的选择各翻一倍，就能各多带一位信息。','从 64 到 256，能多带几位？',['64 个点','256 个点']],
+    1024:['把更多点挤进相同功率的信号里，点与点的距离就近了。原本不碍事的小偏差也可能让接收端选错邻居。','同样偏移 0.06，会认错哪个点？',['256 个点','1024 个点']],
+    4096:['每个方向有 64 个电平。点很密，角落里的点只旋转一点，或者幅度稍微变小，就可能落到另一格。','相位和幅度怎样让角落的点越界？',['原位','转 1°','缩小 2%']]
+  };
+  const [intro,question,labels]=descriptions[high];
+  return primer(intro,question,labels,i=>{
+    const n=high===64||high===4096||i?high:low,side=Math.sqrt(n),bits=Math.log2(n);
+    const result='每次 '+bits+' 比特';
+    if(high===64||high===256){
+      const gap=128/side,x=high===64?(i?6:1):side-2,y=5;
+      const code=k=>(k^(k>>1)).toString(2).padStart(bits/2,'0');
+      const grid='<svg aria-hidden="true" viewBox="0 0 128 128" width="128" height="128">'+
+        '<pattern id="brief-grid" patternUnits="userSpaceOnUse" width="'+gap+'" height="'+gap+'">'+
+        '<circle cx="'+gap/2+'" cy="'+gap/2+'" r="'+gap/5+'" fill="#438477"/></pattern>'+
+        '<rect width="128" height="128" fill="url(#brief-grid)"/>'+
+        '<path d="M0 '+(128-(y+.5)*gap)+' H'+(x+.5)*gap+' V128" fill="none" stroke="#b8420b" stroke-width="2"/>'+
+        '<circle cx="'+(x+.5)*gap+'" cy="'+(128-(y+.5)*gap)+'" r="5" fill="#ba440c"/></svg>';
+      return scene(side+' 行 × '+side+' 列','橙点为当前符号 · 示意格雷码',
+        '<div class="brief-dots">'+grid+'<p>I 横轴 '+code(x)+'<br>Q 纵轴 '+code(y)+'<b>'+bits/2+' + '+bits/2+' 位</b></p></div>',
+        result,high===64?'保持第 6 行，改选第 '+(x+1)+' 列。横轴编码变成 '+code(x)+'，纵轴仍是 '+code(y)+'。':
+          i?'点数变四倍，但每个方向只多一位。每符号从 6 位增到 8 位。':'横纵各有 8 档，各用 3 位就能编号。试试把每个方向变成 16 档。');
+    }
+    const dense=high===4096;
+    const half=Math.sqrt(1.5/(n-1)),shift=dense?[0,63*(1-Math.cos(Math.PI/180)+Math.sin(Math.PI/180)),63*.02][i]*half:.06;
+    const scale=dense?1900:560,edge=198-half*scale,rx=198-shift*scale;
+    const ry=dense?61+[0,-63*(Math.cos(Math.PI/180)+Math.sin(Math.PI/180)-1),63*.02][i]*half*scale:61;
+    const crossed=shift>half;
+    const drawing='<svg class="air-map" viewBox="0 0 300 134" aria-label="判决边界与接收点" role="img">'+
+      '<path d="M'+edge+' 8V120'+(dense?' M62 '+(61+half*scale)+'H260':'')+'" stroke="#a85838" stroke-dasharray="4 3"/>'+
+      '<circle cx="198" cy="61" r="7" fill="none" stroke="#127260" stroke-width="2"/>'+
+      '<circle cx="'+(198-2*half*scale)+'" cy="61" r="5" fill="#708b87"/><path d="M198 61 L'+rx+' '+ry+'" stroke="#b4430e" stroke-width="2"/>'+
+      '<circle cx="'+rx+'" cy="'+ry+'" r="4" fill="#b4430e"/><g font-size="13" fill="#304742"><text x="30" y="65">邻点</text><text x="214" y="65">原点位</text><text x="'+edge+'" y="131" text-anchor="middle">判决边界</text></g></svg>';
+    return scene(crossed?'越过分界':'仍在原格','平均功率归一 · 绿圈发送，橙点接收',drawing,result,
+      (dense?['没有偏差。','逆时针旋转使横坐标变小。','幅度变小让点向中心靠近。'][i]:'两次向左偏移相同距离。')+
+      '横向偏移 '+shift.toFixed(3)+(crossed?'，超过':'，未超过')+'半格 '+half.toFixed(3)+'，'+(crossed?'读成别的点。':'仍能读对。'));
+  },'点数变成四倍，速率也会变成四倍吗？','每增加一位，能表示的状态就翻一倍。点数变成四倍只多两位。实际速率还要看编码和发送节奏。');
 }
 function packetPrimer(id) {
   const shared=id==='amsdu',ack=id==='blockack';
@@ -630,4 +664,135 @@ const topicComparisons=[
 ];
 function comparisonFor(id) {
   return topicComparisons.find(([ids])=>ids.split(' ').includes(id));
+}
+// Primer controls describe a cause. The lab keeps the numeric protocol inputs.
+function timTimeline(i,{period=3,arrival=1,wake=2}={}){
+  const beacons=Array.from({length:6},(_,k)=>k+1);
+  const counts=beacons.map(n=>(period-n%period)%period);
+  const unicast=i!==1?Math.max(wake,arrival):0;
+  const group=i!==0?Math.ceil(arrival/period)*period:0;
+  const line=end=>beacons.map(n=>!end||n<arrival||n>end?['·','idle']:n===end?['收','green']:['存','orange']);
+  const text=[unicast&&'单播第 '+unicast+' 格',group&&'组播第 '+group+' 格'].filter(Boolean).join('，');
+  return {...scene('连续六次信标','存 = AP 仍有缓存，收 = 本格完成交付',
+    strip([['信标',beacons],['Count',counts.map(n=>[n,n?'idle':'blue'])],['单播',line(unicast)],['组播',line(group)]]),
+    text,i===0?'手机从选定的信标开始每次查自己的提示位，有消息就请求取件。':i===1?'组播在 Count 为 0 且有组提示时才发送。这里手机会准时醒来听 DTIM。':'本例消息在信标前到达。单播按查位时间取件，组播另在 DTIM 醒来收，互不等待。'),
+    counts,unicast,group};
+}
+function timDisabled(key,mode){return key==='wake'&&mode===1||key==='period'&&mode===0}
+function timControls(mode){
+  const select=(key,title,values,chosen)=>'<label>'+title+'<select data-tim="'+key+'"'+(timDisabled(key,mode)?' disabled':'')+'>'+values.map(n=>
+    '<option value="'+n+'"'+(n===chosen?' selected':'')+'>'+n+'</option>').join('')+'</select></label>';
+  return '<div class="tim-controls">'+select('period','DTIM 周期',[2,3],3)+select('arrival','到达格',[1,2,3,4],1)+
+    select('wake','开始查单播',[1,2,3,4,5,6],2)+'</div>';
+}
+function coverageDrawing(other,heard=true){
+  const same=other===11,ink=same?'#116b5d':'#505f9e';
+  return '<svg class="air-map" viewBox="0 0 300 116" role="img" aria-label="手机位于两个网络的交叠区域">'+
+    '<ellipse cx="98" cy="57" rx="87" ry="52" fill="#d5ede6" stroke="#259781"/>'+
+    '<ellipse cx="202" cy="57" rx="87" ry="52" fill="'+ink+'" fill-opacity=".11" stroke="'+ink+'"/>'+
+    '<path d="M215 49 L158 66 l9 -9 m-9 9 l13 2" stroke="'+ink+'" stroke-width="2" fill="none" '+(heard?'':'stroke-dasharray="4 4"')+'/>'+
+    '<g font-size="13" font-weight="600" text-anchor="middle" fill="#263c39"><text x="76" y="44">本地 A</text><text x="76" y="65">颜色 11</text>'+
+    '<text x="226" y="37">邻居 B</text><text x="230" y="70">'+(other?'颜色 '+other:'未着色')+'</text><circle cx="150" cy="68" r="5"/><text x="150" y="90">手机</text></g></svg>';
+}
+function joinLanes(names,rows){
+  return '<div class="role-lanes"><header>'+names.map(x=>'<b>'+x+'</b>').join('')+'</header>'+
+    rows.map(([a,b,label,tone=''])=>'<div class="'+tone+'"><span style="grid-column:'+(Math.min(a,b)+1)+' / '+(Math.max(a,b)+2)+'">'+
+      (a>b?'← ':'')+label+(a<b?' →':'')+'</span></div>').join('')+'</div>';
+}
+function reportScene(i,queue){
+  const known=queue.map((n,k)=>i===0||i===2&&k===1?null:n);
+  const sum=known.reduce((a,n)=>a+(n??0),0);
+  return scene('手机知道多少，AP 就知道多少吗？','同一轮 · 单位为字节',
+    strip([['手机',['甲','乙','丙']],['实际',queue],['上报',known.map(n=>[n===null?i?'漏报':'未问':'↓',n===null?'orange':'blue'])],
+      ['AP 记录',known.map(n=>[n??'未知',n===null?'idle':'green'])]]),
+    i?'已知 '+sum+' B':'三台队列都未知',['AP 没有旧记录，还没问，三台的需求都未知。','三台都响应了 BSRP。报告只说明队列里有多少，还没有传数据。','乙没有回复，AP 只知道甲和丙有多少。未知不能当成零。'][i]);
+}
+function visualPrimer(id,p){
+  const base=extraPrimer(p);
+  const question={tim:'消息已经到路由器了，手机哪一格能收？',btm:'是手机不想换，还是目标不接收？',
+    dot1x:'谁负责转交，谁决定放行？',owe:'无线链路加密，就能认出真热点吗？',txop:'下一份连同确认，还塞得进去吗？',
+    addba:'从哪一刻开始能用块确认？',wur:'听见唤醒信号，能立刻收数据吗？',stbc:'只听见天线甲，怎样找回第二份？',
+    ehtdup:'一半频谱被挡住，还能读出什么？',ulpower:'路上损耗不同，AP 收到的强度能一样吗？'};
+  const choices={
+    tim:['一条私信','一份组播','同时到达'],neighbor:['全扫','只查候选','候选失效'],btm:['手机拒绝','B 拒绝','手机沉默'],
+    ft:['从头验证','快速通过','等超时再试'],pmksa:['首次到访','及时返回','回来太晚'],dot1x:['报出身份','验证通过','服务拒绝'],
+    owe:['普通入口','加密入口','两种入口'],color:['撞色','不同色','没有颜色'],qosmap:['去标记','按位取值','识别语音'],
+    txop:['短机会','刚好两份','长机会'],bsr:['询问前','全员应答','乙没回应'],ulpower:['甲 · 近','乙 · 远','丙 · 隔墙'],
+    addba:['没谈成','已建会话','已拆除'],emlsr:['通知 0','通知 1','无通知'],smps:['双路常开','单路常开','按需开两路'],
+    wur:['非本机','叫醒本机','漏听'],ehtdup:['两份不同','一份两遍'],stbc:['单次发送','再发一拍'],fils:['从头接入','复用资料','复用失败']};
+  if(!choices[id])return base;
+  return {...base,start:id==='tim'?2:base.start,question:question[id]||base.question,choices:choices[id],show(i){
+    if(id==='tim')return timTimeline(i);
+    if(id==='bsr')return reportScene(i,[1200,600,300]);
+    const m=p.run(i,p.setting),chart=(label,guide,diagram,reason=m.reason)=>scene(label,guide,diagram,m.result,reason);
+    switch(id){
+    case 'neighbor':{
+      const channels=[36,40,44,48,149,153,157,161];
+      const order=i?[44,149,...channels.filter(n=>n!==44&&n!==149)]:channels;
+      return chart('同样八条信道','从左向右，每听一条用 6 ms',
+        strip([['全扫',channels],['先听',order.map((n,k)=>!i||k<2?[n,'blue']:['·','idle'])],
+          ['补听',order.map((n,k)=>i===2&&k>=2?[n,'orange']:['·','idle'])]]),
+        ['没拿到清单，八条都要听。','只听清单里的 44 和 149 就找到了目标，省去六次停留。','两条候选都不可用，再查剩余六条。旧清单这次没有省时间。'][i]);
+    }
+    case 'btm':return chart('两次决定，分开看','箭头指向收消息的一方',
+      joinLanes(['原 AP A','手机','目标 B'],[[0,1,'建议去 B'],i===2?[1,1,'未答复','wait']:[1,0,i?'接受建议':'拒绝建议','reply'],
+        ...(i===1?[[1,2,'重关联请求'],[2,1,'拒绝关联','wait']]:[[1,2,i?'无法推断后续':'不发请求','wait']])]),
+      ['手机拒绝建议，根本没有去问 B。本例仍连 A。','手机愿意换，B 却不同意接入。答应建议不能保证换站成功。','A 没听见回答，不能据此推断手机是否已换站。'][i]);
+    case 'ft':return chart('同一条 60 ms 时间轴','蓝色是快速尝试，绿色是普通接入，橙色是超时',
+      measuredRows([['普通',[[40,'gain']],'40 ms'],['FT',[[8,'extra']],'8 ms'],['回退',[[20,'cost'],[40,'gain']],'60 ms']],60,i)+
+      strip([['本轮',[['开始','blue'],...([['普通接入'],['FT 确认'],[['等 20','orange'],'普通接入']][i]),'已关联']]]));
+    case 'pmksa':return chart('离开后再回来','缓存要两边都认得，而且没有过期',
+      strip([['上次',[i?'建立记录':'未访问过',i?'离开':'无记录']],['本次',[[['首次来','有效期内','已过期'][i],i===1?'green':'orange'],i===1?'命中':'未命中']],
+        ['后续',[i===1?'跳过完整 EAP':'完整 EAP','仍要握手']]]));
+    case 'dot1x':return chart('AP 控制通道，认证服务核实身份','以企业网、集中认证为例',
+      joinLanes(['手机','AP','认证服务'],[[0,1,'身份回应'],[1,2,'转交 EAP'],...(i?[[2,1,i===1?'接受':'拒绝',i===1?'reply':'wait'],[1,0,i===1?'成功 · 继续握手':'失败 · 不放行',i===1?'reply':'wait']]:[[1,2,'等待验证','wait']])]));
+    case 'owe':return chart('两个热点都叫「咖啡」','入口决定加密方式，名称不能证明身份',
+      strip([['名称',['咖啡 · A','咖啡 · B']],['入口',[['传统开放',i?'idle':'blue'],['OWE',i?'blue':'idle']]],
+        ...(i===2?[['过渡',['A 与 B 配对']]]:[]),['本次',[i?'未选择':'明文',i?'已加密':'未选择']],['身份',[['仍未知','orange'],['仍未知','orange']]]]),
+      ['选择传统开放入口，链路未加密，网名也不证明身份。','选中仅支持 OWE 的 B，交换密钥后加密。仿冒热点也可以支持 OWE。','过渡网络把开放入口与 OWE 入口配对，支持的手机可选 B，仍不能凭加密认定归属。'][i]);
+    case 'color':return chart('帧来自邻居 B','颜色只用于辅助区分来源',coverageDrawing([11,23,0][i])+
+      strip([['帧头',[[['同为 11','23 ≠ 11','没有颜色'][i],i===1?'green':'orange'],i===1?'可辨异网':'还要看地址']]]));
+    case 'qosmap':return chart('跟着同一份语音包','入口 DSCP 为 46，映射策略由网络选择',
+      steps(['DSCP','46'],['UP',String([0,5,6][i]),'blue'],['队列',['BE','VI','VO'][i]])+
+      strip([['入队',['BE','BK','VI','VO'].map((name,j)=>[[0,2,3][i]===j?'↓ '+name:name,[0,2,3][i]===j?'blue':'idle'])]]));
+    case 'txop':{
+      const n=m.stats[2][1],budget=m.stats[0][1];
+      return chart('一次完整交换占 370 μs','教学预算 · 数据 300，间隔 16，确认 38，下一间隔 16',
+        '<div class="burst-track">'+Array.from({length:n},()=>'<span style="flex:370"><b>数据</b><i></i><em></em><i></i></span>').join('')+
+        '<div style="flex:'+(budget-n*370)+'"></div></div><small>绿为数据，白为间隔，蓝为 ACK，灰为剩余。每行总长为本次预算。</small>'+
+        strip([['用时',[n+' × 370 μs',['余 '+(budget-370*n)+' μs','idle']]]]));
+    }
+    case 'ulpower':return chart('同一目标 −60 dBm','发射上限 18 dBm · 每行从左往右读',
+      strip([['手机',['发射 dBm','损耗 dB','到达 dBm']],...Array.from('甲乙丙',(name,j)=>{
+        const [loss,tx,rx]=p.run(j,1).stats.map(x=>x[1]);
+        return [name,[tx,loss,rx].map((n,k)=>[n+(k===2&&rx< -60?' ↓':''),i!==j?'idle':k===2&&j===2?'orange':'blue'])];
+      })]),'本轮看'+ '甲乙丙'[i]+'。'+m.reason);
+    case 'addba':return chart('同一条业务的确认方式','示例从序号 10 开始，接收方可接受 32 帧窗口',
+      strip([['协商前',['10 → ACK','11 → ACK']],['会话',['请求 32',i?'同意':['拒绝','orange'],...(i===2?[['DELBA','orange']]:[])]],
+        ['范围',[i===1?'12 ～ 43 · 32 帧':'无块确认窗口']],['下一批',i===1?['12、13、14','块确认']:['12 → ACK','13 → ACK']]]));
+    case 'emlsr':return chart('只集中一套主收发资源','横向为事件顺序，恢复后才重新同时守听',
+      strip([['阶段',['等候','通知','切换','数据','恢复']],...[0,1].map(j=>['链路 '+j,i===2?Array(5).fill('听'):j===i?['听','收到','准备',['收','blue'],'听']:['听','听',['停','idle'],['停','idle'],'听']]),
+        ['主资源',i===2?['未集中']:['分散','选 '+i,'转 '+i,'用 '+i,'复位']]]));
+    case 'smps':return chart('同一轮四格','亮色表示接收链开启，最后两格有数据',
+      strip([['链 1',['开','开','开','开']],['链 2',[0,1,2,3].map(j=>!i||i===2&&j>=2?'开':['关','idle'])],
+        ['空间流',['·','·',i===1?'1 流':'2 流',i===1?'1 流':'2 流']]]),i===2?'先用握手唤起第二路，再收双流。前两格可以少开一路。':m.reason);
+    case 'wur':return chart('叫醒与接收分两步','低功耗接收机只认唤醒消息',
+      strip([['阶段',['监听','核对','启动','收件']],['低功耗',['听',['别人的','本机号','漏听'][i],['·','idle'],['·','idle']]],
+        ['主机',i===1?[['睡','idle'],['睡','idle'],['5 ms','orange'],'收数据']:Array(4).fill(['睡','idle'])]]));
+    case 'ehtdup':return chart('同一带宽的左右两半','左半受扰，斜纹区域未能解出',
+      spectrumCopies(i,1),i?'右半保留了同一份 A。这样做牺牲了传第二份新数据的机会。':'左半 A 丢失，只收到右半的 B。');
+    case 'stbc':return chart('只剩天线甲的路径','用实数 A = 1，B = 2 看两拍，省略信道归一化',
+      strip([['时刻',['第一拍','第二拍']],['天线甲',['A = 1',i?'−B = −2':'不发']],['天线乙',[['B = 2','idle'],[i?'A = 1':'不发','idle']]],
+        ['甲路收到',['1',i?'−2':'—']],['还原',['A = 1',i?'B = −(−2)':['缺 B','orange']]]]),
+      i?'第二拍从甲路收到 −2，取反找回 B。复数符号还要按规则取共轭。':'乙路听不见，第一拍仅剩 A，没有第二拍就无法补 B。');
+    case 'fils':return chart('从已发现目标开始','示例常规 50 ms，快速 20 ms，失败后重来多花 10 ms',
+      strip([['资料',[['无可用资料','资料有效','尝试失败'][i]]],['认证',i===1?['快速认证']:i===2?[['尝试失败','orange'],'常规认证']:['常规认证']],
+        ['关联',i===1?['关联时确认']:['关联','另行确认']]]));
+    }
+  }};
+}
+function spectrumCopies(dup,mask){
+  const copy=dup?'A':'B';
+  return '<div class="dup-bands">'+['A',copy].map((label,j)=>
+    '<div class="'+(mask>j?'blocked':'')+'"><b>'+label+'</b><span>'+(mask>j?'受扰 ×':'可解码 ✓')+'</span></div>').join('')+'</div>';
 }

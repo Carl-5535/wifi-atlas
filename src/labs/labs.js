@@ -394,8 +394,11 @@ function modulationLab(id) {
   if (id.startsWith('qam')) {
     const sizes=[64,256,1024,4096], start=sizes.indexOf(Number(id.slice(3)));
     const n=sizes[pick('qam',start)];
-    return experiment('同样偏一点，哪种星座先认错？',choices('qam','下方选点与比特',sizes.map(v=>v+'-QAM'),start),
-      cornerComparison(sizes,n)+`<div class="demo-view">${demoView('qam',n)}</div>`,
+    const picker='<div class="demo-view">'+demoView('qam',n)+'</div>';
+    const rotation=cornerComparison(sizes,n),mapping=id==='qam64';
+    return experiment(mapping?'移动一个点，横纵编码怎样变？':'同样偏一点，哪种星座先认错？',choices('qam','选点与比特',sizes.map(v=>v+'-QAM'),start),
+      mapping?picker+'<details class="lab-derivation rotation-details"><summary>比较四档星座的旋转偏差</summary>'+rotation+'</details>':
+        rotation+'<details class="lab-derivation iq-picker"><summary>在 '+n+' 个点中选一个，读出横纵编码</summary>'+picker+'</details>',
       `每个点代表一种幅度和相位组合。${Math.log2(n)} 个比特可表示 ${n} 种状态。相同平均功率下，阶数越高，相邻点越难区分。${toRate('mcs','查看 '+n+'-QAM 的 MCS 档位',{gen:n===4096?7:6,mcs:mcsTable.findIndex(row=>row.bits===Math.log2(n))})}`);
   }
   if(id==='dsss')return spreadExperiment();

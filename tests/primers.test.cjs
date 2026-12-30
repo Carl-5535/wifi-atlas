@@ -6,7 +6,7 @@ const {readScripts,lessonFiles}=require('./site-files.cjs');
 const source=readScripts('frames/frames','site/icons','content/data',...lessonFiles,'content/topics','labs/labs','labs/rate',
   'labs/aggregation','labs/throughput','labs/multiuser','labs/beacon','content/observations','cases/case-models',
   'content/scenarios','pages/explore','pages/catalog','pages/primer','content/primers','pages/search');
-const api=runInNewContext(source+'\n({features,comparisonMatch,wakeSchedule,neighborSearch,dfsPlans,dfsLab,beaconView,primers,courseOrder,primerView,primerScene,comparisonFor,topicComparisons,studyPaths,pathSteps,scenarioIds,pathLink,searchIndex,searchMatches,searchText,readCatalog,catalogHash})',
+const api=runInNewContext(source+'\n({timTimeline,features,comparisonMatch,wakeSchedule,neighborSearch,dfsPlans,dfsLab,beaconView,primers,courseOrder,primerView,primerScene,comparisonFor,topicComparisons,studyPaths,pathSteps,scenarioIds,pathLink,searchIndex,searchMatches,searchText,readCatalog,catalogHash})',
   {document:{addEventListener(){}},trailKeywords:{},labState:Object.freeze({})});
 const {primers,courseOrder,primerView,primerScene,comparisonFor,topicComparisons,studyPaths,pathSteps,scenarioIds,pathLink}=api;
 
@@ -15,7 +15,7 @@ test('首屏先展示题目要求观察的条件，收发步骤独立',()=>{
     rsn:/缺少共同/,wpa2:/停在握手/,wpa3:/关联前/,fourway:/等 M4/,roam:/从 A 切到 B/,
     mlo:/改走 6 GHz/,trigger:/不发/,obss:/通过门限.*仍要等/,tsf:/204.8/,csa:/换到 44/,
     ft:/60 ms/,pmf:/无法满足/,dpp:/只认出设备/,edca:/下载先/,color:/同色/,uora:/0 台/,
-    bsr:/已知 3 份/,sounding:/再探测/,beam:/幅度 0/,preamble:/没找到/,tidmap:/等待/,reorder:/已交 2/
+    bsr:/已知 1500 B/,sounding:/再探测/,beam:/幅度 0/,preamble:/没找到/,tidmap:/等待/,reorder:/已交 2/
   })){
     const p=primers[id],scene=p.show(p.start);
     assert.match(scene.result,pattern,id);
@@ -302,4 +302,26 @@ test('spoken questions suggest scenarios while exact technical terms still win',
     assert.equal(hits(term)[0],'#features/'+id,term);
   }
   assert.equal(hits('XYZ无关问题').length,0);
+});
+
+test('六次信标中，单播取件和组播 DTIM 各走自己的时钟',()=>{
+  for(const period of [2,3])for(let arrival=1;arrival<=4;arrival++)for(let wake=1;wake<=6;wake++)for(let i=0;i<3;i++){
+    const x=api.timTimeline(i,{period,arrival,wake});
+    assert.deepEqual([...x.counts],period===3?[2,1,0,2,1,0]:[1,0,1,0,1,0]);
+    assert.equal(x.group,i===0?0:x.counts.findIndex((v,j)=>!v&&j+1>=arrival)+1);
+    assert.equal(x.unicast,i===1?0:Math.max(arrival,wake));
+    assert.equal((primerScene(x).match(/>收</g)||[]).length,i===2?2:1);
+  }
+});
+test('四档 QAM 区分两轴编码、位数、同等偏移和角点越界',()=>{
+  const html=(n,i)=>primerScene(primers['qam'+n].show(i));
+  assert.match(html(64,0),/I 横轴 001[\s\S]*Q 纵轴 111/);
+  assert.match(html(64,1),/I 横轴 101[\s\S]*Q 纵轴 111/);
+  assert.match(html(256,1),/6 位增到 8 位/);
+  for(const n of [1024,4096]){
+    assert.match(html(n,0),/仍在原格/);
+    assert.match(html(n,1),/越过分界/);
+  }
+  assert.match(html(4096,2),/越过分界/);
+  assert.notEqual(html(4096,1).match(/ L[0-9.]+ [0-9.]+/)[0],html(4096,2).match(/ L[0-9.]+ [0-9.]+/)[0]);
 });

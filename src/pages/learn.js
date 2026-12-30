@@ -31,7 +31,9 @@ function catalog(section) {
       <p>${section?section[3]:'按主题或代际选一项技术，先看它解决什么问题。'}</p>
       <button class="btn secondary" data-action="search">${icon('search',18)}搜索技术</button>
     </div>
+    ${!section&&!state.gen&&!state.explicit?shelfView():''}
     ${catalogHeader(state)}
+    ${!section&&!state.gen?'<nav class="catalog-jump" aria-label="主题定位"><select aria-label="跳到主题"></select><button data-fold-all>全部收起</button></nav>':''}
     <p class="no-results" hidden>当前分类没有 Beacon 对照。切换到「全部」可查看其他演示。</p>
     ${state.gen?generationCards(state.gen):(section?[section]:syllabus).map(([key,name,symbol,description,ids])=>`<section class="topic-group">
       ${section?'':`<header><a href="#features/group/${key}">${icon(symbol,21)}<h2>${name}</h2>${icon('external',15)}</a><span>${description}</span></header>`}
@@ -53,7 +55,7 @@ function lessonNavigation(id) {
   };
   return `<footer class="lesson-nav">${link(-1)}${link(1)}</footer>`;
 }
-function lesson(id,linked) {
+function lesson(id,linked,sample) {
   const [name,title,,body,example]=features[id];
   const [key,group,,,ids]=chapters[id];
   const path=studyPaths[currentPath];
@@ -64,7 +66,7 @@ function lesson(id,linked) {
   const hasPacket=packetExamples[id]||extraLessons[id]?.wire||['fd','upr','csma'].includes(id);
   return `<article class="lesson interactive-lesson" data-lesson="${id}">
     <div class="crumbs">${catalogReturn()}${catalogOrigin.split('/').slice(0,3).join('/')==='#features/group/'+key?'':` / <a href="#features/group/${key}">${group}</a>`}
-      <span>${starter?pad(starter.index+1)+' / '+pad(starter.stage.topics.length):(path?'路径 ':'')+pad(sequence.indexOf(id)+1)+' / '+pad(sequence.length)}</span></div>
+      <span>${starter?pad(starter.index+1)+' / '+pad(starter.stage.topics.length):(path?'路径 ':'')+pad(sequence.indexOf(id)+1)+' / '+pad(sequence.length)}</span>${starButton(id)}</div>
     <header class="lesson-heading"><div class="lesson-title">${icon(id,38)}<h1>${name}<span>${title}</span></h1></div><p>${primers[id].intro}</p></header>
     ${['uhr','mapc'].includes(id)?`<div class="draft-notice">Wi-Fi 8 · P802.11bn 草案示意 · ${draftSource}</div>`:''}
     <nav class="reading-bar" aria-label="本页定位">
@@ -73,7 +75,7 @@ function lesson(id,linked) {
       ${hasPacket?'<button data-readpart="packet">报文解析</button>':''}
       <button data-readpart="top" aria-label="回到顶部" title="回到顶部">↑</button>
     </nav>
-    ${primerView(id)}
+    ${primerView(id,sample)}
     <details class="lesson-level experiment-level" ${linked?'open':''}>
       <summary>${icon('tune',19)}参数实验<small>独立设置与演示</small>${icon('down',18)}</summary>
       <p class="level-intro">${body}</p>
@@ -82,6 +84,9 @@ function lesson(id,linked) {
       ${radioLinks(id)}
       ${rateLinks(id)}
       ${aggregationLinks(id)}
+      ${['ofdm','ofdma','mu','rts','qam64','qam256','qam1024','qam4096'].includes(id)?`<nav class="lab-nav" aria-label="实验内定位">
+        <button data-lab-section="controls">调参数</button><button data-lab-section="diagram">看图</button><button data-lab-section="result">看结果</button>
+      </nav>`:''}
       <section class="lab" aria-label="交互演示">${labFor(id)}</section>
       ${radioModel(id)}
       ${radioLessons[id]?`<section class="radio-panel">${radioLessons[id].detail()}</section>`:''}
@@ -153,6 +158,18 @@ function prepareProcess(root){
   };
   section.addEventListener('toggle',load);
 }
+// A shortcut opens the characteristic frame. Process playback always starts
+// at step 01, and an explicit reader selection takes priority over this map.
+const packetFocus={
+  fd:'control',upr:'da',ft:'ft',wpa3:'saeGroup',wpa2:'info',dot1x:'code',owe:'group',
+  pspoll:'aid',uapsd:'qos',tidmap:'tid6',emlsr:'links',csa:'ecsa',band6:'primary'
+};
+function packetStep(id,state){
+  const {steps}=trailModel(id,state);
+  const preferred=steps.findIndex(s=>s.frame&&s.key===packetFocus[id]&&
+    (id!=='uapsd'||s.label==='触发'));
+  return preferred>=0?preferred:steps.findIndex(s=>s.frame);
+}
 function jumpLesson(root,part){
   root.pendingPacket=false;
   if(part==='top'){
@@ -166,17 +183,18 @@ function jumpLesson(root,part){
     if(target.querySelector('[data-process] > [role=status],[data-process] > [role=alert]'))root.pendingPacket=true;
     else{
       const trail=target.querySelector('.protocol-trail');
-      if(trail&&!trail.querySelector('[data-trail-inspect]')){
+      if(trail){
         const id=root.dataset.lesson;
-        const hasFrame=step=>step.frame;
-        let first=trailModel(id,root.trail).steps.findIndex(hasFrame);
+        let first=packetStep(id,root.trail);
         if(first<0){
           const example=[...trail.querySelectorAll('[data-trail-mode]')].find(b=>
-            trailModel(id,{mode:Number(b.dataset.trailMode)}).steps.some(hasFrame));
+            packetStep(id,{mode:Number(b.dataset.trailMode)})>=0);
           example?.click();
-          first=trailModel(id,root.trail).steps.findIndex(hasFrame);
+          first=packetStep(id,root.trail);
         }
-        trail.querySelector('.trail-route [data-trail-step="'+first+'"]')?.click();
+        const selected=root.trail?.index!=null||root.trail?.inspect;
+        if(!selected||!trail.querySelector('[data-trail-inspect]'))
+          trail.querySelector('.trail-route [data-trail-step="'+first+'"][aria-pressed=false]')?.click();
       }
       trail?.querySelector('[data-trail-inspect][aria-expanded=false]')?.click();
       const reader=target.querySelector('.trail-reader,.discovery-reader,.extra-wire,.sample-wire,.wire-inspector');
@@ -192,18 +210,21 @@ function jumpLesson(root,part){
   window.scrollBy(0,target.getBoundingClientRect().top-root.querySelector('.reading-bar').offsetHeight-10);
 }
 function featuresPage() {
-  const [,route,key]=location.hash.split('/');
+  const [,route,rawKey]=location.hash.split('/');
   const id=route==='802.11mc'?'ftm':Object.hasOwn(chapters,route)?route:null;
+  const sample=id?lessonExample(id,catalogOrigin):null,key=rawKey||sample?.labKey;
   const section=id?chapters[id]:route==='group'?syllabus.find(t=>t[0]===key):null;
   labState=extraLessons[id]?lessonSettings(extraLessons[id],key):id==='rts'?rtsState(key):id==='csma'?csmaState(key):Object.hasOwn(rateLessons,id)?rateState(id,key):isAggregation(id)?aggregationState(key,id):{};
   document.title=(id?features[id].slice(0,2).join(' '):section?.[1]||'技术图谱')+' · Wi-Fi 演进图鉴';
-  app.innerHTML=`<div class="wrap learn-wrap">${directory(section?.[0],id)}${id?lesson(id,Boolean(key)&&currentPath<0):catalog(section)}</div>`;
+  app.innerHTML=`<div class="wrap learn-wrap">${directory(section?.[0],id)}${id?lesson(id,Boolean(rawKey)&&currentPath<0,sample):catalog(section)}</div>`;
   if (!id) filterCatalog(readCatalog(location.hash));
   if (Object.hasOwn(rateLessons,id)) syncRateLinks(id);
   if (isAggregation(id)) syncAggregationLinks(id);
   if (id==='csma'||id==='rts') mountCsma();
   if (id==='ofdm') paintOfdm(app.querySelector('.lab'),false);
   if (id) {
+    rememberLesson(id);
+    app.querySelector('.lesson').sample=sample;
     const label=app.querySelector('.lab-head h2')?.textContent;
     if (label) app.querySelector('.experiment-level summary small').textContent=label;
     mountStudio(app.querySelector('.lesson'));
@@ -233,14 +254,28 @@ window.addEventListener('resize',()=>{
   const feedback=document.querySelector('.brief-feedback[data-width]');
   if(feedback&&feedback.getBoundingClientRect().width!==Number(feedback.dataset.width)){
     feedback.style.removeProperty('min-height');
+    feedback.closest('.brief-live').style.minHeight='';
     delete feedback.dataset.width;
   }
+});
+document.addEventListener('change',event=>{
+  const root=event.target.closest('[data-tim]')?.closest('.lesson');
+  if(root)changePrimer(root,root.querySelector('[data-brief][aria-pressed=true]'));
 });
 document.addEventListener('click',event=>{
   const button=event.target.closest('.lesson button');
   if (!button) return;
   const root=button.closest('.lesson'), id=root.dataset.lesson, d=button.dataset;
   if ('term' in d)return;
+  if (d.labSection){
+    const section={controls:'.lab',diagram:'.lab .corner-grid,.lab .demo-view,.lab .drawing:not(.standard-board)',result:'.lab .of-result,.lab .multi-summary,.lab .rts-compare,.lab .conclusion'};
+    const target=root.querySelector(section[d.labSection]);
+    if(!target)return;
+    target.tabIndex=-1;
+    target.focus({preventScroll:true});
+    window.scrollBy(0,target.getBoundingClientRect().top-root.querySelector('.reading-bar').offsetHeight-button.parentElement.offsetHeight-10);
+    return;
+  }
   if (d.readpart)return jumpLesson(root,d.readpart);
   if ('briefCompare' in d) return showComparison(id);
   if ('brief' in d) return changePrimer(root,button);

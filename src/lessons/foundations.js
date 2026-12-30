@@ -179,7 +179,10 @@ conceptLessons.obss.introScene=function(i){
     return [label,[[pass?'通过':'等待',pass?'pass':'lost'],[pass?'可竞争':'等待',pass?'pass':'silent'],['仍等待','lost']]];
   });
   return scene('邻居信号固定为 −76 dBm','先比较门限，再看本网络有没有预约',
-    scenarioTable(i,'比较门限与本网络预约的影响',['门限','功率判断','无预约','预约未到期'],rows,'slot-map'),
+    scenarioTable(i,'比较门限与本网络预约的影响',['门限','功率判断','无预约','预约未到期'],rows,'slot-map')+
+      strip([['无预约时',i?['AP 可竞争',['手机仍要解码','orange']]:['AP 先等','不并发']],
+        ['手机端',i?['信干比 9 dB',['低于 12 · 失败','orange']]:['等邻居发完再收']]])+
+      '<small>另看无预约的例子。假设其他限制已满足，手机收到目标 −55、干扰 −64 dBm，需相差至少 12 dB。</small>',
     i?'通过门限，有预约仍要等':'邻居信号达到门限，需要等',
     ['−76 比 −82 强，第一关就要等。','−76 比 −72 弱，但本网络的预约计时还没结束，不能抢发。','调到 −67 也不能跳过预约。即便没有预约，还要满足发射功率等限制，再参加竞争。'][i]);
 };
@@ -224,7 +227,8 @@ conceptLessons.trigger.introScene=function(i){
       [block==='右块'?'发':'—',block==='右块'?'pass':'silent'],[block,j===2?'lost':'signal']]];
   });
   return scene('同一份通知，只点名 3 和 4','选择本机编号，看哪一行属于自己',
-    scenarioTable(i,'被指派与未被指派的三台手机',['手机','左块','右块','本轮安排'],rows,'slot-map'),
+    scenarioTable(i,'被指派与未被指派的三台手机',['手机','左块','右块','本轮安排'],rows,'slot-map')+
+      strip([['编号',['甲 · 3','乙 · 4','丙 · 5']],['待发 B',[1200,600,300]]]),
     this.options[i]+' 号'+(i===2?'未获指派，本轮不发':'只能用'+this.run(i,this.setting).stats[2][1]),['3 号只分到左块，右块留给 4 号。','4 号只能按指派使用右块，不能自行换到左块。','5 号也听到通知，但名单里没有它。本轮没有随机接入块，不能自行挑一块发。'][i]);
 };
 concept('sounding','Sounding','信道探测','Channel Sounding','steering he',

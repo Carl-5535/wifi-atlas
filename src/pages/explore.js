@@ -1,6 +1,6 @@
 // Overview pages use the same topic IDs and generation data as the lessons.
 function pathLink(i,id) {
-  return scenarioIds[i]==='slow'&&['phy','throughput','ampdu'].includes(id)?({phy:'#features/phy/6-80-11-2-0.8/512-8-4-100-2',throughput:'#features/throughput/512-8-4-100-2',ampdu:'#features/ampdu/512-8-4-100-2'})[id]:'#features/'+id;
+  return scenarioIds[i]==='slow'&&['phy','throughput','ampdu'].includes(id)?({phy:'#features/phy/6-80-11-2-0.8/512-8-0-100-2',throughput:'#features/throughput/512-8-0-100-2',ampdu:'#features/ampdu/512-8-0-100-2'})[id]:'#features/'+id;
 }
 function pathCards(i,ids){
   return '<div class="path-links">'+ids.map((id,j)=>
@@ -120,7 +120,7 @@ function studyFigure(key,i,order){
     return `<div class="study-row"><b>${gen}${name}</b><div>${parts.map(([n,text,tone])=>
       `<span class="${tone||'ok'}" style="width:${100*n/max}%">${text}</span>`).join('')}</div><strong>${result}</strong></div>`;
   });
-  return lanes.join('')+`<p class="study-copy">${copy}</p><small>${note}</small>`;
+  return branchScene(key,i,rows)+lanes.join('')+`<p class="study-copy">${copy}</p><small>${note}</small>`;
 }
 function studyView(key,reverse=false){
   if(!studyChoices[key])return '';
@@ -131,6 +131,7 @@ function studyView(key,reverse=false){
     <header><h3>${question}</h3><span>教学示例</span></header>
     <div class="explore-picks">${options.map((option,j)=>`<button data-setting="${j}" aria-pressed="${index===j}">${option}</button>`).join('')}</div>
     <div class="study-figure" aria-live="polite">${studyFigure(key,index,order)}</div>
+    ${commonStudy(key,order)}
   </section>`;
 }
 function compareStudy(pair){
@@ -214,3 +215,112 @@ document.addEventListener('click',e=>{
     else app.querySelector('.compare-page').classList.toggle('differences',pressed);
   }
 });
+
+// Hold the traffic model constant across both sides. The preset above is independent.
+const commonFields=[
+  ['streams','终端能力',['1×1','2×2','4×4'],1],
+  ['band','申请带宽',['20 MHz','40 MHz','80 MHz','160 MHz','320 MHz'],2],
+  ['signal','信号条件',['良好','一般','较差'],0],
+  ['users','活跃终端',['1 台','4 台','8 台','16 台'],0],
+  ['traffic','每台业务',['大文件','小消息','实时语音'],0],
+  ['busy','信道占用',['空闲','一般','拥挤'],0]
+];
+function generationEstimate(id,{streams=1,band=2,signal=0,users=0,traffic=0,busy=0,high=false}={}){
+  const nss=[1,2,4][streams],requested=20*2**band;
+  const bw=Math.min(requested,{n:40,ac:160,ax:160,axe:160,be:320,bn:320}[id]);
+  const modern=id!=='n'&&id!=='ac';
+  const best=id==='n'?7:id==='ac'?(bw===20?8:9):high&&(id==='be'||id==='bn')?13:11;
+  const mcs=[best,5,1][signal],{bits,num,den,mod}=mcsTable[mcs];
+  const rate=modern?phyRate({bw,mcs,nss,gi:0.8}).mbps:
+    ({20:52,40:108,80:234,160:468}[bw]*bits*num*nss/den/4);
+  const count=[1,4,8,16][users],bytes=[12000,300,160][traffic],occupied=[0,0.3,0.7][busy];
+  const turn=bytes*8/rate+150,round=turn*count/(1-occupied);
+  return {nss,bw,requested,mod,num,den,rate,bytes,occupied,round,goodput:bytes*8/round};
+}
+function commonResult(key,order,settings){
+  const pair=key.split('-'),items=order.map(j=>generationEstimate(pair[j],settings));
+  const max=Math.max(...items.map(x=>x.goodput)),sample=items[0];
+  const rows=items.map((x,k)=>{
+    const id=pair[order[k]];
+    return '<article><b>'+byId(id).name+(id==='bn'?' · 沿用 7 作参照':'')+'</b><span>'+
+      x.bw+' MHz'+(x.bw<x.requested?'（受限）':'')+' · '+x.nss+' 流 · '+x.mod+' '+x.num+'/'+x.den+
+      '</span><span>连接速率 '+rateNumber(x.rate)+' Mbps · 一轮 '+(x.round/1000).toFixed(2)+' ms</span>'+
+      '<div><i style="width:'+100*x.goodput/max+'%"></i></div><strong>每台 '+x.goodput.toFixed(2)+' Mbps</strong></article>';
+  }).join('');
+  const equal=items[0].rate===items[1].rate;
+  const hint=key==='be-bn'?'两侧使用同一套 Wi-Fi 7 速率参数。Wi-Fi 8 草案不作速率预测，尾部等待见上方示例。':
+    key==='ax-axe'?'6E 增加可用频段。同样宽度和占用下，单链路速率相同。':
+    equal?'两侧在这些条件下速率相同。':'比较两侧实际用上的带宽和调制。小包用来传数据的时间短，固定开销占比更大。';
+  return '<div class="common-bars">'+rows+'</div><p>'+hint+'</p><small>教学估算 · 每台轮流发 '+sample.bytes+
+    ' B，每次另花 150 μs，信道有 '+Math.round(100*sample.occupied)+'% 时间被占用。每台吞吐量 = 一份数据的比特数 ÷ 全员一轮时间。按持续有数据计算，语音只模拟包长。假设都能用所选流数，信号档位指定调制和编码，保护间隔 0.8 μs。忽略重传、多用户调度和多链路。</small>';
+}
+let lastCommon={};
+function commonStudy(key,order){
+  if(!key.includes('-'))return '';
+  const settings=history.state?.view?.common??history.state?.common??lastCommon;
+  const selects=commonFields.map(([name,title,options,initial])=>'<label>'+title+'<select data-common="'+name+'">'+
+    options.map((label,j)=>'<option value="'+j+'"'+((settings[name]??initial)===j?' selected':'')+'>'+label+'</option>').join('')+'</select></label>').join('');
+  const high=key.includes('be')?'<label><input type="checkbox" data-common="high"'+(settings.high?' checked':'')+'> 良好信号下允许 Wi-Fi 7 用 4096-QAM</label>':'';
+  return '<details class="common-study"'+(settings.open?' open':'')+'><summary>同条件试算 · 换成你的终端和业务</summary>'+
+    '<p>两侧同时改，观察每台分到多少。试算独立于上方示例。</p><div class="common-controls">'+selects+'</div>'+high+
+    '<div class="common-result" aria-live="polite">'+commonResult(key,order,settings)+'</div></details>';
+}
+document.addEventListener('change',e=>{
+  if(!e.target.matches('[data-common]'))return;
+  const host=e.target.closest('.study-demo'),common={open:true};
+  host.querySelectorAll('[data-common]').forEach(el=>common[el.dataset.common]=el.type==='checkbox'?el.checked:Number(el.value));
+  lastCommon=common;
+  host.querySelector('.common-result').innerHTML=commonResult(host.dataset.study,host.dataset.reverse==='true'?[1,0]:[0,1],common);
+  const view=history.state?.view;
+  history.replaceState({...history.state,common,view:view?{...view,common}:view},'');
+});
+function branchScene(key,i,rows){
+  if(key.includes('-'))return '';
+  const ink='#186f62',loss='#ae482c',pale='#cedbd6';
+  const line=(d,color=ink,width=3,dash='')=>'<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" stroke-dasharray="'+dash+'"/>';
+  const label=(x,y,s,color='#233d39')=>'<text x="'+x+'" y="'+y+'" fill="'+color+'" text-anchor="middle">'+s+'</text>';
+  const node=(x,y,color=ink,r=7)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+color+'"/>';
+  let art,legend;
+  if(key==='home'){
+    const x=i?288:122,relay=i>=2;
+    legend=['近处直连','直达路径被墙挡住','沿走廊分两跳转发','两人共用一条无线回程'][i];
+    art=line('M12 12H348V140H12Z M180 62V140 M12 62H74 M135 62H231 M298 62H348',pale,5)+
+      label(62,39,'走廊')+label(54,131,'客厅 AP')+label(311,131,'卧室')+
+      (relay?line('M54 99L180 30L288 99')+node(180,30)+label(128,25,'回程')+label(235,26,'Mesh')+
+      (i===3?line('M180 30L235 104',ink,2,'4 4')+node(235,104)+label(235,130,'乙'):''):
+      line('M54 99H'+x,i?loss:ink,3,i?'5 5':'')+(i?label(180,104,'✕',loss):''))+
+      node(54,99)+node(x,99,i===1?loss:ink)+label(x,87,'甲');
+  }else if(key==='iot'){
+    const slots=rows[0][1];
+    let energy=6,points='M34 38',marks='';
+    slots.forEach(([,name],j)=>{
+      const x=34+(j+1)*37;
+      if(name!=='休')energy--;
+      const y=122-energy*14;
+      points+=' H'+x+' V'+y;
+      marks+=node(x,y,name==='重'?loss:name==='休'?pale:ink,4)+label(x,144,j+1);
+    });
+    legend='8 格后剩 '+energy+' / 6 份电量，重发 '+slots.filter(([,n])=>n==='重').length+' 次';
+    art=label(98,22,'剩余电量（示意）')+label(16,43,6)+label(16,128,0)+
+      line('M34 32V122H340',pale,2)+line(points)+marks+label(285,22,'每发一次扣 1');
+  }else if(key==='mmwave'){
+    const x=i?180:118,y=i?94:48;
+    legend=['波束直达','行人走进直达路径','改向墙面，绕开行人'][i];
+    art=line('M58 17H302',pale,7)+label(273,39,'墙面')+
+      line('M34 96H326',i?pale:ink,3,'4 4')+
+      line(i===2?'M34 96L180 17L326 96':i?'M34 96H164':'M34 96H326',i===1?loss:ink,5)+
+      node(34,96)+node(326,96,i===1?loss:ink)+label(35,135,'发射端')+label(324,135,'接收端')+
+      node(x,y-20,loss,9)+line('M'+x+' '+(y-6)+'v18m-10 16l10 -16l10 16m-20 -24h20',loss,6);
+  }else{
+    const deadline=rows[0][1][0][0],finish=rows[1][1].reduce((sum,[n])=>sum+n,0);
+    const pos=108+144*finish/deadline;
+    legend=finish+' ms 时相对移动 '+(finish*2/deadline).toFixed(1)+' m，'+(finish>deadline?'已离开范围':'仍在范围内');
+    const car=(x,y,c)=>'<rect x="'+(x-20)+'" y="'+(y-12)+'" width="40" height="24" rx="7" fill="'+c+'"/>'+line('M'+(x-9)+' '+y+'h18','#fff',6);
+    art='<rect x="108" y="34" width="144" height="90" fill="#dbece6"/>'+label(180,22,'相对可通信范围 2 m')+
+      line('M14 79H346',pale,2,'6 4')+line('M252 33V128',loss,2,'4 4')+
+      label(52,60,'甲作参照')+car(180,55,ink)+label(48,108,'乙 →')+
+      line('M108 103H'+pos,ink,3)+node(108,103)+car(pos,103,finish>deadline?loss:ink)+
+      label(108,144,'进入')+label(252,144,deadline+' ms 截止',loss);
+  }
+  return '<figure class="branch-visual"><svg role="img" aria-label="'+legend+'" viewBox="0 0 360 154">'+art+'</svg><figcaption>'+legend+'</figcaption></figure>';
+}

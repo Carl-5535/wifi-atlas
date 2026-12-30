@@ -398,3 +398,9 @@
   .reading-bar button{flex:auto;padding:4px 1px;font-size:clamp(11px,3.4vw,14px)}
   .reading-bar button:last-child{flex:none;min-width:30px}
 }
+.lab-nav{display:none}
+@media(max-width:930px){
+  .lab-nav{display:flex;position:sticky;top:50px;z-index:4;background:#edf4f0;border-bottom:1px solid var(--line)}
+  .lab-nav button{flex:1;padding:8px;color:#146e60;font-size:14px;min-height:39px}
+  .lab-nav+.lab :is(button,input,summary){scroll-margin-top:102px}
+}

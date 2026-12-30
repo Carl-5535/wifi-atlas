@@ -4,11 +4,11 @@ const {runInNewContext}=require('node:vm');
 const {readScripts,lessonFiles}=require('./site-files.cjs');
 const source=readScripts('site/icons','content/data',...lessonFiles,'content/topics','labs/labs',
   'labs/multiuser','labs/beacon','labs/rate','labs/aggregation','labs/throughput','frames/frames','cases/case-models','pages/primer','pages/stories','pages/journeys','content/scenarios','pages/explore','pages/catalog','pages/paths','content/observations','content/primers','pages/search');
-const {storyDefs,storyDrafts,storyState,storyHash,storyBody,storyReturn,storySearch,storyResearch,
-  topicGroups,studyModel,studyChoices,searchConcepts,phyRate,starterStages,starterGuide,studySource,
+const {lessonExample,scenarioGraphic,storyDefs,storyDrafts,storyState,storyHash,storyBody,storyReturn,storySearch,storyResearch,
+  topicGroups,generationEstimate,branchScene,studyModel,studyChoices,searchConcepts,phyRate,starterStages,starterGuide,studySource,
   syllabus,courseOrder,searchMatches,searchIndex,scenarios,pathsForStory,pathStories,readingOrder,scenarioHash,journeyGroups,pathCategories,studyPaths,scenarioIds,conceptLessons,features,mechanismLessons,throughputModel,aggregationState}=runInNewContext(source+`
-  ({storyDefs,storyDrafts,storyState,storyHash,storyBody,storyReturn,storySearch,storyResearch,
-    topicGroups,studyModel,studyChoices,searchConcepts,phyRate,starterStages,starterGuide,studySource,
+  ({lessonExample,scenarioGraphic,storyDefs,storyDrafts,storyState,storyHash,storyBody,storyReturn,storySearch,storyResearch,
+    topicGroups,generationEstimate,branchScene,studyModel,studyChoices,searchConcepts,phyRate,starterStages,starterGuide,studySource,
     syllabus,courseOrder,searchMatches,searchIndex,scenarios,pathsForStory,pathStories,readingOrder,scenarioHash,journeyGroups,pathCategories,studyPaths,scenarioIds,conceptLessons,features,mechanismLessons,throughputModel,aggregationState})`,
   {trailKeywords:{},document:{addEventListener(){}},pad:n=>String(n).padStart(2,'0')});
 
@@ -23,7 +23,7 @@ test('每条专题分支都可定位，步骤链接对应独立技术，非法�
     for(const choice of combinations){
       branches++;
       const {list,flow}=def.model(...choice);
-      if(def.id!=='connect'){
+      if(flow){
         const pictures=list.map((_,i)=>flow(i));
         for(const frame of pictures)assert.match(frame,/aria-current="step"/,def.id);
         assert.equal(new Set(pictures).size,list.length,def.id+' '+choice);
@@ -39,15 +39,15 @@ test('每条专题分支都可定位，步骤链接对应独立技术，非法�
       });
     }
   }
-  assert.equal(branches,365);
+  assert.equal(branches,404);
   assert.doesNotMatch(storyReturn('#stories/connect/"onclick='),/onclick/);
 });
-test('81 组上行参数的每轮交付量守恒，总耗时包含后续轮次',()=>{
-  for(const issue of [0,1,2])for(const load of [0,1,2])for(const other of [0,1,2])for(const capacity of [0,1,2]){
+test('108 组上行参数的每轮交付量守恒，总耗时包含后续轮次',()=>{
+  for(const issue of [0,1,2])for(const load of [0,1,2])for(const other of [0,1,2,3])for(const capacity of [0,1,2]){
     const {completion:c,delivered,total,bytes,b,size}=model('upload',issue,load,other,capacity);
     assert.equal(c.rounds[0].bytes,delivered);
     assert.equal(c.rounds.reduce((n,r)=>n+r.bytes,0),total);
-    assert.equal(c.rounds.length,Math.max(Math.ceil(bytes/(2*size)),Math.ceil(b/size)+Number(!!issue),Math.ceil([75,300,150][other]/size)));
+    assert.equal(c.rounds.length,Math.max(Math.ceil(bytes/(2*size)),Math.ceil(b/size)+Number(!!issue),Math.ceil([75,300,150,300][other]/size)));
     assert.ok(c.rounds.every(r=>r.duration>60&&r.duration<=160));
     assert.equal(c.rate,8*total/c.time);
   }
@@ -271,17 +271,17 @@ test('113 项技术的口语问法都保留准确目的地',()=>{
 test('78 个分支的第一帧设置和整轮结果都符合现象',()=>{
   // Independently check the observable outcome, even if the default choices change later.
   const expect={
-    packets:['4096 B','1024 B','暂存 5 份'],airtime:['语音在','碰撞','RTS → CTS'],
+    packets:['4096 B','1024 B','5 ms 超时跳过 C'],airtime:['语音在','碰撞','两份数据在 AP'],
     users:['共用 3 格','共 2 轮','多等'],discovery:['未发现','停在四次握手','未发现'],
     roam:['100 ms','仍关联 A','缺口 19 ms'],sleep:['共醒 4 格','第 3 格收到','仍醒 8 格'],
     dense:['忙时更长','并发成功','需要重发'],slow:['占标称速率','114.7 Mbps','采用 24 Mbps'],
-    signal:['有效速率 12','退到一流','听不清手机'],security:['PSK','EAP','身份仍未核实'],
+    signal:['有效速率 12','退到一流','听不清手机'],security:['方式不匹配','EAP 未通过','没有共同入口'],
     links:['等 0 格','使用链路 0','等 3 格'],latency:['2 份迟到','下载在','缺口 19 ms'],
     coverage:['听不清手机',null,'占用 6 格'],overlapping:['重叠约 10 MHz','等邻居','240 MHz'],
     relay:['占用 6 格','占用 4 格','分别发四份'],errors:['恢复成功','1 路受扰','补发 1024 B'],
     wave:['多数表决',null,'误差 2 m'],join:['DPP 已交付配置','Passpoint 匹配','Direct'],
     missing6:['未发现目标','再等 60 TU','未见 M4'],offline:['已关联，停在','缺少最后确认','ACK 到达'],
-    full:['多等 12000','需要重发','采用 24 Mbps'],oneband:['只建立链路 0','使用链路 0','等 3 格'],
+    full:['多等 889','需要重发','采用 24 Mbps'],oneband:['只建立链路 0','使用链路 0','等 3 格'],
     narrow:['240 MHz','共用 5 格','检测到雷达'],late:['多等 1 格','第 6 格收到','共 5 格'],
     cast:['2 份迟到','下载在','送达 3 / 4 台'],antennas:['退到一流','调整权重','共用 3 格']
   };
@@ -397,4 +397,156 @@ test('新机制按阈值、会话状态和控制范围决策',()=>{
   assert.equal(read('owe',0,2),'未连接');
   assert.equal(read('gcr',2,2),3+' 台');
   assert.equal(read('wur',0,0),'睡眠');
+});
+
+test('损坏位置决定两种打包方式的补发和暂存，切换查看对象只改高亮',()=>{
+  for(const [d,n] of [5,4,0].entries()){
+    const tables=[0,1].map(m=>model('recover',m,d).figure.replace(/ aria-current="(true|false)"/g,''));
+    assert.equal(tables[0],tables[1]);
+    assert.ok(tables[0].includes(n+' 份'));
+  }
+});
+test('测距读数逐个出现，单点不能高亮缺失的读数',()=>{
+  for(const mode of [0,1,2]){
+    const a=model('locate',1,mode);
+    assert.equal(a.flow(1).split('<circle fill="none"').length-1,mode?2:1);
+    if(mode)assert.match(a.list[1].event,/两条距离/);
+    for(let i=0;i<4;i++)assert.doesNotMatch(a.flow(i),/aria-current="step">—/);
+  }
+});
+test('直接输入两项或常用问法能找到对应对照和问题',()=>{
+  const idx=searchIndex();
+  for(const q of ['FILS 和 UPR','FD UPR','TWT/R-TWT','WPA2 WPA3','OFDMA和MU-MIMO','TWT和R-TWT','A-MSDU和A-MPDU'])
+    assert.match(searchMatches(idx,q)[0]?.[3]||'',/data-search-compare/,q);
+  for(const [q,target] of Object.entries({'Wi-Fi 7 和 Wi-Fi 8':'compare/be,bn','四次握手失败':'features/fourway','切换AP':'paths/roam',
+    '人多就慢':'paths/full','双频不翻倍':'paths/links/2','企业认证失败':'paths/security/1','DTIM Count':'features/tim','BA':'features/blockack','5G搜不到':'features/band5','信号好但是慢':'paths/full','连接速率1201实际跑不到':'stories/speed',
+    'SSID和BSSID的区别':'features/bss','SNR和RSSI的区别':'features/autorate','手机为什么收不到消息':'paths/late'}))
+    assert.ok(searchMatches(idx,q)[0]?.[3].includes('#'+target),q);
+  assert.ok(!searchMatches(idx,'搜不到5G').some(row=>row[3].includes('#stories/find6')));
+  assert.ok(searchMatches(idx,'Basic Trigger')[0][3].includes('#features/trigger'));
+  assert.equal(searchConcepts.length,72);
+});
+test('78 条现象各有一张三步图，分支示例和技术页的首选条件匹配',()=>{
+  for(const [id,{branches}] of Object.entries(scenarios)){
+    const flows=new Set();
+    branches.forEach((branch,n)=>{
+      const html=scenarioGraphic(branch);
+      assert.equal(html.split('<li>').length,4,id);
+      assert.doesNotMatch(html,/undefined|<li><\/li>/);
+      flows.add(html);
+      for(const key of branch.topics.split(' ')){
+        const s=lessonExample(key,scenarioHash(id,n));
+        assert.ok(s.note&&s.choices[s.start],key);
+      }
+    });
+    assert.equal(flows.size,3,id);
+  }
+  const selected=(id,origin)=>{
+    const s=lessonExample(id,origin);
+    return s.show(s.start).result;
+  };
+  assert.match(selected('tim','#paths/late'),/单播/);
+  assert.match(selected('tim','#paths/late/2'),/组播/);
+  assert.match(selected('rsn','#paths/security'),/方式不匹配/);
+  assert.match(selected('owe','#paths/security/2'),/没有共同入口/);
+  assert.match(selected('reorder','#paths/packets/2'),/超时跳过 C/);
+  assert.match(selected('rnr','#paths/missing6'),/漏掉 9/);
+  assert.match(selected('ft','#stories/roam/1-2-3'),/8 ms/);
+  assert.match(selected('csma','#stories/upload'),/路由器/);
+  assert.equal(lessonExample('ft','#features'),undefined);
+  for(let p=0;p<3;p++)for(let m=0;m<4;m++){
+    const hash='#stories/rate/'+p+'-'+m+'-4';
+    assert.equal(selected('phy',hash),storyState(hash).model.list[4].event);
+  }
+  for(let a=0;a<3;a++)for(let b=0;b<3;b++){
+    const hash='#stories/speed/'+a+'-'+b+'-5';
+    assert.equal(selected('throughput',hash),storyState(hash).model.list[5].event);
+  }
+});
+test('场景的失败条件与恢复条件可在同一专题对照',()=>{
+  assert.match(model('send',4,0).result,/碰撞/);
+  assert.match(model('send',4,1).result,/首轮成功/);
+  assert.match(model('recover',0,3).result,/交付 0 份/);
+  assert.match(model('recover',1,3).result,/交付 7 份/);
+  assert.match(model('links',2,0).caption,/0.75/);
+  assert.match(model('antennas',2,2).flow(2),/1.41/);
+  assert.match(model('legacyair',3,0).result,/889/);
+  assert.match(model('legacyair',2,0).result,/12000/);
+  for(let m=0;m<6;m++){
+    assert.ok(model('security',m,2).list.at(-1).fail);
+    assert.doesNotMatch(model('security',m,2).result,/已经放行/);
+  }
+});
+test('十二个过程按步更新，去掉选中样式以后仍能看出状态变化',()=>{
+  for(const id of 'connect security find6 roam send upload downlink recover links mesh antennas reuse'.split(' ')){
+    const d=storyDefs.find(x=>x.id===id);
+    const choices=d.controls.reduce((rows,g)=>rows.flatMap(r=>g.slice(1).map((_,j)=>[...r,j])),[[]]);
+    for(const c of choices){
+      const m=d.model(...c);
+      const frames=m.list.map((_,i)=>m.flow(i).replace(/<[^>]+>/g,''));
+      assert.equal(new Set(frames).size,frames.length,id+' '+c);
+    }
+  }
+  assert.doesNotMatch(model('upload',2,1).flow(0),/损坏|[✓×]|dBm|收到/);
+  assert.doesNotMatch(model('security',1,0).flow(0),/M4|已启用/);
+  assert.doesNotMatch(model('recover',1,0).flow(1),/已交付|补齐后/);
+  assert.doesNotMatch(model('connect',1,1).flow(2),/关联请求|M1/);
+});
+test('上行两种方式完成同一批载荷，逐台完成时刻、补发和空置容量可核对',()=>{
+  const x=model('upload',0,2,1,1);
+  assert.equal(x.serialAll.time,290);
+  assert.equal(x.completion.time,480);
+  assert.deepEqual(Array.from(x.completion.done),[480,160,160]);
+  for(let issue=0;issue<3;issue++)for(let l=0;l<3;l++)for(let b=0;b<4;b++)for(let cap=0;cap<3;cap++){
+    const {completion:c,serialAll:s,total,size}=model('upload',issue,l,b,cap);
+    assert.equal(s.time,90+100*total/(4*size));
+    assert.equal(s.rate,8*total/s.time);
+    assert.equal(Math.max(...s.done),s.time);
+    assert.equal(Math.max(...c.done),c.time);
+    assert.equal(c.rounds.reduce((n,r)=>n+r.waste+r.bytes,0),c.rounds.reduce((n,r)=>n+(r.duration-60)*4*size/100,0));
+    assert.equal(c.rounds.at(-1).left.reduce((a,b)=>a+b),0);
+  }
+});
+
+test('五组同条件试算遵守带宽上限，区分标称速率和分到的有效吞吐量',()=>{
+  const calc=generationEstimate;
+  for(const [id,cap] of Object.entries({n:40,ac:160,ax:160,axe:160,be:320,bn:320})){
+    const x=calc(id),y=calc(id,{users:1,busy:2});
+    assert.equal(calc(id,{band:4}).bw,cap);
+    assert.equal(x.rate,y.rate);
+    assert.ok(Math.abs(y.goodput-x.goodput*0.3/4)<1e-8);
+    assert.ok(x.rate>x.goodput&&x.goodput>calc(id,{traffic:1}).goodput);
+    assert.equal(calc(id,{streams:0}).rate,x.rate/2);
+    assert.ok(x.rate>calc(id,{signal:2}).rate);
+  }
+  assert.equal(Math.round(calc('ax').rate),1201);
+  assert.deepEqual(calc('ax'),calc('axe'));
+  assert.deepEqual(calc('ax'),calc('be'));
+  assert.equal(Math.round(calc('be',{band:4,high:true}).rate),5765);
+  assert.deepEqual(calc('be',{band:4,high:true}),calc('bn',{band:4,high:true}));
+});
+test('户型、电池、波束和车辆位置与时间条使用相同条件',()=>{
+  const draw=(key,i)=>branchScene(key,i,studyModel(key,i)[0]);
+  assert.match(draw('home',3),/回程.*乙/);
+  assert.match(draw('iot',1),/剩 4 \/ 6/);
+  assert.match(draw('iot',2),/剩 2 \/ 6.*重发 2 次/);
+  assert.match(draw('mmwave',2),/L180 17L326 96/);
+  assert.match(draw('vehicle',1),/1.6 m.*仍在范围内/);
+  assert.match(draw('vehicle',2),/2.4 m.*已离开范围/);
+});
+
+test('上传专题到单项页沿用这三台手机的队列、授权、发射和确认结果',()=>{
+  for(let issue=0;issue<3;issue++)for(let c=0;c<3;c++){
+    const linked=(id,index)=>{
+      const sample=lessonExample(id,'#stories/upload/'+[issue,1,index,3,c].join('-'));
+      return sample.show(sample.start);
+    };
+    assert.match(linked('bsr',2).result,/已知 2100 B/);
+    const m=model('upload',issue,1,3,c);
+    assert.match(linked('ofdma',3).diagram,new RegExp('>'+m.size*2+'<'));
+    assert.equal(linked('trigger',4).diagram.includes('漏听'),issue===1);
+    assert.equal(linked('ulpower',5).diagram.includes('未发'),issue===1);
+    assert.equal(linked('blockack',7).result,'本轮确认 '+m.delivered+' B');
+    assert.match(linked('blockack',7).diagram,new RegExp('>'+m.completion.rounds[0].left[1]+'<'));
+  }
 });

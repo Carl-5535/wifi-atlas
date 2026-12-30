@@ -124,12 +124,12 @@ function renderStudio(root,input) {
   }
   if (input) {
     // Keep the live slider mounted while updating the diagram on both sides.
-    const old=lab.querySelector('.drawing');
+    const old=input.closest('.rotation-details')||lab.querySelector('.drawing');
     for (const child of Array.from(old.children)) if (!child.contains(input)) child.remove();
     const anchor=input.closest('.studio-range');
     const fresh=board.querySelector(`[data-adjust="${input.dataset.adjust}"]`).closest('.studio-range');
     anchor.querySelector('output').textContent=fresh.querySelector('output').textContent;
-    const children=Array.from(board.children),index=children.indexOf(fresh);
+    const children=Array.from((fresh.closest('.rotation-details')||board).children),index=children.indexOf(fresh);
     anchor.before(...children.slice(0,index));
     anchor.after(...children.slice(index+1));
     lab.querySelector('.lab-controls').replaceWith(view.content.querySelector('.lab-controls'));

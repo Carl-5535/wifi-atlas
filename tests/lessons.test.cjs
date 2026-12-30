@@ -64,6 +64,10 @@ test('all three stages have distinct pages, visible experiment results, process 
         const times=[[0,1],[1,0],[2,0]][i].map((v,k)=>run(id,2*k,v).stats[2][1]);
         const row=intro.show(i).diagram.split('<th scope="row">')[i+1].split('</tr>')[0];
         for(const time of times)assert.ok(row.includes(time),row);
+      }else if(id==='tim'){
+        assert.match(intro.show(i).result,[/单播第 2/,/组播第 3/,/单播第 2.*组播第 3/][i]);
+      }else if(id==='bsr'){
+        assert.equal(intro.show(i).result,['三台队列都未知','已知 2100 B','已知 1500 B'][i]);
       }else if(id!=='fec')assert.equal(intro.show(i).result,run(id,i).result,id);
       assert.ok(p.check,id);
       assert.equal(t.result,p.check);
@@ -337,4 +341,24 @@ test('discovery, service replies and private association addresses remain distin
     assert.ok(addresses.every(a=>(a[0]&3)===2));
     assert.equal(new Set(addresses.map(a=>a.toString('hex'))).size,i+1);
   }
+});
+
+test('专项实验看后果，窗口上限、恢复等待、能量和累计时间由选定参数推导',()=>{
+  for(let j=0;j<3;j++){
+    const result=(id,i=1)=>trial(id,i,j).result;
+    assert.equal(result('addba'),'本窗口最多纳入 '+[8,32,48][j]+' 帧');
+    assert.match(result('addba',2),/不能/);
+    assert.equal(result('emlsr'),'额外等待 '+[0,16,80][j]+' μs');
+    assert.equal(result('emlsr',2),'额外等待 0 μs');
+    assert.equal(result('wur'),'额外启动能量 '+[120,300,600][j]+' μJ');
+    assert.equal(result('wur',0),'额外启动能量 0 μJ');
+    assert.equal(result('dot1x'),'认证已用 '+[12,36,60][j]+' ms');
+    assert.equal(result('fils',2),'本轮共 '+[30,60,120][j]+' ms');
+    assert.match(trial('fils',2,j).diagram,new RegExp([35,70,140][j]+' ms'));
+    assert.equal(result('ehtdup'),'剩下 '+[1,1,0][j]+' 份独立内容');
+    assert.equal(result('tim',2),'单播位 1 · 组提示位 '+Number(j===1));
+    assert.equal(result('pmksa'),'复用记录 · '+(j===1?'是':'否'));
+    assert.equal(result('color'),'仅凭颜色 · '+(j===2?'无法区分':'可以区分'));
+  }
+  assert.match(trial('btm',1,1).result,/失败/);
 });

@@ -46,7 +46,7 @@ journey('roam','走到隔壁，通话会断吗？','扫描、选站与重新接�
       return [label,p?[rec.scan,rec.decision,(j===3?18:rec.reauth)+restore]:[0,0,0]];
     });
     if(m===4&&p){
-      const flow=i=>routeSketch([12,50,88][p],'A '+a,'B '+b)+flowLanes('候选与实际连接',i,[
+      const flow=i=>routeSketch([12,50,88][p],'A '+a,'B '+b)+progressLanes('候选与实际连接',i,[
         ['候选',[['发现 B',0],['建议去 B',1]]],['连接',[['仍在 A',0],['拒绝',2,'warn'],['保持 A',3]]]
       ]);
       return guidedTour(flow,journeyTable(['阶段','候选','已关联'],[['收到建议','B','A'],['拒绝之后','B','A']],1),
@@ -64,40 +64,45 @@ journey('roam','走到隔壁，通话会断吗？','扫描、选站与重新接�
       [m===2?'ft':m===3?'pmksa':'roam','再接入','手机','AP B',(join-4)+' + 4 ms',['完整接入。','候选找得快，认证仍走普通流程。','移动域匹配，完成 FT 与重关联。','返回已访问的 B，缓存命中后仍需握手。'][m]],
       ['roam','播语音','AP B','手机',t+' ms',t>40?'切换超过缓冲，出现缺口。':'缓冲覆盖了切换等待。',t>40]
     ]:[['roam','保持','手机','AP A','不切换','即使有邻居报告，本例也不会主动离开 A。'],['roam','播语音','AP A','手机','无切换等待','试试把手机移到门口。']];
-    const flow=i=>routeSketch([12,50,88][p],'A '+a,'B '+b)+flowLanes('接收功率 · dBm',i,[
+    const flow=i=>{
+      const elapsed=i===0?0:i===1?scan:i===2?scan+select:t;
+      return routeSketch([12,50,88][p],'A '+a,'B '+b)+progressLanes('从 A 出发 · 接收功率 dBm',i,[
       ['连接',p?[['仍在 A',[0,1,2]],['接入 B',3,'info'],['已换站',4]]:[['A 信号好',0],['保持 A',1],['语音继续',2]]],
       ...(p?[['用时 ms',[[scan+' 扫描',1,'info'],[select+' 选站',2,''],[join+' 恢复',3,'warn']]]]:[]),
-      ['缓冲',[[t>40?'40 ms 已用完，断音 '+(t-40)+' ms':'40 ms 还剩 '+(40-t)+' ms',rest.length,t>40?'warn':'']]]
-    ],'本例信号低于 −70 dBm 才尝试换站，恢复用时含重新接入。');
+      ['缓冲',[[elapsed>40?'用完 · 缺 '+(elapsed-40)+' ms':'余 '+(40-elapsed)+' ms',i,elapsed>40?'warn':''],[elapsed+' ms 已过',0,'muted']]]
+    ],'本例信号低于 −70 dBm 才尝试换站，恢复用时含重新接入。');};
     return guidedTour(flow,journeyBars(rows,m,'ms',100,40),'蓝色扫描，绿色选站，橙色接入与恢复。竖线是 40 ms 语音缓冲，超出的部分会断音。','中断 '+t+' ms，语音缺口 '+Math.max(0,t-40)+' ms。',intro,...rest);
   },[1,2]);
 
 journey('recover','一批数据出错后怎么恢复？','确认位图、补发与按序交付','reorder fcs amsdu ampdu blockack addba retry',
   '八份内容按 A 到 H 排队。点坏其中一份，分清已经收下、还要补发和暂时不能往上交的部分。',
-  '打包|A-MSDU|A-MPDU','首次损坏|C|C 和 G|没有',
-  '每份 512 B。A-MSDU 放在一个 MPDU 内，A-MPDU 包含八个独立 MPDU。块确认会话已建立，未超时且补发成功。',
+  '打包|A-MSDU|A-MPDU','首次损坏|C|C 和 G|没有|C 未补回',
+  '每份 512 B。A-MSDU 放在一个 MPDU 内，A-MPDU 包含八个独立 MPDU。块确认会话已建立，默认补发成功。选「C 未补回」时，假设补发仍失败，独立校验的重排序等待上限取 5 ms，仅为示例。',
   (m,d)=>{
-    const ids=Array.from('ABCDEFGH'),bad=[['C'],['C','G'],[]][d],lost=ids.map(x=>m?bad.includes(x):!!bad.length),k=lost.filter(Boolean).length,left=lost.indexOf(true),held=k?8-left-k:0;
+    const ids=Array.from('ABCDEFGH'),bad=[['C'],['C','G'],[],['C']][d],lost=ids.map(x=>m?bad.includes(x):!!bad.length),k=lost.filter(Boolean).length,left=lost.indexOf(true),held=k?8-left-k:0;
     const line=(label,step,cell)=>[label,ids.map((x,j)=>{
       const [text,tone]=cell(x,j);
       return [text,step,tone];
     })];
-    const flow=i=>flowLanes('从 A 到 H · 每份 512 B',i,[
+    const flow=i=>progressLanes('从 A 到 H · 每份 512 B',i,[
       line('内容',0,x=>[x]),
       line('校验',1,(x,j)=>lost[j]?['×','warn']:['✓']),
       m?line('位图',2,(x,j)=>lost[j]?['0','warn']:['1']):['回复',[[k?'没有 ACK，整帧重发':'ACK，整帧收到',2,k?'warn':'']]],
       line('首交',3,(x,j)=>lost[j]?['·','muted']:k&&j>left?['等','info']:[x]),
-      line('补发',4,(x,j)=>lost[j]?[x,'info']:['·','muted']),
-      line('交付',4,x=>[x])
-    ],'× 表示不能保留，等表示收到后暂存。补齐缺口后按顺序交付。');
-    const compare=[0,1].map(j=>[j?'A-MPDU':'A-MSDU',(bad.length?(j?bad.length:8):0)*512+' B',bad.length&&j?held+' 份':'0 份']);
+      line('补发',4,(x,j)=>lost[j]?[d===3?'×':x,d===3?'warn':'info']:['·','muted']),
+      line('交付',4,(x,j)=>d===3&&lost[j]?['—','muted']:[x])
+    ],i<4?'灰色虚线格还没有结果。':d===3?'× 表示损坏，横线表示最终没能交付。':'× 表示不能保留，等表示收到后暂存。补齐缺口后按顺序交付。');
+    // A-MPDU keeps successfully checked frames after the first gap even
+    // while the reader inspects the alternative A-MSDU row.
+    const buffered=bad.length?ids.length-ids.indexOf(bad[0])-bad.length:0;
+    const compare=[0,1].map(j=>[j?'A-MPDU':'A-MSDU',(bad.length?(j?bad.length:8):0)*512+' B',j?buffered+' 份':'0 份']);
     return guidedTour(flow,journeyTable(['方式','需补发','暂存'],compare,m),
-      '损坏位置相同。共用校验时只能整包重发，独立校验时能留下其余好帧。','补发 '+k*512+' B，暂存 '+held+' 份，最终按序交付 8 份。',
+      d===3?'暂存数按首次接收后计算。等待超时可以放行后面的好帧，不能修复坏帧。':'本例只等一轮补发，缺口没补齐前，后到的好帧也交不出去。共用校验时只能整包重发，独立校验时能留下其余好帧。',d===3?(m?'暂存 5 份，5 ms 超时跳过 C，共交付 7 份。':'共用校验，整组仍失败，交付 0 份。'):'补发 '+k*512+' B，暂存 '+held+' 份，最终按序交付 8 份。',
       [m?'ampdu':'amsdu','打包','发送端','信道',m?'8 个校验单元':'共用一个校验',m?'每份有自己的帧头和 FCS。':'先合在一帧中再做一次校验。'],
       ['fcs','校验','接收端','缓存','收下 '+(8-k)+' 份',k?'损坏所在的整个校验单元被丢弃。':'没有发现损坏。',k],
       [m?'blockack':'retry','回复','接收端','发送端',m?lost.map(x=>x?0:1).join(''):k?'没有 ACK':'ACK',m?'位图由左到右对应 A 至 H，零表示本例未收到。':'只确认整个 MPDU，无法分开确认子帧。'],
       ['reorder','等缺口','接收端','上层','先交 '+(k?left:8)+' 份',held?'缺口之后已经收好的内容先留下。':'没有需要暂存的后续内容。'],
-      ['retry','补发','发送端','接收端',k+' 份',k?'只重发未确认的完整 MPDU，补齐后按序交付。':'全部确认，无需重发。']);
+      d===3?[m?'reorder':'retry','看结果','接收端','上层',m?'超时跳过 C':'整帧丢弃',m?'补发仍失败。等满示例的 5 ms 后，按序交出 D 到 H。':'补发也失败，八份都不能用。',true]:['retry','补发','发送端','接收端',k+' 份',k?'只重发未确认的完整 MPDU，补齐后按序交付。':'全部确认，无需重发。']);
   },[1,1]);
 
 journey('voice','语音为什么通常能先发？','业务标记、队列竞争与连发','edca qosmap csma txop',
@@ -128,13 +133,13 @@ journey('reuse','两个路由器能同时发吗？','识别邻居、判断门限
   '单位 dBm。常规门限 −82，允许的异色门限 −72。假设无预约且符合功率限制。并发时目标信号 −55，接收端干扰取 −78、−64、−50。简化判据为信干比至少 12 dB，不计噪声。',
   (p,m)=>{
     const level=[-78,-73,-65][p],sir=-55-[-78,-64,-50][p],go=m===2&&level< -72,ok=!go||sir>=12;
-    const flow=i=>flowLanes('先听邻居，再看手机能否听清',i,[
+    const flow=i=>routeSketch([20,48,74][p],'A · 11',i===0?'邻居 B':'B · '+(m===1?'11':'23'))+progressLanes('先听邻居，再看手机能否听清',i,[
       ['AP A 收到',[[level+' dBm',0]]],
       ['分来源',[[['按普通规则','同色 · 保守等待','异色 · 可查复用'][m],1]]],
       ['比较',[[level+(go?' < ':' ≥ ')+(m===2?-72:-82)+' dBm',2,go?'':'warn']]],
       ['手机接收',[[go?'A 与 B 同时发 · '+sir+' dB':'B 发完，A 再发',3,ok?'info':'warn']]],
       ['回应',[[ok?'手机 → ACK':'未解出 · 超时',4,ok?'':'warn']]]
-    ],go?'接收端要达到 12 dB，发送端能竞争还不够。':'本例两次发送错开，不计算并发信干比。');
+    ],i<3?'先看 AP 听到的强度，手机收到的干扰要另外算。':go?'接收端要达到 12 dB，发送端能竞争还不够。':'本例两次发送错开，不计算并发信干比。');
     return guidedTour(flow,routeSketch([20,48,74][p],'A · 11','B · '+(m===1?'11':'23'))+
       journeyTable(['策略','发送','接收','补发'],['传统','同色','异色'].map((x,j)=>[x,j===2&&p<2?'并发':'错开',lit(j===2&&p===1?'失败':'通过',j!==2||p!==1),j===2&&p===1?'需要':'无']),m),
       '两端数字是网络颜色。中间的手机越靠近 B，受到的干扰越强。',go?(ok?'并发成功，省下一轮等待。':'能争到信道，手机却听不清，需要重发。'):'等邻居结束后再发，按两轮交付。',
@@ -188,7 +193,7 @@ journey('downlink','路由器怎么同时给两台手机发数据？','时间、
   '固定两份等量数据。满带宽送一份用两格，每轮另用一格控制，分频平分带宽。时间格不计前期信道探测。这里只比较理想化资源占用。',
   (m,p)=>{
     const j=m===2&&p?0:m,why=['训练结果显示两路可分。','两台方向过于相似。','移动后原报告超过示例期限。'][p];
-    const flow=i=>flowLanes('甲和乙怎样分这一轮？',i,[
+    const flow=i=>progressLanes('甲和乙怎样分这一轮？',i,[
       ['准备',[[m===2?'训练并收集反馈':'路由器竞争信道',0,'info']]],
       ['选择',[[m===2&&p?'反馈不适用，退回轮流':['按时间','按频率','按空间'][j],1,j!==m?'warn':'']]],
       ['资源',j===0?[['甲先用全带',2],['乙再用全带',2,'info']]:j===1?[['甲半带',2],['乙半带',2,'info']]:[['甲方向 · 全带',2],['乙方向 · 全带',2,'info']]],
@@ -300,27 +305,29 @@ journey('antennas','多一根天线能多送一份吗？','分集、定向与独
   '固定两根发送天线。用理想矩阵可分性表示空间秩，不折算速率、编码收益或覆盖距离。',
   (m,v)=>{
     const n=m===0&&!v?2:1;
-    const flow=i=>flowLanes('从两根天线到接收机',i,[
+    const flow=i=>progressLanes('从两根天线到接收机',i,[
       ['收发链',[['发射 × 2',0],['接收 × '+(v===2?1:2),0,'info']]],
       ['路径',[[['可以分开两路','两路太像','手机只能接一路'][v],1,v?'warn':'']]],
       ['天线甲',[[m===1?'A → −B*':m?'A · 调相':'A',2]]],
       ['天线乙',[[m===1?'B → A*':n===2?'B':m?'A · 调相':'同一份 A',2,'info']]],
+      ...(m===2?[['合成幅度',[['调相前 1.41',1,'warn'],['调相后 2',2,'info']]]]:[]),
       ['独立流',n===2?[['A',3],['B',3,'info']]:[[m===1?'分时还原 A、B · 一流':'A · 一流',3]]]
-    ],'独立流按同一时刻能分开的内容计数。');
+    ],m===2&&i>=2?'接收门限假设为 1.6。左侧调相前听不清，右侧调相后听清同一份 A。':'独立流按同一时刻能分开的内容计数。');
     return guidedTour(flow,ticks([['天线甲',m===1?['A','−B*']:['A',m?'同向':v?'同流':'独立']],['天线乙',m===1?['B','A*']:[n===2?'B':'A',m?'调相':v?'同流':'独立']]] )+
       journeyTable(['方式','独立流','目的'],[['复用',v?1:2,'多送'],['STBC',1,'抗衰落'],['波束',1,'定向']],m),
-      'STBC 行表示两个时刻的正交编码，星号为共轭。另两种画的是发送内容和处理方式。','本例使用 '+n+' 条独立数据流。'+(m===0&&v?'双流条件不足，退到一流。':''),
+      m===2?'两路单位振幅示例。相差 90° 时合成幅度约 1.41，调到同相后为 2。若接收门限是 1.6，就从听不清变成能接收。':'STBC 行表示两个时刻的正交编码，星号为共轭。另两种画的是发送内容和处理方式。','本例使用 '+n+' 条独立数据流。'+(m===0&&v?'双流条件不足，退到一流。':''),
       ['mimo','看硬件','路由器','手机',v===2?'2 发 1 收':'2 发 2 收','发射和接收资源都限制独立流数量。'],
       ['csi','看路径','手机','路由器',v?'最多一流':'可分两流',v===1?'两路信道太像，无法可靠分开两份内容。':'再结合终端接收能力决定。'],
       [['mimo','stbc','beam'][m],'用天线','发送端','空间',['空间复用','跨时编码','调整权重'][m],[v?'本例只发 A，两根天线不承载两份独立数据。':'条件足够时同时送 A 与 B。','分两个时刻组织 A、B 的冗余观察。','围绕同一份内容调整两根天线的相位。'][m]],
       ['nss','数独立流','接收机','解码器',n+' 流','只数能够同时承载独立内容的流，不能直接数天线。']);
   });
+function storyRate(p,m){return {gen:6,bw:20<<p,mcs:m?11:9,nss:m>=2?2:1,gi:m===3?3.2:0.8}}
 journey('rate','连接速率怎么算出来？','从一个符号到每秒比特','phy mcs qam1024 nss gi',
   '先数一条空间流的一个符号装下多少有效比特，再看一秒能发多少个这样的符号。',
   '带宽|20 MHz|40 MHz|80 MHz','组合|MCS 9 单流|MCS 11 单流|MCS 11 双流|双流长 GI',
   'Wi-Fi 6 全带宽数据。前三组 GI 为 0.8 μs，末组 MCS 11、GI 3.2 μs。忽略接入、前导和确认。',
   (p,m)=>{
-    const cfg={bw:20<<p,mcs:m?11:9,nss:m>=2?2:1,gi:m===3?3.2:0.8},r=phyRate(cfg),mcs=mcsTable[cfg.mcs];
+    const cfg=storyRate(p,m),r=phyRate(cfg),mcs=mcsTable[cfg.mcs];
     const bits=concise(r.data,2);
     const flow=i=>flowLanes('把本轮参数代入公式',i,[
       ['数据载波',[[cfg.bw+' MHz → '+r.tones+' 条',0]]],
@@ -341,24 +348,41 @@ journey('rate','连接速率怎么算出来？','从一个符号到每秒比特'
 
 journey('security','连接怎样得到安全保护？','身份、密钥和数据保护','rsn wpa2 wpa3 dot1x owe fourway pmf dpp passpoint privacy',
   '换一种网络，追踪谁在验证身份、何时能传受保护的数据。再让最后一次确认缺席。',
-  '网络|WPA2|WPA3|企业|OWE|Passpoint 企业热点|6 GHz WPA3','最后一条|收到 M4|未见 M4',
-  '除标明 6 GHz 外均以 5 GHz 首次接入举例。Passpoint 示例已保存有效资料。企业采用带密钥派生的 EAP。假设此前各项都成功，未见回应只表示 AP 在本轮观察期内没收到。',
+  '网络|WPA2|WPA3|企业|OWE|Passpoint 企业热点|6 GHz WPA3','接入结果|收到 M4|未见 M4|接入受阻',
+  '除标明 6 GHz 外均以 5 GHz 首次接入举例。Passpoint 示例已保存有效资料。企业采用带密钥派生的 EAP。前两种结果假设此前步骤成功，未见回应只表示 AP 在本轮观察期内没收到。',
   function securityStory(m,d){
     if(m>=4){
       const hotspot=m===4,demo=securityStory(hotspot?2:1,d);
       const nextFlow=demo.flow;
       demo.flow=i=>flowLanes('接入之前',i,[['发现',[[hotspot?'热点资料匹配':'收到 6 GHz 公告',0]]]])+nextFlow(i-1);
       if(hotspot)demo.list.unshift(storyStep('选热点','手机','热点','Passpoint 匹配','手机查询热点提供的服务信息，与已保存的运营商和认证资料匹配后，才尝试企业认证。','passpoint'));
-      else demo.list.unshift(storyStep('发现','6 GHz AP','手机','完整公告已收到','本例已找到目标并支持 WPA3。继续看接入过程，观察 AP 能否收到最后一条确认。','rsn'));
-      demo.caption=(hotspot?'已匹配热点，接着看企业一行。':'已发现目标，接着看家庭 3 一行。')+demo.caption;
+      else demo.list.unshift(storyStep('发现','6 GHz AP','手机','完整公告已收到',d===2?'已经收到公告，接下来还需核对双方能否用同一种方式接入。':'本例已找到目标并支持 WPA3。继续看接入过程，观察 AP 能否收到最后一条确认。','rsn'));
+      demo.caption=(d===2?'':hotspot?'已匹配热点，接着看企业一行。':'已发现目标，接着看家庭 3 一行。')+demo.caption;
       return demo;
     }
-    const methods=['PSK','SAE','EAP','免口令'],id=['wpa2','wpa3','dot1x','owe'][m];
-    const flow=i=>flowLanes('手机与接入点的交换顺序',i,[
+    const methods=['PSK','SAE','EAP','OWE'],id=['wpa2','wpa3','dot1x','owe'][m];
+    if(d===2){
+      const enterprise=m===2;
+      const problem=['手机只接受 SAE，AP 只提供 PSK','手机只支持 PSK，AP 要求 SAE','认证服务器拒绝了本次身份验证','手机仅支持传统开放，热点只提供 OWE'][m];
+      const stop=enterprise?'EAP 未通过':m===3?'没有共同入口':'方式不匹配';
+      const flow=i=>progressLanes('从公告到放行',i,[
+        ['热点公告',[[methods[m],0]]],
+        ['核对条件',[[enterprise?'已关联，继续验证身份':stop,1,enterprise?'info':'warn']]],
+        ['结果',[[enterprise?'身份被拒':'未关联',2,'warn'],['握手未开始',2,'muted']]]
+      ],'改选「收到 M4」可对照条件满足时的后续过程。');
+      return guidedTour(flow,journeyTable(['关联','握手','业务'],[[enterprise?'已完成':'未完成','未开始','未放行']]),
+        problem+'。',stop+'，无法传送业务数据。',
+        ['rsn','读条件','热点','手机',methods[m],'先看热点允许的接入方式，知道密码还不够。'],
+        [id,'比条件','手机','热点',enterprise?'关联完成':stop,problem+'。',!enterprise],
+        [enterprise?'dot1x':id,'看停止点','网络','手机',stop,enterprise?'已关联不等于已授权。认证失败后没有进入四次握手。':'双方找不到共同接入方式，不能继续关联。',true]);
+    }
+    const flow=i=>progressLanes('手机与接入点的交换顺序',i,[
       ['公告',[['AP → '+methods[m]+' → 手机',0]]],
-      ['关联前',[[['已有共享凭据','手机 ↔ AP · SAE','检查企业网络','准备交换参数'][m],1]]],
+      ['关联前',[[['已有共享凭据','SAE · 双方交换 Commit，再核对 Confirm','选企业认证','准备交换参数'][m],1]]],
       ['关联',[[['选定 PSK','选定 SAE','关联后完成 EAP','交换 OWE 参数'][m],1,'info']]],
-      ['握手',[['M1 →',2],['← M2',2],['M3 →',2],[d?'缺 M4':'← M4',2,d?'warn':'']]],
+      ...(m===2?[['验证',[['手机 → AP → 认证服务',1],['EAP 成功 ←',1]]]]:[]),
+      ['密钥',[[i<2?'有密钥基础，尚未确认':d?'AP 等最后确认':'握手完成，已建立保护',i<2?1:2,'info']]],
+      ['握手',[['M1 →',2,'',1,'AP 发出随机数，手机据此准备本次连接的密钥。'],['← M2',2,'',1,'手机回送自己的随机数和校验信息，AP 据此推导并核对密钥。'],['M3 →',2,'',1,'AP 发出受保护的密钥信息，手机验证通过后安装密钥。'],[d?'缺 M4':'← M4',2,d?'warn':'',1,d?'AP 等不到最后回应，可能重发 M3。不能仅凭前三条认定成功。':'手机回应，AP 验证通过，本轮四次握手结束。']]],
       ['管理帧',[[d?'待核实':m===1?'PMF 已启用':'检查 PMF 协商',3,d?'warn':'info']]]
     ],'握手箭头从 AP 一侧看，向右是 AP 发给手机。');
     return guidedTour(flow,journeyTable(['入口','依据','发生时机','握手'],['家庭 2','家庭 3','企业','OWE'].map((x,j)=>[x,methods[j],['预先配置','关联前','关联后','关联中'][j],lit(d?'待查':'完成',!d)]),m),
@@ -409,7 +433,7 @@ journey('links','两条链路怎样一起工作？','可用链路、业务范围
   (m,p)=>{
     if(m===3){
       const blocked=p===2;
-      const flow=i=>flowLanes('先建链，再筛选',i,[
+      const flow=i=>progressLanes('先建链，再筛选',i,[
         ['候选',[['0 · 5 GHz',0],['1 · 6 GHz',0]]],
         ['建链',[['0 已建立',1],['1 未建立',1,'warn']]],
         ['策略',[[['两条均可','只走 0','只走 1'][p],2]]],
@@ -423,18 +447,19 @@ journey('links','两条链路怎样一起工作？','可用链路、业务范围
         ['mlo','判结果','路由器','手机',blocked?'暂不发送':'等 2 格',blocked?'需调整策略或先建链。':'同一条链路还在上行，等它结束。',blocked]);
     }
     const start=j=>p===1?2:[0,2,3][j],target=p===1?0:1,n=start(m);
-    const flow=i=>flowLanes('同一列就是同一时刻',i,[
+    const flow=i=>progressLanes('同一列就是同一时刻',i,[
       ['频段',[['0 · 5 GHz',0],['1 · 6 GHz',0]]],
       ['语音可走',[['0 '+(p===2?'排除':'可用'),2,p===2?'muted':''],['1 '+(p===1?'排除':'可用'),2,p===1?'muted':'']]],
       ...[0,1].map(link=>['链路 '+link,Array.from({length:4},(_,k)=>{
         if(link===0&&k<2)return ['发',[1,3],'info'];
         if(link!==target||k>n)return ['·',1,'muted'];
-        if(k===n)return ['收',n===0?[3,4]:4];
+        if(k===n)return ['收',4];
         return [k===2?'切':'等',3,'warn'];
-      })])
+      })]),
+      ['收发资源',[[n===0?'跨链可并发':m===2&&target?'等待上行结束并切换':'先完成上行',3,'info']]]
     ],'发是手机上行，收是语音下行。切表示这格用来切换，不能收数据。');
     return guidedTour(flow,ticks([['上行 0',['发','发','·','·']],...['STR','NSTR','EMLSR'].map((s,j)=>[s,lineCells(4,k=>k===start(j)?'收':k<start(j)?j===2&&k===2?'切':'等':'·',k=>k===start(j)?'green':k<start(j)?'blue':'idle')])],m+1),
-      '每列同一时段。假定能用链路 1 时优先选它。','下行使用链路 '+target+'，等 '+n+' 格。',
+      '每列同一时段。能用链路 1 时优先选它。'+(m===2&&p!==1?'这一轮两格上行、一格切换、一格下行。四格仅三格在传数据，平均每格 0.75 份（假设传输格各送一份），两条链路没能同时送。':''),'下行使用链路 '+target+'，等 '+n+' 格。',
       ['dual','查频段','手机','路由器','5 和 6 GHz','支持两个频段还要有多链路能力。'],
       ['mlo','建链','手机','AP','0 和 1','两条链路分别被接纳。链路 0 在发，上行还剩两格。'],
       ['tidmap','筛选','调度器','语音','候选 '+['0、1','0','1'][p],'先按下行业务映射排除不可用的链路。'],
@@ -468,12 +493,15 @@ journey('mesh','Mesh 节点怎么把数据转回去？','路径选择与回程�
   '为看清流水发送，假设每一跳用一格。同频不能重叠，独立信道有独立收发资源。有线只计无线段。用 HWMP 举例，实际 Mesh 不一定采用它。',
   (m,p)=>{
     const via=!p&&m!==2,h=m===2?1:via?3:2,t=m===0?h*2:h+1;  // Hops in the wireless part of the selected route.
-    const flow=i=>flowLanes('同一份数据的去向',i,[
+    const flow=i=>progressLanes('同一份数据的去向',i,[
       ['接入',[['手机 → A',0]]],
       ['路径',[[m===2?'A → 有线 → 主节点':via?'A → B → 主节点':'A → 主节点',1,'info']]],
-      ['无线跳',Array.from({length:h},(_,k)=>[['手机 → A',via?'A → B':'A → 主','B → 主'][k],2])],
+      ['逐跳地址',Array.from({length:h},(_,k)=>{
+        const from=['手机','A','B'][k],to=['A',via?'B':'主节点','主节点'][k];
+        return [(k+1)+' 格 · '+from+' → '+to,2,'',1,'第 '+(k+1)+' 格，发送地址 TA 是'+from+'，接收地址 RA 是'+to+'。'+(m===2?'随后走有线。':k===h-1?'已到主节点。':'下一跳由'+to+'接着发。')];
+      })],
       ['耗时',Array.from({length:t},(_,k)=>[k+1,3,m&&k>0&&k<t-1?'info':''])]
-    ],'每格一跳的时间。两份数据'+(m===0?'共用信道，逐跳轮流发。':m===2?'只统计手机接入段。':'可以在不同信道上交错转发。'));
+    ],'箭头从本跳发送者指向接收者，最终都去主节点。每格一跳。两份数据'+(m===0?'共用信道，逐跳轮流发。':m===2?'只统计手机接入段。':'可以在不同信道上交错转发。'));
     return guidedTour(flow,ticks(['接入','回程一','回程二'].slice(0,h).map((s,j)=>[s,lineCells(6,k=>k===j?'甲':k===j+(m?1:h)?'乙':'·',k=>k===j?'green':k===j+(m?1:h)?'blue':'idle')]))+
       journeyBars(['同频','独立','有线'].map((s,j)=>[s,[[p?4:6,p?3:4,2][j]]]),m,'格',6),
       '甲乙是两份消息，同列可以重叠。独立示例给每一无线跳单独的信道。','两份共走 '+2*h+' 个无线跳次，占用 '+t+' 格时间。',
@@ -581,38 +609,39 @@ journey('locate','Wi-Fi 如何测出手机位置？','从往返时间到多点�
     const graph=journeyTable(['参考点','真实距离','测得距离'],distances,m===2?2:-1);
     const flow=i=>{
       const count=m?Math.min(3,i+1):1;
+      const candidates=m&&i===1?plotDot(126+11*x,86+11*y,'#c46a16',5)+plotDot(126+11*x,86-11*y,'#c46a16',5):'';
       const circles=aps.slice(0,count).map(([a,b],j)=>{
         const cx=126+11*a,cy=86+11*b,c=['#176c5b','#5264a5','#ad7114'][j];
         return '<circle fill="none" stroke="'+c+'" stroke-width="2" cx="'+cx+'" cy="'+cy+'" r="'+11*r[j]+'"/>'+plotDot(cx,cy,c)+plotLabel(cx,cy-10,'ABC'[j]);
       }).join('');
-      return lessonPlot('逐条加入距离圆',circles+(i===3?plotDot(126+11*x,86+11*y,'#182225',7)+(m?plotDot(126+11*X,86+11*Y,'#ff7128',4):''):''),252)+
-        flowLanes('距离读数 · 米',i,[['测距',Array.from({length:3},(_,j)=>[j<count?'ABC'[j]+' '+concise(r[j],1):'—',j,j<count?'':'muted'])],
-          ['位置',[[i<3?'等待计算':m?'估计 ('+concise(X)+', '+concise(Y)+')':'一个圆，仍有多解',3,'info']]]]);
+      return lessonPlot('逐条加入距离圆',circles+candidates+(i===3?plotDot(126+11*x,86+11*y,'#182225',7)+(m?plotDot(126+11*X,86+11*Y,'#ff7128',4):''):''),252)+
+        flowLanes('距离读数 · 米',i,[['测距',Array.from({length:3},(_,j)=>[j<count?'ABC'[j]+' '+concise(r[j],1):'—',j<count?j:-1,j<count?'':'muted'])],
+          ['位置',[[i<3?(m&&i===1?'两个交点，等第三个圆':m&&i===2?'第三条读数已到':'一个圆，有多种可能'):m?'估计 ('+concise(X)+', '+concise(Y)+')':'一个圆，仍有多解',m?3:[1,2,3],'info']]]],m?['圆周上的位置都符合这条距离。','橙点都满足 A 和 B 的距离，还不能二选一。',m===2?'第三个圆偏大，两个候选都不完全符合。':'第三个圆帮助排除另一侧的候选。','用三条读数估计坐标。'][i]:['只知道到 A 的距离。','缺少 B 的第二条距离。','没有 C 的第三条距离。','无法唯一定位。'][i]);
     };
-    return guidedTour(flow,graph,'最后一步的黑点是真实位置，橙点是估计。测得距离偏大，圆就会向外扩。',m?'估计位置 ('+concise(X)+', '+concise(Y)+')，误差 '+concise(Math.hypot(x-X,y-Y))+' m。':'只有一个距离，圆周上都是候选。',
+    return guidedTour(flow,graph,m?'最后一步的黑点是真实位置，橙点是估计。测得距离偏大，圆就会向外扩。':'黑点标出真实位置。只凭 A 的读数无法判断它在圆周的哪一处。',m?'估计位置 ('+concise(X)+', '+concise(Y)+')，误差 '+concise(Math.hypot(x-X,y-Y))+' m。':'只有一个距离，圆周上都是候选。',
       ['ftm','计时','手机','AP A',concise(2*r[0]/0.3)+' ns','传播速度按 0.3 米每纳秒。往返时间乘传播速度再除以二。'],
-      ['ranging','再测','测量端','手机',m?'三条距离':'一条距离','测量调度决定何时获取下一份读数。这里不限定 FTM 或新一代测距的报文格式。'],
-      ['fading','看路径','各 AP','手机',r.slice(0,m?3:1).map(a=>concise(a,1)).join(' / ')+' m',m===2?'第三路的反射波绕远，往返时间变长，测得距离偏大。':'假定都是直接路径，不从信号强度反推时间。'],
+      ['ranging','再测','测量端','手机',m?'两条距离':'仍只有 A',m?'加入 B，两个圆交于两点。只知道这两条距离，两处都可能。':'没有第二个参考点，候选范围仍是整个圆周。'],
+      ['fading','看路径',m?'AP C':'AP A','手机',m?'第三条 '+concise(r[2],1)+' m':'没有新读数',m===2?'第三路绕远 2 m，测得的圆偏大，三圆不再交于同一点。':m?'第三个圆通过其中一个交点，排除另一个候选。':'即使 A 的距离完全准确，单靠它也无法判断方向。'],
       ['ftm','求位置','距离圆','平面',m?'三圆定位':'仍有多解',m?'用未取整读数。横坐标为 (A²−B²+64)/16，纵坐标为 (A²−C²+36)/12。':'再增加两个不共线的参考点。']);
   },[1,1]);
 
 
-journey('legacyair','一台老设备为什么可能拖慢整个网络？','慢速发送与兼容保护','legacy csma compat fairness',
+journey('legacyair','设备多和慢设备，谁占用的时间更长？','慢速发送与兼容保护','legacy csma compat fairness',
   '让老设备先发一份数据，看看新设备等了多久。再让它保持安静，单独观察保护消息的开销。',
-  '老设备|不发数据|11 Mbps|1 Mbps','新设备|直接发|先发保护消息',
+  '排在前面|不发数据|11 Mbps|1 Mbps|4 台快设备','新设备|直接发|先发保护消息',
   '同一信道，假定双方都能听见对方。每份载荷 1500 字节，只算载荷位数除以速率，保护另给 100 μs 预算。省略帧头、取整、退避和确认。保护是否启用取决于网络条件。',
   (a,b)=>{
-    const old=[0,12000/11,12000],guard=b*100,fast=12000/54;
+    const old=[0,12000/11,12000,4*12000/54],guard=b*100,fast=12000/54;
     const us=x=>Math.round(x)+' μs';
     const flow=i=>flowLanes('先看谁在用信道',i,[
-      ['老设备',[[a?'发送中':'空闲',0,'info'],[a?'让出信道':'继续空闲',null,'muted',2]]],
+      [a===3?'前四台':'老设备',a===3?Array.from('甲乙丙丁',name=>[name,0,'info']):[[a?'发送中':'空闲',0,'info'],[a?'让出信道':'继续空闲',null,'muted',2]]],
       ['新设备',[[a?'等候':'可竞争',1,'muted'],[b?'先保护':'省略',2,b?'warn':'muted'],['54 Mbps',3]]]
-    ],'本轮占用时间约为老设备 '+us(old[a])+'、保护 '+us(guard)+'、新设备 '+us(fast)+'。');
-    return guidedTour(flow,journeyBars(['不发','11 Mbps','1 Mbps'].map((s,j)=>[s,[old[j],guard,fast]]),a,'μs'),
-      '蓝色是老设备发数据，绿色是保护开销，橙色是新设备发数据。每行都只让新设备发一份。',
-      '新设备开始发数据前多等 '+us(old[a]+guard)+'，它自己发这份仍只用约 '+us(fast)+'。',
-      ['legacy','占用','老设备','信道',us(old[a]),a?'同样的 12000 位，发得越慢，留给别人的时间越少。':'本轮没有慢速载荷。单看连接的设备数量，推不出占用时间。'],
-      ['csma','侦听','新设备','信道',a?'听见忙，暂停倒数':'可以开始争用',a?'老设备发送时，新设备需要等信道空下来，之后才能继续竞争。':'假设本轮新设备赢得发送机会。'],
+    ],'先发设备共用 '+us(old[a])+'、保护 '+us(guard)+'、新设备 '+us(fast)+'。');
+    return guidedTour(flow,journeyBars(['不发','11 Mbps','1 Mbps','4 台快机'].map((s,j)=>[s,[old[j],guard,fast]]),a,'μs'),
+      '蓝色是前面设备发数据，绿色是保护开销，橙色是新设备发数据。每行都只让新设备发一份。',
+      (a===3?'排在 4 台之后，每台以 54 Mbps 发一份。':'')+'新设备开始发数据前多等 '+us(old[a]+guard)+'，它自己发这份仍只用约 '+us(fast)+'。',
+      [a===3?'csma':'legacy','占用',a===3?'四台设备':'老设备','信道',us(old[a]),a===3?'相同速率，每台各占约 222 μs。四台占用相加，后面一台就得等。':a?'同样的 12000 位，发得越慢，留给别人的时间越少。':'本轮没有慢速载荷。单看连接的设备数量，推不出占用时间。'],
+      ['csma','侦听','新设备','信道',a?'听见忙，暂停倒数':'可以开始争用',a?'其他设备发送时，新设备需要等信道空下来，之后才能继续竞争。':'假设本轮新设备赢得发送机会。'],
       ['compat','保护','新设备','老设备',b?'多用 100 μs':'无额外提醒',b?'先用双方都懂的格式告诉邻居要等多久，减少误发的机会。':'本例不加保护，假定没有碰撞。旧设备仍可能靠侦听判断忙闲。'],
       ['fairness','交付','新设备','路由器',us(fast),'给每台设备一次机会，占用时间却可能相差很大。比较同一段时间谁发了多少，才能看出差别。']);
   },[1,1]);
@@ -729,56 +758,85 @@ journey('nearby','两台设备没有路由器也能通信吗？','发现设备�
 // No per-step copies of the PHY or queue models. These views project the
 // same numbers onto the whole exchange.
 function connectSequence(list,index){
-  const lanes=[['路由器','→ 发现','手机'],['手机','核对','本地'],['手机','↔ 认证','路由器'],['手机','↔ 关联','路由器'],['手机','↔ 握手','路由器'],['手机','→ 数据','路由器']];
-  if(list[0].topic==='dpp'){
-    for(const row of lanes)if(row[0]==='手机')row[0]='新设备';else if(row[2]==='手机')row[2]='新设备';
-    lanes.unshift(['新设备','→ 扫码','配置端'],['配置端','↔ 核验','新设备'],['配置端','→ 配网','新设备']);
-  }
-  return '<div class="journey-flow">'+list.map((s,j)=>'<div aria-current="'+(index===j)+'"><span>'+lanes[j][0]+'</span><span>'+lanes[j][1]+(s.fail?' ×':'')+'</span><span>'+lanes[j][2]+'</span></div>').join('')+'</div>';
+  const dpp=list[0].topic==='dpp',sta=dpp?'新设备':'手机';
+  const sae=list.some(s=>s.event==='SAE');
+  const rows=list.map((s,j)=>{
+    const reply=(right,left)=>[[right+' →',j],['← '+left,j,s.fail?'warn':'info']];
+    const cells={
+      扫码:[['配置端读取设备码',j]],核验:[['← 认证请求',j],['认证响应 →',j],['← 确认',j]],配网:reply('申请','网络配置'),
+      发现:[['← Beacon',j]],比条件:[['本地核对 RSN',j]],
+      认证:sae?[[s.fail?'Commit ⇄ Confirm 失败':'Commit ⇄ Confirm 通过',j,s.fail?'warn':'']]:reply('认证请求','成功'),
+      关联:reply('关联请求','分配 AID'),
+      握手:s.fail?[['← M1',j],['M2 未通过',j,'warn']]:[['← M1',j],['M2 →',j],['← M3',j],['M4 →',j]],
+      放行:[['加密数据 →',j]]
+    };
+    return [s.title,cells[s.title]];
+  });
+  return progressLanes(sta+'　⇄　'+(dpp&&index<3?'配置端':'路由器'),index,rows,
+    list[index].fail?'本轮停在这里，不能传业务数据。':'箭头按发送方向读。横向按先后顺序排列。');
 }
 function uploadRound(issue,load,other=1,capacity=1){
-  const bytes=(load+1)*600,b=[75,300,600][other],c=[75,300,150][other],size=[150,300,600][capacity];
+  const bytes=(load+1)*600,b=[75,300,600,600][other],c=[75,300,150,300][other],size=[150,300,600][capacity];
   const sent=[Math.min(bytes,2*size),Math.min(b,size),Math.min(c,size)];
   const [grant,second,third]=sent,ok=issue?0:second,total=bytes+b+c,delivered=grant+ok+third;
   const serial=sent.reduce((s,n)=>s+n,0)/(size*4)*100;
   const parallel=Math.max(grant/2,second,third)/size*100;
   const padding=parallel-serial;
-  const timing=journeyBars([['轮流',[90,serial]],['并行',[60,serial,padding]]],1,'μs');
+  const timing=journeyBars([['轮流',[90,serial]],['并行',[60,serial,padding]]],padding>30?0:1,'μs');
   const table=journeyTable(['手机','待发 B','上限 B','已交 B','剩余 B'],[
     ['甲',bytes,size*2,lit(grant,true),bytes-grant],['乙',b,size,lit(issue===1?'未发':issue?'损坏':ok,!issue),b-ok],['丙',c,size,lit(third,true),c-third]],1);
-  const flow=i=>flowLanes('三台手机共用四格频谱',i,[
+  const flow=i=>progressLanes('三台手机共用四格频谱',i,[
     ['路由器',[['争用',0],['询问 ↓',1]]],
     ['待发 B',[['甲 '+bytes,2,'',2],['乙 '+b,2],['丙 '+c,2]]],
     ['分配',[['甲 · 两格',3,'',2],['乙',3,'info'],['丙',3]]],
     ['通知 ↓',[['收到',4,'',2],[issue===1?'漏听':'收到',4,issue===1?'warn':''],['收到',4]]],
-    ['调功率',[['甲 15 dBm',5,'',2],[issue===1?'未调':'估算',5,issue===1?'muted':''],['估算',5]]],
+    [i<5?'发射':'发 dBm',[['甲 5',5,'',2],[issue===1?'未调':'乙 15',5,issue===1?'muted':''],['丙 18',5]]],
     ['上行 B',[['甲 '+grant,6,'',2],[['乙 '+second,'空闲','损坏'][issue],6,['info','vacant','warn'][issue]],['丙 '+third,6]]],
-    ['确认 ↓',[['甲 ✓',7,'',2],[issue?'乙 ×':'乙 ✓',7,issue?'warn':''],['丙 ✓',7]]]
-  ],['三台同时发，各用自己的频块。','乙没听到通知，留给它的那格一直空着。','乙占用了频块，但数据未通过校验。'][issue]);
+    ['确认 ↓',[['甲 ✓',7,'',2],[issue?'乙 ×':'乙 ✓',7,issue?'warn':''],['丙 ✓',7]]],
+    ['剩余 B',[['甲 '+(bytes-grant),7,'info',2],['乙 '+(b-ok),7,'info'],['丙 '+(c-third),7,'info']]]
+  ],i<6?'灰色虚线表示尚未发生。':['三台同时发，各用自己的频块。','乙没听到通知，留给它的那格一直空着。','乙占用了频块，但数据未通过校验。'][issue]);
   // The first grant reserves the same airtime even if a station misses it.
   // Later rounds reuse the fixed allocation and only serve remaining queues.
   function finishUpload(firstB){
     const left=[bytes-grant,b-firstB,c-third],limits=[2*size,size,size];
-    const rounds=[{duration:60+parallel,bytes:grant+firstB+third}];
+    const rounds=[{duration:60+parallel,bytes:grant+firstB+third,left:[...left]}];
     while(left.some(Boolean)){
       const next=left.map((v,j)=>Math.min(v,limits[j]));
       const duration=60+100*Math.max(...next.map((v,j)=>v/limits[j]));
       rounds.push({duration,bytes:next.reduce((s,n)=>s+n,0)});
       next.forEach((v,j)=>left[j]-=v);
+      rounds.at(-1).left=[...left];
     }
-    const time=rounds.reduce((s,r)=>s+r.duration,0);
-    return {rounds,time,rate:8*total/time};
+    const done=[0,0,0];
+    let time=0;
+    for(const r of rounds){
+      time+=r.duration;
+      r.waste=Math.round((r.duration-60)*4*size/100)-r.bytes;
+      r.left.forEach((n,k)=>{if(!n&&!done[k])done[k]=time});
+    }
+    return {rounds,done,time,rate:8*total/time};
   }
   const completion=finishUpload(ok),{rounds,time}=completion;
   const extra=issue?time-finishUpload(second).time:0;
-  const finish='<h3>并行发完全部数据</h3>'+journeyTable(['轮次','交付','用时'],rounds.map((r,j)=>[j+1,r.bytes+' B',concise(r.duration,2)+' μs']))+
-    '<small>有效吞吐量 = '+total+' B × 8 ÷ '+concise(time,2)+' μs</small>';
-  return {bytes,b,c,size,grant,second,third,ok,delivered,total,flow,completion,
+  const fullTime=90+100*total/(4*size);
+  const serialAll={time:fullTime,rate:8*total/fullTime,done:[30+25*bytes/size,60+25*(bytes+b)/size,fullTime]};
+  const us=x=>concise(x,2)+' μs';
+  const finish='<h3>同样多的数据，谁先发完？</h3>'+
+    journeyBars([['轮流',[90,fullTime-90]],['并行',[60*rounds.length,fullTime-90,Math.max(0,time-60*rounds.length-(fullTime-90))]]],time<fullTime?1:0,'μs')+
+    '<small>蓝色是每次争用或调度，绿色是可交付的数据，橙色是未用来交付的容量。'+
+    (rounds.length>1?'并行要调度 '+rounds.length+' 轮。每轮另花 60 μs，空出的频块也不会让给别人。':padding>30?'最慢的手机决定结束时间。对齐花掉的时间，比省下的争用时间还多。':'本例并行把多台的争用合在了一起。')+'</small>'+
+    journeyTable(['全部','轮流','并行'],[
+      ...Array.from('甲乙丙',(name,k)=>[name+' 完成',us(serialAll.done[k]),us(completion.done[k])]),
+      ['有效速率',concise(serialAll.rate,2)+' Mbps',concise(completion.rate,2)+' Mbps']
+    ])+'<details class="round-breakdown"><summary>逐轮看交付、空耗与剩余队列</summary>'+journeyTable(['轮次','交付 B','空耗 B¹','用时'],rounds.map((r,j)=>[j+1,r.bytes,r.waste,us(r.duration)]))+
+    (rounds.length>1?'<h3>每轮结束还剩多少？</h3>'+journeyTable(['轮次','甲 B','乙 B','丙 B'],rounds.map((r,j)=>[j+1,...r.left])):'')+
+    '<small>¹ 空耗按等效字节计算，包含填充、空置和未成功交付的容量。首轮对齐占 '+concise(padding,2)+' μs 等效时间。有效吞吐量 = '+total+' B × 8 ÷ '+concise(time,2)+' μs</small></details>';
+  return {bytes,b,c,size,grant,second,third,ok,delivered,total,flow,completion,serialAll,
     figure:'<h3>首轮交付情况</h3>'+table+'<h3>首轮计划用时</h3>'+timing+
       '<small>同样的计划载荷。蓝色是调度或竞争，绿色是计划载荷，橙色是对齐开销。</small>',finish,
     caption:issue?(extra>0?'乙首轮没交付，后面还要补。把乙改为正常，全部发完能少用 '+concise(extra,2)+' μs。':
       '乙首轮没交付，但后续轮次有足够的空位，能一起补上。和乙正常时一样久。'):
-      rounds.length===1?'首轮就全部发完。试试让乙漏听通知，看要不要再开一轮。':'三台都成功。超出首轮容量的数据，要再等下一轮。',
+      rounds.length===1?'首轮就全部发完。试试让乙漏听通知，看要不要再开一轮。':'首轮三台都发成功了。剩下的数据还得按原先的分配继续发。',
     result:'首轮交付 '+delivered+' B，剩 '+(total-delivered)+' B。按计划并行比轮流'+(Math.abs(30-padding)<1e-6?'耗时相同。':(padding>30?'多用 ':'少用 ')+concise(Math.abs(30-padding))+' μs。')+
-      '发完 '+total+' B 共 '+rounds.length+' 轮，耗时 '+concise(time,2)+' μs，有效吞吐量 '+concise(completion.rate,2)+' Mbps。'};
+      '轮流发完用 '+us(fullTime)+'。并行发完 '+total+' B 共 '+rounds.length+' 轮，耗时 '+concise(time,2)+' μs，有效吞吐量 '+concise(completion.rate,2)+' Mbps。'};
 }

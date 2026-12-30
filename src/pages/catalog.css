@@ -119,3 +119,22 @@
  .catalog .path-links a{grid-template-columns:auto 1fr auto}
  .catalog .path-links a span{grid-area:1/3}
 }
+.catalog-jump:not([hidden]){display:flex;position:sticky;top:0;z-index:4;padding:7px 0;gap:10px;background:var(--paper);border-bottom:1px solid var(--line)}
+.catalog-jump select{min-width:0;flex:1;max-width:320px;background:var(--card);border:1px solid var(--line);border-radius:8px;font:inherit;font-size:15px;padding:7px}
+.catalog-jump button,[data-fold-group]{margin-left:auto;font-size:14px;color:#146e60;min-height:36px;white-space:nowrap;padding:4px}
+.catalog .topic-grid[hidden]{display:none}
+.catalog:has(.catalog-jump) :is(.topic-group,.topic-card){scroll-margin-top:60px}
+.catalog:has(.catalog-jump) .topic-group{margin-top:21px}
+.topic-group header:has([data-fold-group]){position:relative;padding-right:46px}
+[data-fold-group]{position:absolute;top:0;right:0}
+.reading-shelf{font-size:14px;margin-top:12px}
+.reading-shelf summary{color:#146e60;cursor:pointer;padding:7px 0;font-weight:600}
+.reading-shelf div{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--muted);margin:5px 0}
+.reading-shelf a{background:#e1efe9;color:#17574c;padding:7px 10px;border-radius:7px;overflow-wrap:anywhere}
+.star-lesson{flex:none;width:34px;height:34px;border-radius:50%;font-size:21px;color:#186556;background:#e7f1ec}
+.crumbs{flex-wrap:wrap;row-gap:4px}
+@media(max-width:600px){
+  .crumbs{column-gap:6px}
+  .catalog-jump select{font-size:14px}
+  .catalog .topic-group header h2{font-size:17px}
+}

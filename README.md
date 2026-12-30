@@ -22,8 +22,8 @@
 | 技术图谱 | [全部技术](index.html#features) | 按 16 个分类浏览 113 个条目，切换紧凑列表，筛选 22 个带信标对照的条目 |
 | 技术专题 | [31 个问题](index.html#stories) | 切换条件，沿一条流程看多项机制怎样配合，随时回到单项页核对 |
 | 场景路径 | [26 个场景](index.html#paths) | 从 78 种现象中选择最接近的一种，再看可能原因和阅读顺序 |
-| 代际对比 | [Wi-Fi 6 与 Wi-Fi 7](index.html#compare/ax,be) | 选取常用组合、交换位置、对比[峰值和带宽](preview/compare.png)，五组常用代际还可以切换[传输条件](preview/rate-study.png) |
-| 应用分支 | [物联网](index.html#branches/iot) | 在四种[应用场景](preview/branches.png)中挑选感兴趣的问题，看[家庭回程](preview/home-slots.png)、唤醒、遮挡与车辆交会，再跳转到单项机制 |
+| 代际对比 | [Wi-Fi 6 与 Wi-Fi 7](index.html#compare/ax,be) | 选取常用组合、交换位置、对比[峰值和带宽](preview/compare.png)，五组常用代际还可以切换[传输条件](preview/rate-study.png)，展开[同条件试算](preview/common-rate.png)区分连接速率和每台吞吐量 |
+| 应用分支 | [物联网](index.html#branches/iot) | 在四种[应用场景](preview/branches.png)中挑选感兴趣的问题，看[家庭回程](preview/relay-map.png)、[上报耗电](index.html#branches/iot)、[毫米波绕行](preview/beam-path.png)与[车辆交会](index.html#branches/vehicle)，再跳转到单项机制 |
 
 首页从 Wi-Fi 7 开始，点击「自动播放」可从 1997 年顺序浏览。在时间轴页面使用左右方向键或在主图上左右滑动可切换年代。按 Ctrl K 或 ⌘ K 搜索，回车打开第一项，Esc 关闭弹窗。
 
@@ -48,11 +48,13 @@
 
 [专题目录](preview/stories.png)按五组问题组织。换条件从第 01 步看起，也可以直接点步骤。通过「单项原理」进入技术页后，点击「返回专题」会恢复条件和进度。
 
-31 个专题共 365 组条件，30 个专题配有分步图，首次连接使用专用时序图，均随当前步骤更新。桌面左右对照，手机先看步骤与图，再看整轮结果。比如[两台手机同时下载](preview/journey-downlink.png)时，沿同一列看两台是否同时接收。看[尾部时延](preview/journey-delay-mobile.png)时，虚线是 20 ms 播放期限。
+例如，从[连接速率专题](index.html#stories/rate/0-0-4)最后一步点进 PHY Rate，可以[接着看这组条件](preview/rate-linked.png)。从[等待特别久](index.html#paths/packets/2)进入专题，可以比较[等到超时](preview/recover-gap.png)与成功补发时哪些帧能交付。
+
+31 个专题共 404 组条件，分步图随步骤更新。首次连接按方向显示收发，退避、[握手](preview/key-confirm.png)和 Mesh 转发可以点当前格子看细节。桌面左右对照，手机先看步骤与图，再看整轮结果。比如[两台手机同时下载](preview/journey-downlink.png)时，沿同一列看两台是否同时接收。看[尾部时延](preview/journey-delay-mobile.png)时，虚线是 20 ms 播放期限。
 
 [发送编码](preview/encode-flow.png)把三个频率的波相加，切到接收专题可以用同一输入核对判决。[测距定位](preview/locate-end.png)逐步加入距离圆，最后比较真实位置与估计位置。单项链接按本轮步骤、其他条件、延伸阅读分组。
 
-技术正文和搜索共用 48 个基础概念。在 [OFDMA](index.html#features/ofdma) 开头点 [RU](preview/ru-note.png) 看分块。长页顶部的定位栏可以直接打开实验、过程和[报文解析](preview/reading-packet.png)，并保留原链接参数。
+技术正文和搜索共用 72 个基础概念。在 [OFDMA](index.html#features/ofdma) 开头点 [RU](preview/ru-note.png) 看分块。长页顶部的定位栏可以直接打开实验、过程和[报文解析](preview/reading-packet.png)，并保留原链接参数。
 
 | 分类 | 按演示顺序打开 |
 | --- | --- |
@@ -70,6 +72,7 @@
 | [发现 6 GHz 网络](index.html#stories/find6) | 先改变找信道的方法，再比较提前收到短提示和直接得到完整信息 | [手机](preview/story-find6-mobile.png) |
 | [一份数据怎么发出去](index.html#stories/send) | 比较数据损坏与确认丢失，数清重发和交付次数 | [重试](preview/story-delivery.png) |
 | [多台手机同时上传](index.html#stories/upload/1-0-6-1-1) | 甲、乙、丙各有 600、300、300 B。让乙漏听触发或校验失败，对比分配、交付、全部发完的用时与有效吞吐量 | [漏听](preview/story-upload.png) · [损坏](preview/story-upload-mobile.png) |
+| [同一批数据谁先发完](index.html#stories/upload/0-2-7-1-1) | 首轮轮流用 190 μs，并行用 160 μs。甲还有 1200 B，后两轮也只能占一半，最终分别用 290 和 480 μs | [整轮对照](preview/upload-totals.png) · [三台队列](preview/upload-queues.png) |
 | [连接速率与实际吞吐量](index.html#stories/speed) | 让 C 损坏，比较三种打包方式，再用相同条件打开吞吐量页 | [桌面](preview/story-speed.png) · [手机](preview/story-speed-mobile.png) |
 | [选择频段](index.html#stories/bands) | 从同一房间换到隔墙后，对照两个方向的信号余量 | [手机](preview/story-bands-mobile.png) |
 | [快速接入](index.html#stories/quickjoin/2-1-3) | 分别改变发现和认证方式，看找信道、等公告和接入各花多久 | [桌面](preview/story-quickjoin.png) |
@@ -84,7 +87,11 @@ Wi-Fi 8 的 [NPCA](index.html#stories/research/0)、[DSO](index.html#stories/res
 
 ## 交互式技术页
 
-113 个技术页都可以先看一个小例子，共有 293 种演示条件和 56 组概念对照。打开 [OFDMA](index.html#features/ofdma)，切换「轮流发」和「同时发」，看三台手机收到各自的消息需要几轮。点「概念对照」可比较 OFDM、OFDMA、MU-MIMO 和 Multi-RU。图下的追问解释少发几轮为什么不保证更快。选择「继续比较」下的问题，可以从同一项技术换到另一个对照。
+[图谱目录](preview/catalog-jump.png)可以跳转到指定主题，或先收起全部再展开一组。点技术页顶部的星标收藏，回到图谱可查看收藏和最近阅读的六项。记录和紧凑列表偏好只保存在本地浏览器，限制存储时仅在当前标签页保留。
+
+113 个技术页都可以先看一个小例子，共有 296 种演示条件和 56 组概念对照。打开 [OFDMA](index.html#features/ofdma)，切换「轮流发」和「同时发」，看三台手机收到各自的消息需要几轮。点「概念对照」可比较 OFDM、OFDMA、MU-MIMO 和 Multi-RU。图下的追问解释少发几轮为什么不保证更快。选择「继续比较」下的问题，可以从同一项技术换到另一个对照。
+
+[消息何时能收到](preview/tim-delivery.png)可以单独改到达时间、DTIM 周期和查单播的时刻。[换站被谁拒绝](preview/btm-roles.png)分清手机拒绝建议和目标拒绝关联。[队列报告](preview/bsr-queue.png)与[三台手机上传](index.html#stories/upload/0-1-2-3-1)共用 1200、600、300 B 这组示例。
 
 [桌面首屏](preview/intro-ofdma.png) · [手机首屏](preview/intro-ofdma-mobile.png) · [信号变弱与降档](preview/intro-mcs-mobile.png) · [OFDM 频偏](preview/intro-ofdm-mobile.png) · [四次握手缺 M4](preview/intro-fourway-mobile.png) · [概念对照](preview/concepts-mobile.png) · [按问题搜索](preview/search-mobile.png)
 
@@ -92,7 +99,7 @@ Wi-Fi 8 的 [NPCA](index.html#stories/research/0)、[DSO](index.html#stories/res
 - 展开「收发过程与报文」或「过程与依据」可查看逐步过程、配套计算、字段、原理与出处。部分时长计算与收发过程共用同一组条件，点「展开时间计算和假设」查看。
 - 在搜索框输入「隔墙网速慢」「走动掉线」「手机耗电」等日常说法，可以先找场景，再看相关技术。也可直接输入 OFDMA、802.11mc 或具体字段名。
 - 输入「什么是 TWT」「OFDMA 有什么用」可直达技术页。搜[「RU 是什么」](preview/search-mobile.png)会先解释资源单元，再指向 OFDMA。
-- 搜索「OFDM 和 OFDMA 的区别」「TWT 和 R-TWT 的区别」或「WPA2 vs WPA3」，回车打开对应对照。搜[「FILS 和 UPR 的区别」](preview/search-compare-mobile.png)时，FILS 在这个组合里指快速发现帧。搜「802.11k/v/r」可直接进入漫游专题。
+- 搜索「OFDM 和 OFDMA 的区别」「TWT 和 R-TWT」或「WPA2 vs WPA3」，回车打开对应对照。搜[「FILS 和 UPR 的区别」](preview/search-compare-mobile.png)时，FILS 在这个组合里指快速发现帧。搜「802.11k/v/r」可直接进入漫游专题。
 
 按代际打开 [Wi-Fi 4](index.html#features/gen/n)、[Wi-Fi 5](index.html#features/gen/ac)、[Wi-Fi 6](index.html#features/gen/ax)、[Wi-Fi 6E](index.html#features/gen/axe)、[Wi-Fi 7](index.html#features/gen/be)、[Wi-Fi 8 草案](index.html#features/gen/bn)。目录先列变化，再列沿用和通用机制。筛选 [Wi-Fi 6 的 Beacon 对照](index.html#features/gen/ax/beacon/compact) 后，可进入详情再用面包屑或浏览器后退回到原卡片。上一项和下一项沿当前筛选结果翻页。[查看代际目录](preview/generation.png)
 
@@ -274,6 +281,7 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 
 | 交互页面 | 可以观察什么 | 页面预览 |
 | --- | --- | --- |
+| [64-QAM](index.html#features/qam64) 至 [4096-QAM](index.html#features/qam4096) | 依次观察两轴编码、每符号新增位数、同样偏移和角点越界。四档放在[同一专题](index.html#stories/denseqam)比较。 | [角点偏移](preview/qam-boundary.png) |
 | [MCS](index.html#features/mcs) | 切换 0～13 档，对比星座图、每个点的比特数和纠错冗余。 | [星座图与编码率](preview/mcs.png) |
 | [GI](index.html#features/gi) | 调节回波时延和保护间隔，观察取样窗口与三档速率的变化。 | [回波与取样](preview/gi.png) |
 | [NSS](index.html#features/nss) | 改变收发链数和信道条件，看八份数据如何分轮发送。 | [并行空间流](preview/nss.png) |

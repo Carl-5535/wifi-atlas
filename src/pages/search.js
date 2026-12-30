@@ -2,11 +2,11 @@
 // These patterns suggest reading, not a diagnosis of a network.
 const everydayQuestions=[
   ['missing6',/6g.*(搜不到|看不到|找不到)|(搜不到|看不到|找不到).*6g/],
-  ['offline',/上不了网|上不去网|无互联网|没网|无法上网|不能上网|无网|没.*网络.*连接|连.*没有网络/],
-  ['full',/满格.*(慢|卡)|(慢|卡).*满格/],
+  ['offline',/上不了网|上不去网|没有网络|无互联网|没网|无法上网|不能上网|无网|没.*网络.*连接|连.*没有网络/],
+  ['full',/(满格|信号好|信号强).*(慢|卡)|(慢|卡).*满格/],
   ['oneband',/只有一条链路|(wifi7|多链路|mlo).*(只连|只用|只有|没有|没用|一条|单链|没同时)/],
   ['narrow',/320.*(只|部分|缩|没|窄|降)/],
-  ['late',/(消息|通知|待机).*(慢|延迟|迟到|晚到)/],
+  ['late',/(消息|通知|待机).*(慢|延迟|迟到|晚到|收不到|不来)|收不到.*(消息|通知)/],
   ['cast',/投屏|无线显示/],
   ['antennas',/天线.*(翻倍|速度|增加|增多|没|多)|加.*天线/],
   ['coverage',/双向覆盖|能连上.*不能传|上传慢|隔墙.*上行|发不出去|看得见.*连不上|看得到.*连不上|能搜到.*连不上|隔墙.*连不上|穿墙衰减|发射功率|手机回不去|上行弱|几堵墙/],
@@ -16,7 +16,7 @@ const everydayQuestions=[
   ['wave',/感知|有人经过|人走过|反射|还原信号|信号变形|解调|回波/],
   ['join',/智能灯|自动入网|自动连|入网配置|配网|扫码|二维码|无屏|没有键盘|地址变|私有地址|公共热点.*自动/],
   ['signal',/弱信号|穿墙|隔.{0,3}墙|信号.{0,3}(?:差|弱|不好|不稳|变低)|距离远|路由器太远|离.{0,3}远|隔壁房间|信号格/],
-  ['roam',/漫游|走动|换房间|切换.{0,4}(?:断|卡)|走廊|断音|掉线|断流|断连|掉线重连|总是断|老是断|经常断|断断续续/],
+  ['roam',/漫游|切换ap|换ap|走动|换房间|切换.{0,4}(?:断|卡)|走廊|断音|掉线|断流|断连|掉线重连|总是断|老是断|经常断|断断续续/],
   ['slow',/(?:wifi|无线网|上网|网络|家里网)(?:有点|非常|太|很|特别|好)?慢|网速|下载.{0,4}(?:慢|速度|不快)|跑不满|满格|速度.{0,3}慢|带宽.{0,4}(?:不足|跑不满)|测速|上网慢|传得慢/],
   ['latency',/卡顿|延迟|时延|卡住|卡死|游戏卡|视频.{0,3}卡|抖动|很卡|一直卡|缓冲|ping.{0,2}高|跳ping|打游戏|丢包率/],
   ['sleep',/省电|耗电|费电|待机|电池|续航|休眠|唤醒|掉电/],
@@ -41,7 +41,7 @@ const searchAliases={
   cca:['CCA','NAV'],rts:['RTS','CTS'],tim:['TIM','DTIM'],bsr:['BSR','BSRP'],interference:['CCI','ACI'],
   mcs:['Modulation and Coding Scheme'],throughput:['吞吐量','有效吞吐量'],phy:['连接速率','物理层速率'],
   overlap:['2.4G','2.4G Wi-Fi'],band5:['5G','5G Wi-Fi','5G 和 5GHz'],band6:['6G','6G Wi-Fi'],fd:['FILS','FD'],
-  beam:['波束成形'],retry:['重传','普通确认'],blockack:['块确认'],csma:['退避'],bond:['带宽','信道带宽']
+  beam:['波束成形'],retry:['重传','普通确认'],blockack:['块确认','BA'],csma:['退避'],bond:['带宽','信道带宽']
 };
 // Exact glossary hits carry a short answer and point at the lesson that illustrates it.
 const searchConcepts=[
@@ -92,7 +92,31 @@ const searchConcepts=[
   ['NAV','虚拟载波侦听计时器','cca','听到别人预约了多久，即使暂时安静也要等预约结束。','Network Allocation Vector'],
   ['GI','保护间隔','gi','在有效符号前留一段时间，减轻迟到回波对下一符号的影响。','Guard Interval'],
   ['MCS','调制与编码档位','mcs','把每个点能装几位和其中多少用于有效信息组合成一个档位。','Modulation and Coding Scheme'],
-  ['NSS','空间流数','nss','表示同时传送的独立数据流数量。天线数量只决定部分上限。','Number of Spatial Streams']
+  ['NSS','空间流数','nss','表示同时传送的独立数据流数量。天线数量只决定部分上限。','Number of Spatial Streams'],
+  ['Authentication','认证','bss','先完成接入所需的认证交换。开放系统认证不核对家庭口令，SAE 在这一步验证口令。'],
+  ['Association','关联','bss','手机请求加入一个 BSS，AP 接受后分配 AID。已关联仍可能需要验证身份和建立密钥。'],
+  ['Reassociation','重关联','roam','手机向接入点重新申请关联，请求中还会带上原 AP 的地址。'],
+  ['AID','关联标识','tim','接入点给已关联的终端分配的短编号。手机可以据此在 TIM 里找到自己的提示位。'],
+  ['MAC 地址','链路层地址','macaddr','MAC 地址可以指设备接口。BSSID 用来标识某个 BSS，同一设备可以提供多个 BSSID。','MAC Address','BSSID 与 MAC 的关系'],
+  ['VAP','虚拟接入点','mbssid','同一套无线设备可以提供多个逻辑接入点，各自拥有独立的网络标识。','Virtual AP'],
+  ['MLD','多链路设备','mlo','多条无线链路协同工作，对上层呈现为一个设备。','Multi-Link Device'],
+  ['Link ID','链路标识','mlo','在同一组多链路连接中识别某条链路的编号，和信道号分开看。'],
+  ['AKM','认证与密钥管理方式','rsn','公告里列出可用方式，终端要选择双方都支持的一种，例如 SAE。'],
+  ['PMK','成对主密钥','fourway','双方建立的密钥基础，后续握手用它派生本次连接所需的密钥。'],
+  ['PTK','成对临时密钥','fourway','由双方根据主密钥、地址和随机数派生的一组密钥，用于握手保护和单播数据等。'],
+  ['GTK','组临时密钥','fourway','接入点分发给组成员，用于保护发给这一组的广播和组播数据。'],
+  ['Trigger','触发帧','trigger','路由器发出的上行通知，说明哪些资源可用以及如何回复。','Trigger Frame'],
+  ['BSRP','缓存状态轮询','bsr','接入点先请终端上报排队情况。分配给报告的资源和稍后传数据的资源可以不同。'],
+  ['OBO','上行随机退避计数','uora','终端按本轮合格的随机接入资源块数更新计数，轮到自己后才随机选块。'],
+  ['TXOP','发送机会','txop','争到信道后可用的一段发送时间，数据和必要的交换都要放得下。'],
+  ['TID','业务标识','tidmap','标明数据属于哪类业务。多链路设备可以按它限制可用链路。'],
+  ['Sequence Number','序列号','retry','用于识别同一序列里的帧。重发同一帧时保留原序号，帮助接收方去重。'],
+  ['Retry Bit','重试位','retry','帧控制字段中标明重发的位。接收方还要检查序列信息，才能判断是否重复。'],
+  ['BA Bitmap','块确认位图','blockack','从约定的起始序号逐位查看哪些帧已收到，发送方据此选择要补的帧。','Block ACK Bitmap'],
+  ['Beacon Interval','信标间隔','tsf','相邻两个计划信标时间的间隔。100 TU 等于 102.4 毫秒，信道忙时实际发送可能推迟。'],
+  ['DTIM Count','组播提示倒计时','tim','当前信标距下一次 DTIM 还隔几个信标间隔。0 表示当前就是 DTIM，再看有没有组播缓存。'],
+  ['Airtime','空口时间','fairness','一份传输占用无线信道的时间。同样的数据发得越慢，占用就越久。'],
+  ['RTT','往返时间','ftm','从发出到收到回复经过的时间。测距时还要扣除对方处理和等待的时间。']
 ];
 function conceptFor(term){
   return searchConcepts.find(([name,label,,, ...aliases])=>[name,label,...aliases].some(x=>searchText(x)===term));
@@ -119,6 +143,10 @@ function searchIndex() {
 }
 // Direct questions can name a flow, a symptom, or a specific branch.
 const searchIntents=[
+  [/(人多|人一多|设备多).*(慢|卡)/,'','full',0],
+  [/(双频|两条链路|多链路|mlo).*(翻倍|两倍|一倍|加速)/,'','links',2],
+  [/隐藏节点|互相听不见/,'','airtime',2],
+  [/(等|等待).*(缺帧|缺口|补发)|重排序.*超时/,'','packets',2],
   [/(老|旧|慢速)设备.*(慢|影响|占)|拖慢.*网络/,'#stories/legacyair','users',2],
   [/选.*频段|频段.*(选|好)|24g.*5g.*(6g|好|选)|5g.*24g.*(好|选)/,'#stories/bands','signal',2],
   [/快速(初始)?接入|发现.*认证|fils.*(区别|接入)/,'#stories/quickjoin','missing6',1],
@@ -127,8 +155,8 @@ const searchIntents=[
   [/没(有)?路由器|直连.*服务|direct.*aware/,'#stories/nearby','join',2],
   [/6g.*(发现|怎么连|如何连|如何接入|怎样连)|(连接|连上|接入|发现).*6g/,'#stories/find6','missing6',0],
   [/(80211)?k(?:80211)?v(?:80211)?r|快速漫游/,'#stories/roam','roam',2],
-  [/企业.*(登录|认证|账号|连不上)/,'#stories/security','security',1],
-  [/公共热点.*(加密|安全)/,'','security',2],
+  [/企业.*(登录|认证|账号|连不上)/,'','security',1],
+  [/公共热点.*(加密|安全|连不上|无法连接)/,'','security',2],
   [/直接连接|设备互相发现/,'','join',2],
   [/定位|测距不准/,'#stories/locate','wave',2],
   [/(同时|多台|多部|很多|多人|多用户).*(下载|接收|收到|下行)|下行ofdma/,'#stories/downlink','users',0],
@@ -142,12 +170,19 @@ const searchIntents=[
 ];
 // Match names at their actual positions. In "OFDM 与 OFDMA" the longer
 // second name must not suppress the separate first occurrence of OFDM.
-const comparisonQuestion=/区别|对比|比较|vs|差异|不同|差别|怎么选|谁更快/;
+const comparisonQuestion=/区别|对比|比较|vs|差异|不同|差别|怎么选|谁更快|和|与|及/;
+let comparisonTerms;
+function comparisonVocabulary(){
+  if(!comparisonTerms){
+    const aliases={...searchAliases,phy:['PHY 速率','连接速率'],mru:['Multi RU']};
+    comparisonTerms=courseOrder.flatMap(id=>[features[id][0],...(aliases[id]||[])].map(name=>[searchText(name),id]))
+      .sort(([a],[b])=>b.length-a.length);
+  }
+  return comparisonTerms;
+}
 function comparisonTopics(term){
-  if(!comparisonQuestion.test(term))return [];
-  const aliases={...searchAliases,phy:['PHY 速率','连接速率'],mru:['Multi RU']};
-  const words=courseOrder.flatMap(id=>[features[id][0],...(aliases[id]||[])].map(name=>[searchText(name),id]))
-    .sort(([a],[b])=>b.length-a.length);
+  if(/(24g.*5g|5g.*24g).*(哪个好|怎么选)/.test(term)||!comparisonQuestion.test(term))return [];
+  const words=comparisonVocabulary();
   const ids=new Set();
   for(let i=0;i<term.length;){
     const hit=words.find(([word])=>term.startsWith(word,i));
@@ -175,8 +210,23 @@ function comparisonMatch(term,hits=comparisonTopics(term)){
   if(group)return ['概念对照',name,group[1],'data-search-compare="'+hits[0]+'" data-group="'+topicComparisons.indexOf(group)+'"'];
 }
 function searchMatches(index,query) {
-  const term=questionTerm(index,searchText(query));
+  const pair=query.trim().split(/[\s/、]+/);
+  const pairIds=pair.length===2&&pair.every(word=>/^[a-z][a-z0-9-]*$/i.test(word))?
+    pair.map(searchText).map(word=>comparisonVocabulary().find(([key])=>word===key)?.[1]):[];
+  const normalized=pairIds[0]&&pairIds[1]&&pairIds[0]!==pairIds[1]&&!comparisonVocabulary().some(([key])=>key===searchText(query))?pair.join('和'):query;
+  const term=questionTerm(index,searchText(normalized)).replace(/80211(ax|ac|be|bn|n)(?![a-z])/g,(s,t)=>/和|与|对比|区别|vs/.test(query)?({ax:"wifi6",ac:"wifi5",be:"wifi7",bn:"wifi8",n:"wifi4"})[t]:s);
   if (!term) return index;
+  const differences=[
+    ['SSID','BSSID','bss','SSID 是网名，BSSID 区分同名网络背后的不同接入点。'],
+    ['RSSI','SNR','autorate','RSSI 看收到的信号有多强，SNR 看信号比噪声强多少。'],
+    ['认证','关联','bss','认证完成相应的身份交换，关联建立接入关系。后面可能还要握手才能传数据。'],
+    ['BSSID','MAC','macaddr','BSSID 标识一个 BSS，MAC 地址还可标识发送或接收接口。']
+  ];
+  if(comparisonQuestion.test(term))for(const [a,b,id,answer] of differences){
+    const words=term.replace(/的?区别|对比|比较|差异|不同|差别|地址/g,'').split(/和|与|及|vs/);
+    if(words.includes(searchText(a))&&words.includes(searchText(b)))
+      return [['基础概念',a+' 与 '+b,answer,'href="#features/'+id+'" data-dismiss']];
+  }
   const suggestions=new Set(),routes=new Map();
   const compared=comparisonTopics(term);
   if(compared.length>1)for(const id of compared)suggestions.add('#features/'+id);
@@ -193,7 +243,20 @@ function searchMatches(index,query) {
     routeTopics(branch).forEach(id=>suggestions.add('#features/'+id));
   }
   const focused=/搜不到|找不到|看不到|隔墙|看得见|能搜到|看得到|配网|上不了网|上不去网|没网|不能上网|无法上网|无网/;
+  const missing5=!term.includes('6g')&&/(5g.*(搜不到|找不到|看不到)|(搜不到|找不到|看不到).*5g)/.test(term);
   if(branchMatch)recommend(...branchMatch);
+  else if(missing5){
+    suggestions.add('#features/band5');
+    suggestions.add('#stories/bands');
+    suggestions.add('#features/dfs');
+  }else if(/(四次握手|4次握手).*(失败|超时|没收到)/.test(term)){
+    suggestions.add('#features/fourway');
+    recommend('offline');
+  }else if(/1201.*(跑不到|不够|实际|显示|慢)|显示.*1201/.test(term)){
+    suggestions.add('#stories/speed');
+    recommend('slow');
+  }else if(/6g.*连不上|连不上.*6g/.test(term))recommend('missing6',2);
+  else if(/mlo.*(开|用|启)/.test(term))suggestions.add('#features/mlo');
   else if(!focused.test(term)){
     const intent=searchIntents.find(([pattern])=>pattern.test(term));
     if(intent){
@@ -213,6 +276,7 @@ function searchMatches(index,query) {
     !term.startsWith(searchText(generationGuide[key].name)+'e'));
   if(gen)suggestions.add('#features/gen/'+gen);
   for(const [key,pattern] of everydayQuestions)if(pattern.test(term)){
+    if(missing5&&key==='discovery')continue;
     const n=key==='roam'&&/断音|切换.*断/.test(term)?2:key==='join'&&/自动连.*热点/.test(term)?1:0;
     recommend(key,n);
   }

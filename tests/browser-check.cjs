@@ -164,7 +164,7 @@ async function checkCsaStart(page,touch=false){
 // Near the end of a short page, reducing the feedback height can clamp scrollY.
 // Replay fixed screen coordinates so locator auto-scrolling cannot hide a jump.
 async function checkPrimerPosition(page){
-  for(const id of ['passpoint','dcm','wpa3','macaddr','mesh','bss','uora']){
+  for(const id of ['passpoint','dcm','wpa3','macaddr','mesh','bss','uora','tim','btm','qam4096','emlsr','bsr']){
     await page.goto(url+'#features/'+id);
     const brief=page.locator('[data-lesson="'+id+'"] .brief');
     const {top,points}=await brief.evaluate(el=>{
@@ -500,6 +500,155 @@ async function checkStarter(page,touch=false){
   assert.equal(page.url(),url+'#features/start/1');
 }
 
+async function checkLearningScenes(page,touch=false){
+  const press=selector=>page.locator(selector).first()[touch?'tap':'click']();
+  await page.goto(url+'#features/qam64');
+  await press('[data-readpart=lab]');
+  const dots=page.locator('.lab .qam'),bits=page.locator('.iq-coords');
+  await dots[touch?'tap':'click']();
+  const before=await bits.innerText();
+  await dots.press('ArrowLeft');
+  assert.notEqual(await bits.innerText(),before);
+  assert.match(await bits.innerText(),/共 6 位/);
+  assert.equal(await page.locator('.corner-grid').isVisible(),false);
+  await press('.rotation-details summary');
+  const slider=page.locator('[data-adjust=rotation]');
+  await slider.press('Home');
+  await slider.press('End');
+  assert.equal(await page.locator('.rotation-details .corner-grid').count(),1);
+  assert.deepEqual(await page.locator('.corner-grid strong').allTextContents(),['正确','越界','越界','越界']);
+  assert.equal(await page.locator('.lab .qam').count(),1);
+  await page.goto(url+'#features/tim');
+  await press('[data-brief="2"]');
+  for(const [id,n] of [['period',2],['arrival',3],['wake',5]]){
+    await page.locator('[data-tim='+id+']').selectOption(String(n));
+  }
+  assert.match(await page.locator('.brief-feedback').innerText(),/单播第 5 格，组播第 4 格/);
+  assert.equal(page.url(),url+'#features/tim');
+  await press('[data-brief="1"]');
+  assert.ok(await page.locator('[data-tim=wake]').isDisabled());
+  await press('[data-brief="0"]');
+  assert.ok(await page.locator('[data-tim=period]').isDisabled());
+  for(const [path,n,pattern] of [['security/1-1-2',4,/等不到/],['send/0-0-2',6,/可以发/],['mesh/0-0-2',3,/已到主节点/]]){
+    await page.goto(url+'#stories/'+path);
+    const details=page.locator('[data-event-detail]');
+    await details.first().waitFor();
+    assert.equal(await details.count(),n);
+    await details.last()[touch?'tap':'click']();
+    assert.match(await page.locator('.event-detail').innerText(),pattern);
+    assert.equal(page.url(),url+'#stories/'+path);
+    assert.equal(await page.locator('[data-event-detail][aria-pressed=true]').count(),1);
+  }
+  await page.goto(url+'#stories/upload/0-2-0-1-1');
+  assert.doesNotMatch(await page.locator('.flow-map').innerText(),/✓|dBm/);
+  await press('[data-story="go-7"]');
+  assert.match(await page.locator('.flow-map').innerText(),/✓/);
+  assert.match(await page.locator('.story-stage').textContent(),/290 μs[\s\S]*480 μs/);
+  await page.goto(url+'#compare/ax,be');
+  const panel=page.locator('.common-study');
+  await press('.common-study summary');
+  const fixed=await page.locator('.study-figure').innerText();
+  assert.equal((await panel.innerText()).match(/1201 Mbps/g)?.length,2);
+  await panel.locator('[data-common=band]').selectOption('4');
+  await press('[data-common=high]');
+  assert.match(await panel.innerText(),/320 MHz[\s\S]*4096-QAM/);
+  for(const [id,j] of [['users',2],['busy',2],['traffic',1],['signal',2],['streams',0]]){
+    const before=await panel.locator('strong').first().innerText();
+    await panel.locator('[data-common='+id+']').selectOption(String(j));
+    assert.notEqual(await panel.locator('strong').first().innerText(),before,id);
+  }
+  assert.equal(await page.locator('.study-figure').innerText(),fixed);
+  await press('.tech-link');
+  await page.waitForSelector('.brief');
+  await page.goBack();
+  await page.waitForSelector('.common-controls select');
+  assert.equal(await page.locator('[data-common=band]').inputValue(),'4');
+  for(const key of ['home','mmwave','vehicle','iot']){
+    await page.goto(url+'#branches/'+key);
+    await page.waitForSelector('.branch-visual');
+    const seen=new Set();
+    for(const button of await page.locator('[data-setting]').all()){
+      await button[touch?'tap':'click']();
+      seen.add(await page.locator('.branch-visual svg').evaluate(el=>el.innerHTML.replace(/<text.*?<\/text>/g,'')));
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),key);
+    }
+    assert.equal(seen.size,await page.locator('[data-setting]').count(),key);
+  }
+}
+
+async function checkLinkedExamples(page,touch=false){
+  const press=selector=>page.locator(selector).first()[touch?'tap':'click']();
+  for(const [hash,expected] of [
+    ['stories/roam/1-2-3','8 ms'],['stories/rate/0-0-4','114.7 Mbps'],
+    ['stories/find6/2-1-0','漏掉 9'],['stories/upload/0-2-0-1-1','路由器先取得'],
+    ['paths/late','单播'],['paths/missing6','扫描范围']
+  ]){
+    await page.goto(url+'#'+hash);
+    await press(hash.startsWith('paths')?'.path-links a':'.story-event a');
+    await page.waitForSelector('.example-source');
+    assert.ok((await page.locator('.brief-feedback').innerText()).includes(expected),hash);
+    await press('.crumbs a');
+    await page.waitForURL(url+'#'+hash);
+  }
+  await page.goto(url+'#paths/slow');
+  await press('.path-links a:nth-child(2)');
+  await page.waitForSelector('[data-lesson=throughput]');
+  assert.match(await page.locator('.brief-feedback').innerText(),/130.9 Mbps/);
+  assert.match(page.url(),/512-8-0-100-2/);
+  for(const [id,which] of Object.entries({fd:2,upr:2,ft:3,wpa3:1,pspoll:1,uapsd:2,tidmap:2,emlsr:2})){
+    await page.goto(url+'#features/'+id);
+    await press('[data-readpart=process]');
+    const chosen=page.locator('.trail-route [aria-pressed=true]');
+    await chosen.waitFor();
+    assert.equal(await chosen.getAttribute('data-trail-step'),'0',id);
+    await press('[data-readpart=packet]');
+    assert.equal(await chosen.getAttribute('data-trail-step'),String(which),id);
+    if(id==='fd'){
+      await press('.trail-route [data-trail-step="3"]');
+      await press('[data-readpart=packet]');
+      assert.equal(await chosen.getAttribute('data-trail-step'),'3');
+    }
+  }
+  await page.goto(url+'#features/ofdma');
+  await press('[data-star]');
+  await page.goto(url+'#features');
+  await page.reload();
+  await press('.reading-shelf summary');
+  await page.waitForSelector('.reading-shelf div:last-child a[href="#features/ofdma"]');
+  await press('[data-fold-all]');
+  assert.equal(await page.locator('.topic-card:visible').count(),0);
+  await page.locator('.catalog-jump select').selectOption('2');
+  assert.ok(await page.locator('.topic-card:visible').count());
+  await press('.topic-card:visible');
+  await press('.crumbs a');
+  await page.waitForSelector('.topic-card:visible');
+  assert.equal(await page.locator('.topic-grid:visible').count(),1);
+  if(await page.locator('[data-explore=list]').getAttribute('aria-pressed')==='true')await press('[data-explore=list]');
+  await press('[data-explore=list]');
+  await page.goto(url+'#features');
+  await page.reload();
+  await page.waitForSelector('.catalog.compact');
+  if(!touch)return;
+  await page.goto(url+'#stories/upload');
+  await press('[data-settings-toggle]');
+  await press('[data-story=next]');
+  assert.equal(await page.locator('.story-settings').isVisible(),false);
+  await press('.story-event a');
+  await press('.crumbs a');
+  await page.waitForSelector('.story-actions');
+  assert.equal(await page.locator('.story-settings').isVisible(),false);
+  await press('[data-settings-toggle]');
+  await page.waitForSelector('.story-settings');
+  for(const id of ['ofdm','ofdma','mu','rts','qam64']){
+    await page.goto(url+'#features/'+id);
+    await press('[data-readpart=lab]');
+    for(const part of ['result','controls','diagram']){
+      await press('[data-lab-section='+part+']');
+      assert.ok(await page.evaluate(()=>document.activeElement.matches('.lab,.lab *')&&
+        document.activeElement.getBoundingClientRect().top>=85&&document.activeElement.getBoundingClientRect().top<innerHeight),id+' '+part);
+    }
+  }
+}
 async function checkReadingReturn(page,touch=false){
   const press=selector=>page.locator(selector).first()[touch?'tap':'click']();
   const wait=selector=>page.locator(selector).first().waitFor();
@@ -636,6 +785,8 @@ async function check() {
     await checkStarter(page);
     await checkStories(page);
     await checkReadingReturn(page);
+    await checkLinkedExamples(page);
+    await checkLearningScenes(page);
     await checkCsaStart(page);
     await checkGuidedLessons(page);
     await checkScenarioTables(page);
@@ -669,6 +820,9 @@ async function check() {
           if(!document.querySelector('.lesson[data-lesson="'+id+'"] .lab'))failed.push([id,'lesson missing']);
           const quick=document.querySelector('.brief'),labBefore=JSON.stringify(labState),urlBefore=location.hash;
           const options=quick.querySelectorAll('[data-brief]'),answers=new Set();
+          const limit=innerWidth===320?720:innerWidth===390?844:innerWidth===1366?768:innerHeight;
+          if(quick.querySelector('.brief-feedback strong').getBoundingClientRect().bottom+scrollY>limit)
+            failed.push([id,'initial result below fold']);
           if(document.querySelector('.lesson-level[open]')||options.length<2)failed.push([id,'layers']);
           for(const button of options) {
             button.click();
@@ -1307,6 +1461,8 @@ async function check() {
     await checkStarter(mobile,true);
     await checkStories(mobile,true);
     await checkReadingReturn(mobile,true);
+    await checkLinkedExamples(mobile,true);
+    await checkLearningScenes(mobile,true);
     await checkCsaStart(mobile,true);
     await checkGuidedLessons(mobile,true);
     await checkScenarioTables(mobile,true);
