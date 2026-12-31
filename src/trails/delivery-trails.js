@@ -74,11 +74,11 @@ const baRef={'Wireshark 4.6 · BA 类型和位图长度':dissector+'#L37767-L379
 // 20 MHz, Ng=4, RU start/end 0..8. Extra samples at both edges and around DC.
 const hePositiveTones=[2,...Array.from({length:30},(_,i)=>4*(i+1)),122];
 const heTones=[...hePositiveTones.map(x=>-x).reverse(),...hePositiveTones];
-function feedbackReport() {
-  const {add,finish}=exchangeHeader(208,exampleAp,false,48);
+function feedbackReport(token=12) {
+  const {add,finish}=exchangeHeader(208,exampleAp,false,token===11?47:48);
   add('动作','category','Category',[30],'30 为 HE 动作类别。',oneByte);
   add('动作','action','HE Action',[0],'0 为 HE Compressed Beamforming and CQI。',oneByte);
-  add('反馈','mimo','HE MIMO Control',[8,132,0,4,3],'本例为 20 MHz 的 2 行 1 列 MU 反馈。每 4 个子载波一组，码本 0。RU 起止索引 0 到 8，探测令牌 12。首段标志为 1，剩余段数为 0。');
+  add('反馈','mimo','HE MIMO Control',[8,132,0,...wireLE(4+token*64,2)],'本例为 20 MHz 的 2 行 1 列 MU 反馈。每 4 个子载波一组，码本 0。RU 起止索引 0 到 8，探测令牌 '+token+'。首段标志为 1，剩余段数为 0。');
   add('反馈','snr','Average SNR',[12],'有符号码 12 换算为 (88 + 12) ÷ 4 = 25 dB。这里只有一列，因此只有一个平均信噪比。',oneByte);
   // Illustrative indices. Each pair of 7+5 bit matrices fills three octets.
   const angles=[],deltas=[];

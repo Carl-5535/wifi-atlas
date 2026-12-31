@@ -2,7 +2,7 @@
 const trailKeywords={
   psc:'Preferred Scanning Channel 扫描表',ftm:'Follow Up Dialog Token 时钟偏差 RTT',
   csa:'ECSA 扩展信道切换 Channel Switch Wrapper',dfs:'CAC NOP 雷达',mbssid:'EMA Profile Periodicity Non-Inheritance 配置继承',
-  obss:'Spatial Reuse Parameter Set Non-SRG',acs:'干扰权重',bw320:'Disabled Subchannel Bitmap 频块',mru:'EHT-SIG 分配索引 47',
+  obss:'Spatial Reuse Parameter Set Non-SRG',acs:'干扰权重',bw320:'Disabled Subchannel Bitmap 频块',mru:'EHT-SIG 分配索引 47 STA-ID 用户顺序',
   compat:'ERP Use Protection NonERP Present',legacy:'Membership Selector 成员资格',edca:'虚拟碰撞 内部碰撞 EDCAF',
   rts:'NAV CTS Timeout',twt:'广播 TWT Broadcast TWT',uapsd:'EOSP More Data 服务期 QoS Null',
   dsss:'Barker 巴克码 DBPSK 差分解调',cck:'DQPSK 码字 相位',ofdm:'ICI CFO 频率泄漏 加窗',
@@ -257,7 +257,7 @@ const observationNotes={
   mru:[
     'Multiple Resource Units',
     '802.11be 允许按规定组合多个资源单元给同一用户。可用组合与信道宽度和分配信令有关。',
-    'MathWorks 的 20 MHz 示例采用分配索引 47，含两个 52-tone RU 和一个 106 + 26-tone MRU。最后一个用户取得两块，共 132 个音调，包含导频。',
+    '20 MHz 的分配索引 47 依次给出一个 106 + 26-tone MRU 和两个 52-tone RU。每组一人时，第一个用户取得两块。132 个音调中有 126 个承载数据。',
     '上图四格只演示归属。不能把任意空闲格拼接，也不能把所有音调都当成数据子载波。需检查实际 EHT 分配。',
     'mruRef'
   ],

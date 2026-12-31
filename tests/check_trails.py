@@ -94,10 +94,17 @@ for key, sample in samples.items():
     if topic == 'amsdu' and step == '0':
         check_stream(body, int(m), int(c))
         continue
-    if label == '压缩反馈':
+    if topic == 'sounding' and body[0] == 0x54:
+        ndpa = check_mac(body)
+        assert (ndpa.type, ndpa.subtype, len(body)) == (1, 5, 29), key
+        assert body[16] == (11 + int(step))*4 + 2, key
+        assert body[17:25] == bytes.fromhex('03 00 20 0a 04 00 20 0a'), key
+        continue
+    if label in ('压缩反馈', '核对报告'):
         report = check_mac(body)
         assert (report.type, report.subtype, body[24:26]) == (0, 13, b'\x1e\x00'), key
-        assert int.from_bytes(body[26:31], 'little') == 0x0304008408, key
+        token = 11 if topic == 'sounding' and c == '1' else 12
+        assert int.from_bytes(body[26:31], 'little') == (token << 30) | 0x04008408, key
         assert len(body) == 164 and body[31] == 12, key
         assert body[32:35] == bytes.fromhex('a32441'), key
         # The 4.6 dissector stops at the end of the matrices. Check both

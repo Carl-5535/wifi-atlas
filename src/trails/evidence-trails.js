@@ -1,6 +1,12 @@
 // Add an independent walkthrough after existing modes. The named conditions
 // and their data stay in this layer. Lab settings and URLs never change.
 const evidenceModes={
+  cca:{name:'从 CTS 算预约',wire:true,build:reservationEvidence},
+  color:{name:'用地址核对颜色',wire:true,build:colorEvidence},
+  obss:{name:'核对发射功率',wire:true,build:reusePowerEvidence},
+  interference:{name:'对齐两端记录',build:interferenceEvidence},
+  sounding:{name:'核对探测轮次',wire:true,build:soundingEvidence},
+  preamble:{name:'从信令算时长',build:preambleEvidence},
   btm:{name:'核对目标响应',wire:true,build:transitionEvidence},
   neighbor:{name:'按清单扫描',wire:true,build:neighborEvidence},
   dpp:{name:'核对认证结果',wire:true,build:provisionEvidence},
@@ -30,6 +36,112 @@ function lessonTrailBuilder(id,p){
     return {...t,modes,condition:c??0,ledger:true,calculation:!extra.wire,
       refs:{...Object.fromEntries(p.refs.map(ref=>extraRefs[ref])),...t.refs}};
   };
+}
+const nsWifi='https://github.com/nsnam/ns-3-dev-git/blob/4059af204636298c061df368e241941fa3ff97bf/src/wifi/model/';
+function reservationEvidence(c){
+  const cts=amendTrail(controlSample('rts',1),{duration:[wireLE(60,2),'从这帧结束起再预约 60 μs。旁听者用自己的接收时间计算到期点。']});
+  const duration=evidenceValue(cts,'duration'),end=100,now=c===2?170:120,clear=[140,180,140][c];
+  const expiry=end+duration,nav=Math.max(0,expiry-now),busy=Math.max(0,clear-now),wait=Math.max(nav,busy);
+  return {conditions:['预约更久','信号更久','两者已过期'],figure:'以旁听者的时钟对齐两段等待',
+    scope:'旁听终端收到发给 …:02 的 CTS。帧尾在 100 μs，当前读数为 '+now+' μs。帧尾和忙闲时刻均取自本机日志。',
+    steps:[
+      trailStep('读预约','CTS · Duration/ID',duration+' μs','3c 00 按低字节在前读取。接收地址不是本站，假设这次预约有效。起点取 CTS 帧尾，不能从现在重新计满 60 μs。',cts,'duration'),
+      trailStep('算到期','旁听者 · 帧尾',expiry+' μs','帧尾 '+end+' + 预约 '+duration+' = '+expiry+' μs。这个时刻不随查看日志的时间改变。'),
+      trailStep('查 NAV','当前 '+now+' μs','剩 '+nav+' μs','已过 '+(now-end)+' μs。剩余预约取 max(0, '+expiry+' − '+now+') = '+nav+' μs。'),
+      trailStep('查 CCA','转闲 '+clear+' μs','剩 '+busy+' μs','从物理侦听记录回看，忙到 '+clear+' μs。与当前时刻相减，已经结束的等待按零计。'),
+      trailStep('恢复竞争','两者都空闲','再等 '+wait+' μs','两只钟同时走，取 max('+nav+', '+busy+') = '+wait+' μs。若空闲持续，再按接入规则等待相应间隔、继续退避。')],
+    result:wait?'从现在算，最早到 '+(now+wait)+' μs 才能开始累计竞争所需的空闲时间。':'现在已满足两项空闲条件。能否发送还要查先前的连续空闲时间和剩余退避。',
+    limit:'只看一只 NAV，初值为零。忽略新预约、重置和空间复用例外。CCA 转闲时刻来自事后记录，实时侦听时无法预知。'};
+}
+function colorEvidence(c){
+  const beacon=managementSample('acs',c===4?2:1),info=evidenceValue(beacon,'color'),local=info&63;
+  const rx=c===2?23:11,enabled=!(info&128),same=local===rx;
+  const source=c===1?exampleAp:targetAp;
+  const data=c===3?null:amendTrail(dataUnit([0],37,false,0,exampleSta,true),{
+    ta:[source,'From DS 为 1，To DS 为 0。本例的第二地址同时是发射方与 BSSID。'],
+    third:[source,'AP 自己产生这份数据，第三地址为源地址。']
+  });
+  const own=data&&evidenceValue(beacon,'bssid')===evidenceValue(data,'ta');
+  const verdict=!data?'归属待查':own?'本 BSS':!enabled?'另一个 BSS':same?'同色异网':'异色异网';
+  return {conditions:['同色异网','同色本网','异色异网','缺少地址','本地禁用'],figure:'先读本地信标，再跟踪同一个下行包',
+    scope:'本机已关联 …:01，在同一信道旁听发给 …:02 的下行包。记录 #37 中的前导和地址来自同一包。两个 AP 各只有一个 BSSID。',
+    steps:[
+      trailStep('查本地','信标 · HE Operation',enabled?'颜色 '+local:'颜色禁用','信标的 Address 3 为 …:01。B0–5 读到 '+local+'，B7 为 '+(info>>7)+'。'+(enabled?'可与接收前导比较。':'即使低六位相同，也不能用它判断颜色冲突。'),beacon,'color'),
+      trailStep('读前导','#37 · HE-SIG-A','收到 '+rx,!enabled?'本地禁用颜色，跳过比色，仍可核对地址。':same?'颜色与本地相同。两个网络也可能碰巧用同一编号，继续查地址。':'与本地颜色不同，提示该包可能来自另一个网络。'),
+      data?trailStep('查地址','#37 · From DS','BSSID …:'+frameHex(data.bytes[15]),'这是普通下行数据帧，To DS = 0，From DS = 1。第二地址是 BSSID。与本地信标的第三地址逐字节比较。',data,'ta'):
+        trailStep('查地址','#37 · MAC 头','没有记录','仅保留了前导日志，无法通过地址复核。',null,'',true),
+      trailStep('判归属','颜色与地址',verdict,!data?'需要补齐同一包的地址。':own?'两份地址相同，本例与本网下行一致。':'第二地址 …:03 与本地 …:01 不同。'+(enabled&&same?'两个 BSS 恰好都用 11。':'可据地址识别邻居。'))],
+    result:!data?'同色本身不足以确认来源。':enabled&&same&&!own?'颜色 11 撞号了。可记录冲突线索，不能把邻居包认成本地包。':verdict+'。判断是否可以复用还需另查策略与功率。',
+    limit:'前导颜色来自独立的 PHY 日志，未把它写入 MAC 帧。省略多 BSSID、地址伪造、冲突报告与后续换色。',
+    refs:{'Linux 6.12 · HE 颜色位':wlanSource+'#L2748-L2788'}};
+}
+function reusePowerEvidence(c){
+  const frame=reuseBeacon(false),offset=evidenceValue(frame,'maxOffset'),minimum=-82,threshold=minimum+offset;
+  const rx=c===2?-72:-78,plan=c===1?11:16,ref=21,cap=ref-(threshold-minimum),cut=Math.max(0,plan-cap);
+  const weak=rx<threshold;
+  return {conditions:['计划 16 dBm','降到 11 dBm','邻居达到门限'],figure:'分开核对听到的功率和准备发的功率',
+    scope:'20 MHz、单天线收发。已确认本地颜色 11，邻居颜色 7，属于 Non-SRG。本机选择通告允许的最高门限。',
+    steps:[
+      trailStep('查通告','AP · SR Control','偏移 '+offset+' dB','B1 为 0，未禁止 Non-SRG 复用。B2 为 1，后面有最大偏移。',frame,'srControl'),
+      trailStep('定门限','本机 · OBSS_PD',threshold+' dBm','从 '+minimum+' dBm 提高 '+offset+' dB，得到 '+threshold+' dBm。偏移的单位是 dB。',frame,'maxOffset'),
+      trailStep('比接收','邻居到本机',rx+' dBm',rx+(weak?' < ':' ≥ ')+threshold+' dBm。'+(weak?'可继续检查自身发射限制。':'没有低于门限，本次不按弱邻居处理。'),null,'',!weak),
+      ...(weak?[trailStep('算上限','SISO · 参考 '+ref+' dBm',cap+' dBm','按本例的单天线模型，上限 = 参考功率 − 门限提升量 = '+ref+' − ('+threshold+' − ('+minimum+')) = '+cap+' dBm。'),
+        trailStep('查计划','准备发 '+plan+' dBm',cut?'需降 '+cut+' dB':'符合上限',cut?'计划高出 '+cut+' dB。若不能下调，就放弃本次复用。':'计划等于上限，仍要核对 NAV、其他忙信号和退避。',null,'',!!cut)]:[])],
+    result:!weak?'收到的功率达到门限，本次等待。':cut?'邻居够弱，但按原计划发射会超出本例上限。降到 '+cap+' dBm 或更低，再查其他条件。':'本例通过接收和发射两项检查，仍须按规则竞争。',
+    limit:'采用 ns-3.45 单天线模型的参考值，只算这次复用期间的限制。设备与当地功率限制另计，不能由此推断交付成功。',
+    refs:{'Linux 6.12 · SR Control':wlanSource+'#L2964-L3000','ns-3.45 · 门限与参考功率':nsWifi+'he/obss-pd-algorithm.cc#L37-L51','功率约束':nsWifi+'he/obss-pd-algorithm.cc#L102-L109'}};
+}
+function interferenceEvidence(c){
+  const wanted=-55,interferer=[-78,-64,null][c],fcs=[true,false,null][c],sir=interferer===null?null:wanted-interferer;
+  return {conditions:['手机端干扰弱','手机端干扰强','漏记接收结果'],figure:'把同一时段的两端记录放在一起',
+    scope:'两条 20 MHz 信道部分重叠，邻居占用 80～260 μs。AP 在 100～220 μs 首发序号 37。两端时钟已对齐，仅改变手机处的带内干扰。',
+    steps:[
+      trailStep('看侦听','AP · 发送前','CCA 空闲','邻居先发，但 AP 处未触发忙判定。假设 NAV 已清、间隔和退避已满足。'),
+      trailStep('看首发','AP · 序号 37','额外等待 0 μs','计划和实际起点均为 100 μs。到 220 μs 发完，整段 120 μs 都与邻居重叠。'),
+      trailStep('查功率','手机 · 100～220 μs',sir===null?'功率缺失':'SIR '+sir+' dB',sir===null?'缺少手机侧的带内功率，不能用 AP 的侦听结果代替。':
+        '手机收到目标 '+wanted+' dBm，带内干扰 '+interferer+' dBm。信干比 SIR = '+wanted+' − ('+interferer+') = '+sir+' dB。'+(sir>=12?'高于':'低于')+'示例参考线 12 dB。'),
+      trailStep('查首收','手机 · 同一时段',fcs===null?'结果未知':fcs?'FCS 通过':'FCS 失败',fcs===null?'没有接收日志，无法统计首次收对几份。':fcs?'手机记录序号 37 校验通过，首次收对 1 份。':'该时段仅有这一次目标发送。手机记录校验失败，首次收对 0 份。失败帧的序号也不可靠。',null,'',fcs!==true)],
+    result:fcs===null?'只能确认 AP 按时发出，首次送达未知。':fcs?'两家同时发，手机仍收到这一份。':'AP 没有额外等待，手机却没收对。干扰增强与本次失败同时出现，单次记录不足以认定原因。',
+    limit:'收发日志均为合成样本。SIR 忽略噪声，12 dB 仅为教学参考。FCS 结论独立取自接收日志，未据功率推算误包率或后续重传。'};
+}
+function soundingEvidence(c){
+  const previous=soundingAnnouncement(11),current=soundingAnnouncement(12);
+  const token=f=>evidenceValue(f,'ndpaToken')>>2,aid=evidenceValue(current,'ndpaSta3')&2047;
+  const report=c===3?null:feedbackReport(c===1?11:12),stamp=c===1?400:1400,now=c===2?13400:2400;
+  const reply=report&&Math.floor(evidenceValue(report,'mimo')/2**30)%64;
+  const paired=report&&aid===3&&report.fields.find(f=>f.key==='sa').octets.every((b,i)=>b===exampleSta[i])&&
+    evidenceValue(report,'da')===evidenceValue(current,'ta')&&reply===token(current);
+  const age=(now-stamp)/1000,usable=paired&&age<=10;
+  return {conditions:['本轮刚收到','刚收到上轮','本轮已过期','没有反馈'],figure:'先配对终端和轮次，再算反馈年龄',
+    scope:'20 MHz HE 多用户探测。AP …:01 的关联表中，AID 3 对应终端 …:02。两次 NDPA 后均有 NDP 训练和反馈轮询。当前时刻 '+now+' μs。',
+    steps:[
+      trailStep('上轮公告','0 μs · AP 广播','令牌 '+token(previous),'查看令牌字节的 B2–7。后面两项 STA Info 分别列出 AID 3、4。终端 …:02 也参加了上一轮。',previous,'ndpaToken'),
+      trailStep('本轮公告','1000 μs · AP 广播','令牌 '+token(current)+' · AID '+aid,'本轮仍有这两台终端。第一项低 11 位为 '+aid+'。要查 …:02 给本轮的反馈，还得记住令牌 '+token(current)+'。',current,'ndpaSta3'),
+      report?trailStep('核对报告',stamp+' μs · …:02 → AP','返回令牌 '+reply,'按源、目的地址对上终端和 AP。HE MIMO Control 的 B30–35 读到 '+reply+'，'+(paired?'与本轮一致。':'对应上轮公告。它是缓存里最新的一份，本轮还没有更新。'),report,'mimo',!paired):
+        trailStep('查缓存','AP · 终端 …:02','没有反馈','已发出探测通知，查不到终端报告，无法计算年龄。',null,'',true),
+      trailStep('查时效','示例时限 10 ms',report?'年龄 '+age+' ms':'年龄未知',report?
+        '('+now+' − '+stamp+') ÷ 1000 = '+age+' ms。'+(!paired?'仍在时限内，但轮次不符。':usable?'在时限内，可作为本轮计算输入。':'已超过本例时限。'):'不把缺报当成刚收到。',null,'',!!report&&age>10)],
+    result:!report?'缺少报告，无法按本轮反馈计算。':!paired?'报告来自同一台终端，令牌却属于上轮。继续等本轮反馈或重新探测。':usable?'终端、令牌、时效均符合本例，可参考本轮反馈。':'轮次正确，报告已过期，本例重新探测。',
+    limit:'按日志回查缓存。10 ms 从收到报告起算，属于示例策略。时间窗内令牌没有回绕，省略 NDP 波形、轮询报文和分段重组。',
+    refs:{'Wireshark 4.6 · NDPA 令牌':dissector+'#L43694-L43706','HE STA Info':dissector+'#L56532-L56564','反馈令牌':dissector+'#L45651-L45654'}};
+}
+function preambleEvidence(c){
+  const rate=c===4?'0101':'1001',lengthBits=c===1?'000000111010':'000000111001',length=parseInt(lengthBits,2);
+  const [mbps,modulation,bpc]={'1001':[24,'16-QAM',4],'0101':[12,'QPSK',2]}[rate];
+  const perSymbol=48*bpc/2,bits=16+8*length+6,count=Math.ceil(bits/perSymbol);
+  const {head,data,total}=preambleTime(count),observed=[40,44,36,null,60][c];
+  const matches=observed===total;
+  return {conditions:['57 B','增至 58 B','帧尾不符','未记帧尾','57 B 降至 12 Mbps'],figure:'用 L-SIG 推算，再核对独立的帧尾记录',
+    scope:'5 GHz、20 MHz 非 HT OFDM。以短训练起点为 0 μs，短训练 8 μs、长训练 8 μs、L-SIG 4 μs。只读同一包的信令和数据。',
+    steps:[
+      trailStep('读速率','L-SIG · RATE',mbps+' Mbps','R1～R4 = '+rate+'，查表得 '+modulation+'、码率 1/2。48 个数据子载波 × '+bpc+' bit × 1/2 = '+perSymbol+' bit，每个符号 4 μs。'),
+      trailStep('读长度','L-SIG · LENGTH',length+' B','12 位按高位在左写作 '+lengthBits+'。PSDU 长度含 MAC 头和 FCS，不含物理层的 SERVICE、尾位和填充。'),
+      trailStep('补整符号','数据字段',count+' 个符号','16 位 SERVICE + 8 × '+length+' + 6 位 BCC 尾位 = '+bits+' bit。向上取整 ⌈'+bits+' / '+perSymbol+'⌉ = '+count+'，填充 '+(count*perSymbol-bits)+' bit。'),
+      trailStep('算帧尾','从 0 μs 起算',total+' μs','数据从 '+head+' μs 开始，持续 '+count+' × 4 = '+data+' μs。预测结束时刻为 '+head+' + '+data+' = '+total+' μs。'),
+      trailStep('对记录','接收端 · 帧尾',observed===null?'缺失':observed+' μs',observed===null?'只能给出预测值，无法核实实际记录。':'日志中数据段为 '+head+'～'+observed+' μs。'+(matches?'时长和符号数都吻合。':'比推算少 '+(total-observed)+' μs，检查截断、时间基准和记录是否配对。'),null,'',!matches)],
+    result:observed===null?'有长度和速率，没有实测帧尾。':!matches?'记录矛盾，不能用短了一个符号的记录确认整包时长。':c===4?'同样是 57 B，速率减半让数据段从 20 μs 增至 40 μs。训练与信令仍为 20 μs。':'在 24 Mbps 下，57 B 还剩 2 个填充位。多 1 B 就要多装一个符号，整包从 40 μs 增至 44 μs。',
+    limit:'使用 L-SIG 解码摘要，假设奇偶校验通过，省略保留位和信令尾位。无信号扩展，不将此算法套到 HT、HE 或 EHT 的兼容信令上。',
+    refs:{'ns-3.45 · RATE 编码':nsWifi+'non-ht/ofdm-ppdu.cc#L122-L130','OFDM 符号取整':nsWifi+'non-ht/ofdm-phy.cc#L256-L268'}};
 }
 function transitionEvidence(c){
   const reject=c===1,missing=c===2;

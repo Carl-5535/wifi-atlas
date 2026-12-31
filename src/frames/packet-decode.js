@@ -448,6 +448,15 @@ function decodeWireField(frame,f) {
     next=commit?(down?'检查两份 Commit 的组号和口令标识是否一致，再看双方的 Confirm。':'查看 AP 发回的 Commit，核对组号、标识和发送地址。'):
       down?'本例假设双方核验通过。继续核对关联响应和 EAPOL 四次握手。':'AP 核验来自终端的确认值。再看反方向的 Confirm。';
   }
+  if(k==='ndpaToken'){
+    add('Variant','公告格式',0,2,bit(0,2),'编码 2 表示 HE，每个 STA Info 占 4 字节。','ndp.token.variant');
+    add('Token Number','探测令牌',2,6,bit(2,6),'与 HE MIMO Control 的 B30–35 比较。','ndp.token.number');
+  }
+  if(k.startsWith('ndpaSta')){
+    add('AID11','关联标识',0,11,bit(0,11),'在发起探测的 AP 下核对关联表。','he_ndp.sta_info.aid11');
+    add('RU Start Index','起始资源单元',11,7,bit(11,7),'本例从索引 0 开始。','he_ndp.sta_info.ru_start');
+    add('RU End Index','结束资源单元',18,7,bit(18,7),'与反馈覆盖的最后一个资源单元核对。','he_ndp.sta_info.ru_end');
+  }
   if(k==='mimo'){
     meaning='本例反馈矩阵为 '+(bit(3,3)+1)+' 行、'+(bit(0,3)+1)+' 列，探测令牌为 '+bit(30,6)+'。';
     const control=(key,cn,start,width,desc)=>add(key,cn,start,width,bit(start,width),desc,'he.mimo.'+key);
@@ -461,7 +470,7 @@ function decodeWireField(frame,f) {
     control('first_feedback_seg','是否首段',15,1,'这是反馈的第一段。再看剩余段数，判断是否还要等待后续分段。');
     control('ru_start_index','起始资源单元',16,7,'从索引 0 开始反馈。本字段和 RU End Index 共同限定反馈频段。');
     control('ru_end_index','结束资源单元',23,7,'终点索引为 8。起止索引 0 到 8 在本例覆盖整个 20 MHz 频段。');
-    control('sounding_dialog_token_num','探测对话令牌',30,6,'令牌 12 对应本次 NDPA。先把反馈与探测轮次配对，再比较各终端的报告。');
+    control('sounding_dialog_token_num','探测对话令牌',30,6,'用令牌 '+bit(30,6)+' 回查同一 AP 的 NDPA，核对用户和探测轮次。');
   }
   if(k==='snr'){
     meaning='这条流的平均信噪比为 '+value+'。码值 12 代入 (88 + 12) ÷ 4 得到 25。';

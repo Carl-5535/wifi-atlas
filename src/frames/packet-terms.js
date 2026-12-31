@@ -3,7 +3,7 @@
 const wireTypes={
   0:'Association Request',16:'Association Response',32:'Reassociation Request',48:'Reassociation Response',
   64:'Probe Request',80:'Probe Response',128:'Beacon frame',160:'Disassociation',176:'Authentication',
-  192:'Deauthentication',208:'Action',36:'Trigger',132:'Block Ack Request',148:'Block Ack',
+  192:'Deauthentication',208:'Action',36:'Trigger',84:'NDP Announcement',132:'Block Ack Request',148:'Block Ack',
   164:'PS-Poll',180:'Request-to-send',196:'Clear-to-send',212:'Acknowledgement',8:'Data',136:'QoS Data',200:'QoS Null'
 };
 const wireChinese={

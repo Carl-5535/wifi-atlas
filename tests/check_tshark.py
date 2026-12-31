@@ -190,11 +190,17 @@ def inspect_record(kind, node, raw):
         assert field('fixed.send_confirm').get('show') == '1'
         assert field('fixed.confirm').get('value') == raw[32:-4].hex()
         return 'SAE Confirm · Send-Confirm 1'
+    if raw[0] == 0x54 and len(raw) == 29:
+        assert raw[16] & 3 == 2 and int(field('ndp.token.number').get('show'), 0) == raw[16] >> 2
+        stations = node.findall(".//field[@name='wlan.he_ndp.sta_info.aid11']")
+        assert [int(f.get('show'), 0) for f in stations] == [3, 4]
+        return 'HE NDPA · two stations'
     if 'wlan.he.action.he_mimo_control.scidx' in names:
         tones = [2, *range(4, 121, 4), 122]
         matrices = node.findall(".//field[@name='wlan.he.action.he_mimo_control.scidx']")
         assert len(raw) == 164 and len(matrices) == 64
-        assert field('he.mimo.sounding_dialog_token_num').get('show') == '12'
+        token = (int.from_bytes(raw[26:31], 'little') >> 30) & 63
+        assert token in (11, 12) and int(field('he.mimo.sounding_dialog_token_num').get('show')) == token
         bits = int.from_bytes(raw[32:128], 'little')
         for i, sc in enumerate([-k for k in reversed(tones)] + tones):
             phi, psi = (bits >> (12*i)) & 127, (bits >> (12*i+7)) & 31
@@ -210,12 +216,12 @@ def review_capture(exe, folder, packets):
     write_pcap(path, 127, [header + packet for packet in packets])
     cmd = [exe, '-n', '-r', str(path), '-o', 'wlan.check_checksum:TRUE', '-T', 'pdml']
     doc = ET.fromstring(subprocess.check_output(cmd, env={**os.environ, 'WIRESHARK_CONFIG_DIR': str(folder)}))
-    assert len(doc) == len(packets) == 5
+    assert len(doc) == len(packets) == 8
     for raw, packet in zip(packets, doc):
         assert packet.find(".//proto[@name='_ws.malformed']") is None
         assert packet.find(".//field[@name='wlan.fcs.status']").get('show') == '1'
         assert packet.find(".//field[@name='wlan.fcs']").get('value') == raw[-4:].hex()
-    print('Five complete SAE / HE records, FCS verified:', path)
+    print('Eight complete SAE / HE records, FCS verified:', path)
 
 
 def audit(exe, folder, version, records, refs, results, tick_count):
@@ -232,12 +238,17 @@ def audit(exe, folder, version, records, refs, results, tick_count):
             if status != 'OK':
                 print(kind, i, status)
     assert sum(status == 'intentional bad FCS' for _, status in index.values()) == 4
-    for prefix, expected in [('SAE Commit', 2), ('SAE Confirm', 2), ('HE MU', 1)]:
+    for prefix, expected in [('SAE Commit', 2), ('SAE Confirm', 2), ('HE MU', 2), ('HE NDPA', 2)]:
         assert sum(status.startswith(prefix) for _, status in index.values()) == expected
-    review_capture(exe, folder, [raw for (kind, raw), (_, status) in index.items()
-                                 if status.startswith(('SAE ', 'HE MU '))])
+    packets = [raw for (_, raw), (_, status) in index.items() if status.startswith('SAE ')]
+    announcements = {raw[16] >> 2: raw for (_, raw), (_, status) in index.items() if status.startswith('HE NDPA')}
+    reports = {(int.from_bytes(raw[26:31], 'little') >> 30) & 63: raw
+               for (_, raw), (_, status) in index.items() if status.startswith('HE MU')}
+    for token in (11, 12):
+        packets.extend([announcements[token], reports[token]])
+    review_capture(exe, folder, packets)
     lines = ['# 报文解析逐项核对', '', version, '',
-             '[在 Wireshark 打开本轮五帧](sae-he.pcap) · 第 1～4 帧是同一次 SAE 交换，第 5 帧是独立的 HE 反馈。', '',
+             '[在 Wireshark 打开八份样例](sae-he.pcap) · 第 1～4 帧为 SAE 交换，后四帧按令牌 11、12 将 HE NDPA 和反馈配对。文件顺序仅供核对。', '',
              f'共 {len(records)} 个样例入口或布局，去重后 {len(refs)} 串字节。A-MPDU 分开解析每个 MPDU。'
              f'另核验时间轴的 {tick_count} 个不同报文的序号、时间戳和 FCS。', '',
              '按下表编号可在 [含 FCS](fcs.pcap)、[不含 FCS](bare.pcap)、[HE 接收元数据](he.pcap) 中定位。'

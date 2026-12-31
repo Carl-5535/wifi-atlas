@@ -32,14 +32,15 @@ function searchText(value) {
   return value.normalize('NFKC').toLowerCase().replace(/[\s.‑—–_/?？！，、。-]/g,'');
 }
 const searchAliases={
-  edca:['WMM','EDCAF'],fourway:['EAPOL','EAPOL-Key','4-way handshake'],ft:['FTIE','MDIE','11r'],dot1x:['EAP','EAP Failure','身份响应'],obss:['Non-SRG'],
+  edca:['WMM','EDCAF'],fourway:['EAPOL','EAPOL-Key','4-way handshake'],ft:['FTIE','MDIE','11r'],dot1x:['EAP','EAP Failure','身份响应'],obss:['Non-SRG','发射功率上限'],
+  color:['同色异网','BSS Color Information'],sounding:['探测令牌','Sounding Dialog Token'],preamble:['L-SIG LENGTH','信令算时长'],
   bss:['SSID','BSS','网络名称','Service Set Identifier'],neighbor:['11k','邻居清单'],btm:['11v','重关联拒绝'],
   dpp:['DPP Status','角色不兼容'],owe:['OWE Transition Mode','过渡入口'],csa:['信标倒计时'],
   ofdma:['Orthogonal Frequency Division Multiple Access','正交频分多址'],ofdm:['Orthogonal Frequency Division Multiplexing','正交频分复用'],
   mlo:['Multi-Link Operation','多链路操作'],twt:['Target Wake Time','目标唤醒时间'],trigger:['Trigger','触发帧'],
   mu:['Multi-User MIMO'],mimo:['Multiple Input Multiple Output'],rsn:['Robust Security Network'],
   wpa2:['WPA2','PSK','凭据不一致','未收到 M4'],wpa3:['WPA3','SAE'],tsf:['信标','信标帧','Beacon Frame'],
-  cca:['CCA','NAV'],rts:['RTS','CTS'],tim:['TIM','DTIM'],bsr:['BSR','BSRP','QoS Null','Ack Policy'],interference:['CCI','ACI'],
+  cca:['CCA','NAV','剩余预约'],rts:['RTS','CTS'],tim:['TIM','DTIM'],bsr:['BSR','BSRP','QoS Null','Ack Policy'],interference:['CCI','ACI','SIR','信干比'],
   mcs:['Modulation and Coding Scheme'],throughput:['吞吐量','有效吞吐量'],phy:['连接速率','物理层速率'],
   overlap:['2.4G','2.4G Wi-Fi'],band5:['5G','5G Wi-Fi','5G 和 5GHz'],band6:['6G','6G Wi-Fi'],fd:['FILS','FD'],
   beam:['波束成形'],retry:['重传','普通确认'],blockack:['块确认','BA'],csma:['退避'],bond:['带宽','信道带宽']

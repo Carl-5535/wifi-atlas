@@ -6,6 +6,20 @@ function evidenceField(p,group,key,name,cn,bytes,note,filter='',format='低字�
 function evidenceValue(frame,key){
   return wireNumber(frame.fields.find(f=>f.key===key));
 }
+function soundingAnnouncement(token){
+  const p=wireFrame(),g='控制头',group='探测名单';
+  p.add(g,'fc','Frame Control',[84,0],'类型 1、子类型 5 为 NDP Announcement。具体格式看探测令牌的低两位。');
+  p.add(g,'duration','Duration/ID',wireLE(500,2),'为后续训练和反馈交换预留 500 μs，示例给定。');
+  p.add(g,'ra','Receiver Address',broadcastAddr,'通知多台终端，逐个查看后面的 STA Info。',byOrder);
+  p.add(g,'ta','Transmitter Address',exampleAp,'发起本轮探测的 AP。',byOrder);
+  evidenceField(p,group,'ndpaToken','Sounding Dialog Token','探测对话令牌',[token*4+2],
+    'B0–1 取 2，表示 HE 格式。B2–7 取 '+token+'，应与报告的六位令牌匹配。','wlan.ndp.token',oneByte);
+  for(const aid of [3,4]){
+    evidenceField(p,group,'ndpaSta'+aid,'STA Info','探测终端信息',[aid,0,32,10],
+      'B0–10 是 AID '+aid+'。RU 起止索引为 0 和 8。请求 MU 反馈，Ng 为 4，码本 0，列数索引 0。','wlan.he_ndp.sta_info');
+  }
+  return p.finish(true);
+}
 // 5 GHz transition pair. Each vendor IE identifies the *other* BSS.
 function hotspotFrame(secure,kind){
   const openName=Array.from('Studio',c=>c.charCodeAt(0)),oweName=[...openName,45,79,87,69];

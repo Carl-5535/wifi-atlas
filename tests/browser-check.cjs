@@ -212,7 +212,14 @@ async function checkEvidence(page,touch=false){
     ['btm',2,1,3,'status',/重关联状态 17/],
     ['dpp',1,1,2,'dppStatus',/Not Compatible/],
     ['owe',2,1,2,'da',/02:00:00:00:00:03/],
-    ['neighbor',2,0,2,'2_channel',/CH 48/]
+    ['neighbor',2,0,2,'2_channel',/CH 48/],
+    ['cca',1,0,0,'duration',/60 μs/],
+    ['color',1,0,2,'ta',/02:00:00:00:00:03/],
+    ['obss',2,0,4,null,/需降 5 dB/],
+    ['interference',1,1,3,null,/FCS 失败/],
+    ['mru',null,3,1,null,/STA-ID 4 → B 拿 106 \+ 26/],
+    ['sounding',2,1,2,'mimo',/返回令牌 11/],
+    ['preamble',1,1,2,null,/6 个符号/]
   ]){
     await page.goto(url+'#features/'+id);
     await press('[data-readpart=process]');

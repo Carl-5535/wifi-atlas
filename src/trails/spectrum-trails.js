@@ -121,18 +121,28 @@ function identityTrail(mode,condition=0) {
 function widthTrail(mode,condition=0) {
   const s=trailStep,eht=mode===2,mru=mode===3;
   if(mru) {
-    const tones=[52,52,106,26],owners=['B','C','A','A'],selected=condition===0?'A':'B';
-    const n=condition===0?126:48,failed=condition===2,bits=1200,count=Math.ceil(bits/n);
-    return {modes:widthModes,conditions:['用户 A · 两块','用户 B · 一块','用户 B 解码失败'],condition,calculation:true,
-      scope:'20 MHz EHT MU · 看同一次调度中的三个用户。分配索引来自 PHY 解码日志。',
+    // Index 47 has three user positions. Split the MRU only when drawing its components.
+    const resources=[[106,26],[52],[52]],dataTones={106:102,26:24,52:48};
+    const users={3:'A',4:'B',5:'C'},order=condition===3?[4,3,5]:[3,4,5];
+    const selected=condition===1||condition===2?'B':'A',failed=condition===2,bits=1200;
+    const slots=resources.map((ru,i)=>{
+      const n=ru.reduce((sum,t)=>sum+dataTones[t],0);
+      return {ru,user:users[order[i]],n,count:Math.ceil(bits/n)};
+    });
+    const tones=resources.flat(),owners=slots.flatMap(({ru,user})=>ru.map(()=>user));
+    const index=slots.findIndex(x=>x.user===selected),{n,count,ru}=slots[index];
+    const summary=slots.map(x=>x.user+' 用 '+x.count+' 个').join('，');
+    return {modes:widthModes,conditions:['用户 A · 两块','用户 B · 一块','用户 B 解码失败','交换 A 和 B'],condition,calculation:true,
+      scope:'20 MHz 下行 EHT MU · EHT-SIG 解码摘要。索引 47，用户字段依次给出 STA-ID '+order.join('、')+'。关联表中 3 是 A，4 是 B，5 是 C。',
       figure:trailStrips([['音调数',tones.map((t,i)=>[t,t,owners[i]===selected?'yes':''])],['用户',owners.map((u,i)=>[u,tones[i],u===selected?'yes':''])]]),
-      steps:[s('查分配','EHT-SIG · 解码值','索引 47','按 802.11be-2024 表 36-34 对应示例，包含两个 52-tone RU 和一个 106 + 26-tone MRU。图按资源归属分组，省略物理间隙。'),
-        s('查用户','用户 '+selected,n+' 个数据音调',condition?'52-tone 中取 48 个数据音调，其余为导频。':'两块给同一用户，106 和 26 分别贡献 102 与 24 个数据音调。用户数不是 RU 块数。'),
-        s('算符号','每音调 1 bit',count+' 个符号',`单流 QPSK 1/2，2 × 1/2 = 1。每人发 1200 bit，⌈1200 / ${n}⌉ = ${count}。同一 PPDU 还需对齐最长用户。`),
+      steps:[s('查分配','EHT-SIG · RU Allocation','索引 47','9 位分配值 000101111（高位在左）为 47。按 802.11be-2024 表 36-34 查到 106 + 26、52、52。第一组是一个 MRU，共用一个用户字段。图中把它拆成两格，省略物理间隙。'),
+        s('查用户','第 '+(index+1)+' 位 · 用户 '+selected,n+' 个数据音调',
+          slots.map(({ru,user},i)=>'STA-ID '+order[i]+' → '+user+' 拿 '+ru.join(' + ')).join('，')+'。去掉导频，'+selected+' 有 '+ru.map(t=>dataTones[t]).join(' + ')+(ru.length>1?' = '+n:'')+' 个数据音调。'),
+        s('算符号','每音调 1 bit',count+' 个符号',`单流 QPSK 1/2，2 × 1/2 = 1。每人发 ${bits} bit，⌈${bits} / ${n}⌉ = ${count}。同一 PPDU 还需对齐最长用户。`),
         s('收端记录','接收结果',failed?'未确认':'已交付',failed?'获得资源不代表正确解码，后续需要重新调度。':'按用户地址和确认记录核对本次交付。',null,'',failed)],
-      result:'A 有两块，10 个符号就能装完。B、C 各用一块，需要 25 个符号。整轮仍要等最慢的用户发完。',
-      limit:'只算载荷符号下界，略去编码尾部、填充与 EHT-SIG 比特编码。组合按分配表选择，不任意合并。',
-      refs:{'802.11be-2024 表 36-34 · 索引 47':'https://www.mathworks.com/help/wlan/ug/802-11be-transmitter-measurements.html','MRU 结构':wifi7Source}};
+      result:summary+'符号。整轮至少用 '+Math.max(...slots.map(x=>x.count))+' 个数据符号。'+(failed?'B 本轮未确认，补发另算。':'换用户顺序会改变归属，索引仍为 47。'),
+      limit:'每组仅一名用户。按分配表顺序列出解码结果，省略 EHT-SIG 其他字段、编码与校验。只算载荷下界，未计服务位、编码尾部和填充。',
+      refs:{'Keysight · 分配表顺序':'https://helpfiles.keysight.com/csg/m9484/Content/WLAN/802%2011be%20RU%20Allocation%20Subfield.htm','802.11be-2024 表 36-34 · 索引 47':'https://www.mathworks.com/help/wlan/ug/802-11be-transmitter-measurements.html','MRU 结构':wifi7Source}};
   }
   const full=[40,160,320][mode],mask=[0,0xc000,0xf000][condition];
   const occupied=eht?Array.from({length:16},(_,i)=>!!(mask>>i&1)):[];
@@ -150,16 +160,19 @@ function widthTrail(mode,condition=0) {
     limit:'示意符合示例组合的回退或打孔，未枚举地区许可和所有带宽信令。',refs:operationSources(['bond','wide','bw320'][mode])};
 }
 const widthModes=['40 MHz 绑定','160 MHz 回退','320 MHz 打孔','Multi-RU 分配'];
-function reuseTrail(mode,condition=0) {
-  const s=trailStep,level=condition===1?-68:-78,off=condition===2;
+function reuseBeacon(off) {
   const p=trailCopy(managementSample('acs',1));
   p.add('空间复用','spr','Spatial Reuse Parameter Set',[255,off?2:3,39],'扩展 ID 39，长度随 Non-SRG 门限偏移是否出现而变。',byOrder);
   p.add('空间复用','srControl','SR Control',[off?2:4],off?'B1 = 1，禁止 Non-SRG OBSS_PD 复用。B2 = 0，未给偏移。':'B1 清零，B2 置位，后接 Non-SRG 最大偏移。其余位在本例为零。',oneByte);
   if(!off)p.add('空间复用','maxOffset','Non-SRG OBSS PD Max Offset',[10],'10 dB。本例在 20 MHz 下从 −82 dBm 加 10 dB 得到 −72 dBm 上界。',oneByte);
+  return p.finish(true);
+}
+function reuseTrail(mode,condition=0) {
+  const s=trailStep,level=condition===1?-68:-78,off=condition===2;
   const weight=[0.8,0.4,0.6][condition],scores=[.25*weight+.20*(1-weight),.40*weight+.02*(1-weight)];
   const win=scores[0]<scores[1]?36:44,allowed=!off&&level< -72;
   const steps=mode?[
-    s('本地策略','本 BSS · 颜色 11',off?'禁用':'上界 −72 dBm','先读 SR Control 的存在位与禁止位，再检查是否附有偏移。',p.finish(true),off?'srControl':'maxOffset'),
+    s('本地策略','本 BSS · 颜色 11',off?'禁用':'上界 −72 dBm','先读 SR Control 的存在位与禁止位，再检查是否附有偏移。',reuseBeacon(off),off?'srControl':'maxOffset'),
     s('识别邻居','接收前导 · 颜色 7',level+' dBm','此处假设已判定为异 BSS 且不在同一 SRG。颜色有区分作用，同色时还要排除颜色冲突。'),
     s('判断机会','终端侦听',allowed?'可继续检查':'本轮等待',off?'未获准使用这一复用机制。':allowed?'−78 < −72。还需满足其他侦听、发射功率和预约限制。':'−68 ≥ −72，收到的邻居信号较强。',null,'',!allowed)
   ]:[

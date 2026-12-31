@@ -9,10 +9,10 @@ const row=(frame,key)=>wireTreeModel(frame).rows.find(r=>r.f.key===key);
 const number=(frame,key)=>bytes(frame,key).readUIntLE(0,bytes(frame,key).length);
 
 test('independent records retain existing modes and point at decoded bytes for each condition',()=>{
-  for(const id of 'bsr pmksa fils ranging gcr hwmp qosmap autorate trigger reorder smps puncture beam ehtdup btm neighbor dpp owe'.split(' ')){
+  for(const id of 'bsr pmksa fils ranging gcr hwmp qosmap autorate trigger reorder smps puncture beam ehtdup btm neighbor dpp owe cca color obss interference sounding preamble'.split(' ')){
     const {mode,modes,conditions}=record(id);
-    assert.equal(mode,['trigger','puncture','btm','neighbor','owe'].includes(id)?2:1,id);
-    if(mode===2)assert.equal(modes[1],id==='owe'?'公共热点报文':'独立例帧');
+    assert.equal(mode,['trigger','puncture','btm','neighbor','owe','obss','sounding'].includes(id)?2:1,id);
+    if(mode===2)assert.equal(modes[1],({owe:'公共热点报文',obss:'OBSS_PD 复用'})[id]||'独立例帧');
     assert.ok(trailOffers(id,mode));
     for(const c of conditions.keys()){
       const t=record(id,c);
@@ -27,6 +27,111 @@ test('independent records retain existing modes and point at decoded bytes for e
         assert.equal(r.display.teaching,false);
       }
     }
+  }
+});
+
+test('CTS reservations start at the frame end and expire concurrently with physical busy time',()=>{
+  for(const [c,now,idle] of [[0,120,140],[1,120,180],[2,170,140]]){
+    const {steps,result}=record('cca',c),cts=steps[0].frame;
+    assert.equal(cts.bytes[0],0xc4);
+    assert.equal(number(cts,'duration'),60);
+    const expiry=100+number(cts,'duration');
+    assert.equal(steps[2].value,'剩 '+Math.max(0,expiry-now)+' μs');
+    assert.equal(steps[3].value,'剩 '+Math.max(0,idle-now)+' μs');
+    assert.equal(steps[4].value,'再等 '+(Math.max(now,expiry,idle)-now)+' μs');
+    assert.match(result,[/160 μs/,/180 μs/,/现在已满足/][c]);
+  }
+});
+
+test('HE color alone cannot distinguish the two BSSIDs, and the disabled flag takes precedence',()=>{
+  for(const [c,verdict] of ['同色异网','本 BSS','异色异网','归属待查','另一个 BSS'].entries()){
+    const {steps}=record('color',c),beacon=steps[0].frame,data=steps[2].frame;
+    assert.equal(number(beacon,'color'),c===4?139:11);
+    assert.equal(steps[1].value,c===2?'收到 23':'收到 11');
+    assert.equal(steps[3].value,verdict);
+    if(c===3){assert.equal(data,null);continue}
+    assert.equal(data.bytes[1]&3,2);
+    assert.equal(number(data,'seq')>>4,37);
+    assert.equal(bytes(data,'ta').equals(bytes(beacon,'bssid')),c===1);
+  }
+});
+
+test('a weak neighbor may still require a power cut and equality stops the OBSS_PD decision',()=>{
+  for(const [c,plan] of [16,11].entries()){
+    const {steps}=record('obss',c),beacon=steps[0].frame;
+    assert.equal(number(beacon,'srControl'),4);
+    const offset=number(beacon,'maxOffset');
+    assert.equal(steps[1].value,(-82+offset)+' dBm');
+    assert.equal(steps[2].value,'-78 dBm');
+    assert.equal(steps[3].value,(21-offset)+' dBm');
+    assert.equal(steps[4].warn,plan>21-offset);
+    assert.equal(steps[4].value,c?'符合上限':'需降 5 dB');
+  }
+  const {steps}=record('obss',2);
+  assert.equal(steps.length,3);
+  assert.equal(steps[2].value,steps[1].value);
+  assert.ok(steps[2].warn);
+});
+
+test('same transmitter timeline, different receiver evidence including a missing log',()=>{
+  const baseline=record('interference');
+  for(const [c,sir,status] of [[0,23,'FCS 通过'],[1,9,'FCS 失败'],[2,null,'结果未知']]){
+    const {scope,steps}=record('interference',c);
+    assert.equal(scope,baseline.scope);
+    assert.deepEqual(steps.slice(0,2),baseline.steps.slice(0,2));
+    assert.equal(steps[2].value,sir?'SIR '+sir+' dB':'功率缺失');
+    assert.equal(steps[3].value,status);
+  }
+});
+
+test('allocation 47 maps the first user to both MRU components even when the users swap',()=>{
+  for(const [c,user,n] of [[0,'A',126],[1,'B',48],[2,'B',48],[3,'A',48]]){
+    const {steps,scope,figure,result}=record('mru',c);
+    assert.match(steps[0].note,/000101111/);
+    const order=scope.match(/STA-ID (\d)、(\d)、(\d)/).slice(1).map(x=>({3:'A',4:'B',5:'C'})[x]);
+    assert.match(steps[1].note,new RegExp(order[0]+' 拿 106 \\+ 26.*'+order[1]+' 拿 52.*'+order[2]+' 拿 52'));
+    assert.match(figure,new RegExp('>106<.*>26<.*>52<.*>52<.*>'+order[0]+'<.*>'+order[0]+'<','s'));
+    assert.ok(steps[1].role.endsWith(user));
+    assert.equal(steps[1].value,n+' 个数据音调');
+    assert.equal(steps[2].value,Math.ceil(1200/n)+' 个符号');
+    assert.equal(steps[3].warn,c===2);
+    assert.match(result,/至少用 25 个数据符号/);
+  }
+});
+
+test('two HE announcements identify the same station, then report token and age gate reuse separately',()=>{
+  for(const [c,token,age] of [[0,12,1],[1,11,2],[2,12,12],[3,null,null]]){
+    const {steps,result}=record('sounding',c);
+    for(const [j,step] of steps.slice(0,2).entries()){
+      const ndpa=step.frame;
+      assert.equal(ndpa.bytes[0],0x54);
+      assert.equal(number(ndpa,'ndpaToken'),((11+j)<<2)|2);
+      for(const id of [3,4])assert.equal(number(ndpa,'ndpaSta'+id)&2047,id);
+    }
+    const report=steps[2].frame;
+    if(!token){assert.equal(report,null);assert.match(result,/缺少报告/);continue}
+    assert.equal(number(report,'da'),number(steps[1].frame,'ta'));
+    assert.equal(bytes(report,'sa').toString('hex'),'020000000002');
+    assert.equal(Math.floor(number(report,'mimo')/2**30)%64,token);
+    assert.equal(steps[2].warn,token!==12);
+    assert.equal(steps[3].value,'年龄 '+age+' ms');
+    assert.equal(steps[3].warn,age>10);
+    assert.match(result,[/参考本轮/,/属于上轮/,/已过期/][c]);
+  }
+});
+
+test('non-HT signaling determines data symbols, independent of missing or inconsistent end times',()=>{
+  for(const [c,end] of [40,44,36,null,60].entries()){
+    const {steps}=record('preamble',c);
+    const rate=steps[0].note.match(/= ([01]{4})/)[1],length=parseInt(steps[1].note.match(/[01]{12}/)[0],2);
+    const mbps={'1001':24,'0101':12}[rate],bits=16+8*length+6,n=Math.ceil(bits/(4*mbps));
+    assert.equal(length,c===1?58:57);
+    assert.equal(mbps,c===4?12:24);
+    assert.equal(steps[2].value,n+' 个符号');
+    assert.ok(steps[2].note.includes('填充 '+(n*mbps*4-bits)+' bit'));
+    assert.equal(steps[3].value,(20+n*4)+' μs');
+    assert.equal(steps[4].value,end===null?'缺失':end+' μs');
+    assert.equal(steps[4].warn,end!==20+n*4);
   }
 });
 

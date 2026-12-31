@@ -199,6 +199,20 @@ RNR 的参数实验对照两个频段的网名和信道提示，信标表区分�
 
 示例使用合成字节和教学日志。计时及载荷长度只在各自示例内比较。保留的认证材料、密文和完整性标签是占位值。省略的物理层信令、未收到的帧和没有 MAC 载荷的步骤单独说明。
 
+### 从侦听到接收，逐步核对一次发送
+
+在技术页选择「收发过程」或「过程依据」，再切到下表所列的示例。数字来自合成报文和配套记录。
+
+| 要核对的问题 | 对照方法 |
+| --- | --- |
+| 听不到信号就能发了吗？ | [CCA / NAV](index.html#features/cca) 选「从 CTS 算预约」。从帧尾过了 20 μs，60 μs 的预约还剩 40 μs。切到「信号更久」，看哪只钟决定等待时间。 |
+| 同色包来自本地吗？ | [BSS Coloring](index.html#features/color) 选「用地址核对颜色」。对照颜色同为 11 的两个下行包，查第二地址与本地信标的 BSSID 是否一致。 |
+| 邻居够弱，自己能用多大功率？ | [OBSS_PD](index.html#features/obss) 选「核对发射功率」。同样收到 −78 dBm，对照 16 和 11 dBm 两个计划。[查看功率上限计算](preview/trail-obss-mobile.png) |
+| AP 准时发出，手机就能收到吗？ | [CCI / ACI](index.html#features/interference) 选「对齐两端记录」。保留相同的频率重叠和发送时段，只改手机端的干扰，再查首次校验结果。 |
+| 两块资源都给谁？ | [Multi-RU](index.html#features/mru) 点「查用户」，按索引 47 和用户次序复算 A 的 126 个数据音调。再选「交换 A 和 B」，查看分配变化。 |
+| 刚收到的反馈属于本轮吗？ | [Sounding](index.html#features/sounding) 选「核对探测轮次」。[上轮的报告](preview/trail-sounding-token.png)只有 2 ms，令牌却是 11。本轮公告要求核对 12。 |
+| 多 1 B 为什么多用 4 μs？ | [前导码](index.html#features/preamble) 选「从信令算时长」，对照 57 B 与 [58 B 的符号取整](preview/trail-preamble-mobile.png)，再用接收记录核对帧尾。 |
+
 ### 接入和漫游停在哪一步
 
 进入技术页，点「收发过程」，再选下表中的条件。步骤旁有报文图标时，可在「报文解析」中核对字段和原始字节。
@@ -453,7 +467,7 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 
 1. [样例清单](tests/tshark-samples.cjs)遍历独立报文、收发步骤、WMM、TIM 和发现时间轴。相同字节复用解析结果。一个 A-MPDU 按原始边界分成多个 MPDU。HE 元数据只补 Radiotap 头，偏移仍从 HE 字段算起。
 2. [复核脚本](tests/check_tshark.py)分别按有无 FCS 写入 PCAP，使用 `-n -T pdml` 核对协议层级、英文显示值、过滤字段与范围。另逐帧核对时间轴的序号、时间戳和 FCS。输出目录 `tmp/tshark/` 中的 `audit.md` 按页面和模式索引 PCAP 记录。
-3. 有意更新样例后，用 `python tests/check_tshark.py --write` 重新生成英文树，再运行 `node --test tests/*.test.cjs` 检查全部节点和中文解读的对应关系。另生成 `tmp/tshark/sae-he.pcap`，含四份 SAE 认证帧和一份独立的 HE 反馈帧。每条记录另加 9 字节 Radiotap 头，标明 FCS 存在。TShark 4.6.0 解出 64 组角度，末尾 32 字节 MU 专用报告由 [Scapy 检查脚本](tests/check_trails.py)另行按位核对。
+3. 有意更新样例后，用 `python tests/check_tshark.py --write` 重新生成英文树，再运行 `node --test tests/*.test.cjs` 检查全部节点和中文解读的对应关系。另生成 `tmp/tshark/sae-he.pcap`，含四份 SAE 认证帧和两组按令牌配对的 HE 探测公告与反馈。每条记录另加 9 字节 Radiotap 头，标明 FCS 存在。TShark 4.6.0 从每份反馈解出 64 组角度，末尾 32 字节 MU 专用报告由 [Scapy 检查脚本](tests/check_trails.py)另行按位核对。
 
 ### 核对源码引用
 
