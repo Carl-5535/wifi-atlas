@@ -109,7 +109,21 @@ for key, sample in samples.items():
     if frame.type == 1 and frame.subtype == 10:
         assert int.from_bytes(body[2:4], 'little') == 0xc003, key
     if frame.type == 2 and frame.subtype == 12:
-        assert len(body) == 30 and body[24] & 15 == 6, key
+        if topic == 'bsr':
+            assert len(body) == 34 and body[1] == 0x81 and body[24:26] == bytes(2), key
+            report = int.from_bytes(body[26:30], 'little')
+            assert report & 0xffff == 0x404f, key  # HE, BSR, BE only, scaling factor 1
+            assert body[28] == body[29] == (3 if step == '1' else 0 if c == '1' else 2), key
+        else:
+            assert len(body) == 30 and body[24] & 15 == 6, key
+    if topic == 'hwmp' and frame.subtype == 13:
+        assert body[24:28] == bytes([13, 1, 131, 31]) and len(body) == 63, key
+        assert body[31:37] == bytes.fromhex('020000000003'), key
+        assert int.from_bytes(body[37:41], 'little') in (41, 42, 43), key
+        check_elements(body[26:-4])
+    if topic == 'gcr' and frame.subtype == 9:
+        assert body[16:26] == bytes.fromhex('0c00400601005e000001'), key
+        assert body[26] in (0, 1) and body[27:-4] == bytes(7), key
     if frame.type == 2 and frame.subtype == 0 and topic in ('mesh','retry','macaddr','multicast'):
         assert len(body) == (37 if body[1] & 3 == 3 else 31), key
         assert body[-7:-4] == b'AA\x03' and frame.SC == 37 * 16, key

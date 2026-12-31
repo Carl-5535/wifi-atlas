@@ -1,0 +1,100 @@
+// Short, synthetic captures for the independent evidence modes. Values used
+// in a decision are read back from the fields shown in the packet inspector.
+function evidenceField(p,group,key,name,cn,bytes,note,filter='',format='低字节在前'){
+  return Object.assign(p.add(group,key,name,bytes,note,format),{cn,filter});
+}
+function evidenceValue(frame,key){
+  return wireNumber(frame.fields.find(f=>f.key===key));
+}
+function cacheRequest(present){
+  const base=accessFrame(2,'request');
+  if(!present)return base;
+  const p=trailCopy(amendTrail(base,{rsn:[[48,38],'20 B 安全参数后有 2 B 数量和一个 16 B 标识。']}));
+  p.add('安全能力','pmkid','PMKID Count',[1,0],'按小端读取，01 00 表示列表里有一项。');
+  evidenceField(p,'安全能力','cacheId','PMKID','缓存标识',Array.from({length:16},(_,i)=>i),
+    '00 到 0f 是合成标识，按字节顺序比对全部 16 B。只表明终端提出复用候选，需核对目标记录。','wlan.pmkid.akms',byOrder);
+  return p.finish(true);
+}
+function filsAuth(reply,failed=false){
+  const frame=amendTrail(joinSample(reply?3:2),{
+    algo:[[4,0],'04 00 表示 FILS 共享密钥认证，不使用 PFS。这里已找到目标 AP，与 FILS Discovery 分属不同阶段。'],
+    status:[[+failed,0],!reply?'请求中的零不表示认证已通过。':failed?'状态 1，未指定具体失败原因。':'状态 0，仍需检查关联结果。']
+  });
+  for(const field of frame.fields)if(field.group==='开放系统认证')field.group='FILS 认证';
+  return {...frame,wireNote:'只展示认证帧头与固定参数。省略 FILS 元素和认证材料，FCS 按所示字节计算。'};
+}
+function queueReportFrame(station,count){
+  // One BE TID. 2 variant bits + Control ID (4) + BSR (26).
+  const p=wireFrame(),g='MAC 头';
+  p.add(g,'fc','Frame Control',[200,129],'上行 QoS Null，B15 为 1，QoS Control 后还有 4 B HT Control。');
+  p.add(g,'duration','Duration/ID',[0,0],'本例不再预约后续时间。');
+  p.add(g,'ra','Receiver Address',exampleAp,'本轮发起轮询的 AP。',byOrder);
+  p.add(g,'ta','Transmitter Address',station,'查关联表，将发送地址与触发帧的 AID 配对。',byOrder);
+  p.add(g,'third','Address 3',exampleAp,'本例为上行空数据帧，不含用户载荷。',byOrder);
+  p.add(g,'seq','Sequence Control',[0,0],'本例填零，不能据此估计队列长度。');
+  p.add(g,'qos','QoS Control',[0,0],'TID 0。这里读的是下一字段的 BSR，不用 QoS Control 的高字节估计积压。');
+  const report=3+3*4+2**6+2**14+count*2**16+count*2**24;
+  evidenceField(p,'缓存状态','bsrControl','HT Control','缓存状态报告',wireLE(report,4),
+    'B0–1 为 3，B2–5 为 3。B6–9 只选 BE，B10–11 为 0，B12–13 为 0。B14–15 为 1，每单位 256 B。B16–23 和 B24–31 分别为最高优先级队列和全部所报队列的量化值。','wlan.htc.he.a_control.ctrl_id');
+  return p.finish(true);
+}
+function gcrResponse(member,received){
+  const p=wireFrame(),g='块确认';
+  p.add(g,'fc','Frame Control',[148,0],'Block Ack。检查 BA Control 判断是否为组播反馈。');
+  p.add(g,'duration','Duration/ID',[0,0],'本例不继续预约。');
+  p.add(g,'ra','RA',exampleAp,'AP 收集各成员反馈。',byOrder);
+  p.add(g,'ta','TA',[2,0,0,0,0,member+2],'发送反馈的成员，不能用组地址代替它。',byOrder);
+  p.add(g,'control','BA Control',[12,0],'B1–4 取 6，GCR BlockAck。B12–15 取 0，本例核对 TID 0。');
+  p.add(g,'ssn','Starting Sequence Control',wireLE(100*16,2),'高 12 位为起始序号 100，低四位为零。');
+  evidenceField(p,g,'gcrGroup','GCR Group Address','组地址',[1,0,94,0,0,1],'6 B 组地址相同，同一 TID 下再核对起始序号。','wlan.ba.gcr_group_addr',byOrder);
+  p.add(g,'bitmap','Block Ack Bitmap',[+received,...dummyOctets(7)],'只发了序号 100，故只读首字节 B0。未返回 BA 时没有位图可读。',byOrder);
+  return {...p.finish(true),sentCounts:[1]};
+}
+function prepFrame(relayed,sn){
+  const p=wireFrame(),g='MAC 头',a=exampleAp,b=exampleSta,c=targetAp;
+  p.add(g,'fc','Frame Control',[208,0],'Action 帧，后续类别和动作码给出路径选择用途。');
+  p.add(g,'duration','Duration/ID',[0,0],'不模拟后续预约。');
+  p.add(g,'da','Address 1 · DA',a,'路径请求的发起者 A 收到回复。',byOrder);
+  p.add(g,'sa','Address 2 · SA',relayed?b:c,'最后一跳的发送地址，也是 A 考虑的下一跳。',byOrder);
+  p.add(g,'bssid','Address 3',relayed?b:c,'本例 Mesh 管理帧的第三地址取发送节点地址，路径的目标另看 PREP。',byOrder);
+  p.add(g,'seq','Sequence Control',[16,0],'MAC 序号 1，判断路径新鲜度用帧体内的目标序号。');
+  p.add('路径选择','category','Category',[13],'类别 13，Mesh。',oneByte);
+  p.add('路径选择','action','Action',[1],'动作 1，HWMP 路径选择。',oneByte);
+  evidenceField(p,'PREP','prepHead','ID / Length','路径回复元素',[131,31],'元素 131，内容 31 B。本例无外部地址。','',byOrder);
+  const field=(key,cn,data,note)=>evidenceField(p,'PREP','prep_'+key,key,cn,data,note,'wlan.hwmp.'+key,data.length===6?byOrder:'低字节在前');
+  field('flags','标志',[0],'地址扩展位为零，不插入额外地址。');
+  field('hopcount','已过跳数',[+relayed],'发送这份回复前已经过的跳数，不含至 A 的一跳。');
+  field('ttl','剩余跳数',[8-relayed],'转发时逐跳递减，不能当作路径代价。');
+  field('targ_sta','目标地址',c,'目的节点 C，末字节 03。先确认比较的是同一个目的。');
+  field('targ_sn','目标序号',wireLE(sn,4),'同一目的下比较目标序号。本例数值相邻且不回绕。');
+  field('lifetime','有效时间',wireLE(1000,4),'示例有效期 1000 TU，两条候选均未超时。');
+  field('metric','累计度量',wireLE(relayed?3:0,4),'只含到本跳发送者的累计值。A 还需加上自己的最后一跳代价。');
+  field('orig_sta','发起地址',a,'A 是本次查路的发起节点。');
+  field('orig_sn','发起序号',wireLE(7,4),'关联同一轮请求，不能替代目标序号判断新鲜度。');
+  return p.finish(true);
+}
+// A documented IPv4 header (192.0.2.1 → 192.0.2.2) with empty UDP
+// datagram. Keep the network-layer bytes unchanged across TID choices.
+function markedData(tid,seq=1,ip=true){
+  const p=wireFrame(),g='MAC 头';
+  p.add(g,'fc','Frame Control',[136,1],'上行 QoS Data，To DS 为 1。');
+  p.add(g,'duration','Duration/ID',[0,0],'本例不展开预约时长。');
+  p.add(g,'ra','RA',exampleAp,'接收数据的 AP。',byOrder);
+  p.add(g,'ta','TA',exampleSta,'同一台发送终端。',byOrder);
+  p.add(g,'third','Address 3',[2,0,0,0,0,9],'最终目的地址。',byOrder);
+  p.add(g,'seq','Sequence Control',wireLE(seq*16,2),'取高 12 位作为序号，同一发送端和 TID 下比较。');
+  p.add(g,'qos','QoS Control',[tid,0],'B0–3 为 TID '+tid+'。本例按用户优先级写入，未聚合 MSDU。');
+  if(ip){
+    const field=(key,name,cn,bytes,note,filter)=>evidenceField(p,'业务标记',key,name,cn,bytes,note,filter,networkOrder);
+    field('snap','LLC / SNAP','网络协议封装',[170,170,3,0,0,0,8,0],'末两字节 08 00 指向 IPv4。','llc.type');
+    field('ipHead','Version / IHL','版本与首部长度',[69],'高半字节 4，低半字节 5，对应 20 B IPv4 头。','ip.version');
+    field('dsByte','Differentiated Services','区分服务字段',[186],'0xba 右移两位得 DSCP 46，低两位 ECN 为 2，不参与本例映射。','ip.dsfield');
+    field('ipRest','IPv4','其余网络层首部',[0,28,0,1,0,0,64,17,246,18,192,0,2,1,192,0,2,2],'总长 28 B，协议号 17。此处固定 18 B，不随无线队列改变。','ip.len');
+    field('udpHeader','UDP','数据报头',[192,0,192,1,0,8,0,0],'长度 8 B，无应用数据，示例未使用 UDP 校验和。','udp.length');
+  }else p.add('载荷','data0','MSDU',[65,65,3],'三字节教学载荷，仅核对序号与业务队列。',byOrder);
+  return p.finish(true);
+}
+function smpsRequest(dynamic){
+  const p=capabilityFrame(4,0);
+  return amendTrail(p,{flags:[[dynamic?70:66,0],'B2–3 为 '+(dynamic?'01，动态':'00，静态')+'省电。B1、B6 保持置位。另查 HT MCS 位图识别双流接收能力。']});
+}

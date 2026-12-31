@@ -63,8 +63,16 @@
     "L2795-L2826": ["he_6ghz_op->ccfs0", "he_6ghz_op->ccfs1"],
     "L2873-L2899": ["eht_oper_info->ccfs0", "NL80211_CHAN_WIDTH_320"]
   },
+  "https://github.com/nsnam/ns-3-dev-git/blob/4059af204636298c061df368e241941fa3ff97bf/src/wifi/model/he/he-phy.cc": {
+    "L250-L293": ["ConvertLSigLengthToHeTbPpduDuration", "uint8_t m = 2;"]
+  },
+  "https://github.com/torvalds/linux/blob/v6.12/net/mac80211/mesh_hwmp.c": {
+    "L428-L464": ["PREP_IE_TARGET_SN", "SN_GT(mpath->sn, orig_sn)"]
+  },
   "https://github.com/wireshark/wireshark/blob/v4.6.0/epan/dissectors/packet-ieee80211.c": {
     "L1397-L1398": ["PA_FTM_REQUEST 32", "PA_FTM 33"],
+    "L2085-L2097": ["AUTH_ALG_FILS_SK_WITHOUT_PFS"],
+    "L2765-L2768": ["Static SM Power Save mode", "Dynamic SM Power Save mode"],
     "L3385-L3429": ["S1G_ACT_TWT_SETUP 6", "PROT_S1G_ACT_TWT_SETUP 4"],
     "L3714-L3721": ["fils_discovery_capability_fils_minimum_rate_he", "HE-MCS 0"],
     "L9235-L9256": ["he_ru_allocation_base_custom", "ru_allocation >= 53", "ru_allocation == 61"],
@@ -76,12 +84,18 @@
     "L16878-L16945": ["dissect_compressed_beamforming_and_cqi", "he_compressed_beamforming_report_snr"],
     "L19232-L19245": ["tpe_psd_custom", "txpwr_db == 127", "No maximum PSD is specified for channel"],
     "L22390-L22581": ["dissect_rsn_ie(", "rsn_akms_count", "rsn_cap_mfpr"],
+    "L27245-L27263": ["A_CONTROL_BSR", "Buffer status report"],
+    "L36218-L36241": ["ieee80211_tag_mesh_prep", "hf_ieee80211_ff_hwmp_targ_sn"],
+    "L37682-L37692": ["GCR_BLOCK_ACK"],
     "L37767-L37969": ["block_ack_type", "COMPRESSED_BLOCK_ACK", "MULTI_TID_BLOCK_ACK", "bitmap_size"],
+    "L38009-L38018": ["Buffer Status Report Poll"],
     "L38030-L38036": ["gi_and_ltf_type_subfield_vals", "2x LTF + 1.6 us GI"],
     "L41904-L41914": ["KEY_INFO_KEY_ACK_MASK", "KEY_INFO_KEY_MIC_MASK"],
     "L44175-L44233": ["fils_discovery_capability_privacy", "fils_discovery_capability_fils_minimum_rate_he"],
+    "L48435-L48438": ["wlan.ds.current_channel"],
     "L49501-L49509": ["rsn_cap_mfpr", "rsn_cap_mfpc"],
     "L49815-L49817": ["wlan.rnr.tbtt_info.psd_subfield", "CF_FUNC(tpe_psd_custom)"],
+    "L55602-L55625": ["bsr.scaling_factor", "bsr.queue_size_all"],
     "L55699-L55778": ["he_trigger_common_info", "he_trigger_gi_and_ltf_type", "0x0000000000300000", "he_trigger_ul_length"],
     "L55822-L55836": ["he_trigger_tid_aggregation_limit", "he_trigger_preferred_ac"],
     "L55875-L55928": ["he_trigger_aid12", "he_trigger_ru_allocation", "he_trigger_ru_number_spatial_stream"],

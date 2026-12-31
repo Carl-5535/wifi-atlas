@@ -470,3 +470,8 @@ const airLessons={
     }
   }
 };
+function acsChoice(environment){
+  const loads=[[71,22,48],[15,81,36],[40,62,16]][environment],channels=[1,6,11];
+  const busy=Math.min(...loads),index=loads.indexOf(busy);
+  return {loads,channels,index,busy,channel:channels[index]};
+}

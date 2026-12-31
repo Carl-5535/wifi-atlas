@@ -126,9 +126,8 @@ function discoveryLab(id) {
     result+' 只计算等到帧起点的时间，不含收帧、认证和关联。');
 }
 function channelScenario() {
-  const loads = [[71,22,48],[15,81,36],[40,62,16]][pick('busy',0)];
-  const selections = [0, labState.draw??2, loads.indexOf(Math.min(...loads))];
-  return {loads,selections,channels:[1,6,11]};
+  const {loads,channels,index}=acsChoice(pick('busy',0));
+  return {loads,selections:[0,labState.draw??2,index],channels};
 }
 // The lab compares occupied frequencies. Radar events belong to dfsTrail.
 const dfsChannels=[36,40,44,48,52,56,60,64];
@@ -170,7 +169,7 @@ function networkLab(id) {
       return experiment('手机显示几个名字，实际选中谁？',
         choices('n','候选数',['1 个 BSS','2 个 BSS','3 个 BSS'],1)+(n>1?choices('same','名称',['各自命名','共用 SSID']):''),
         '<div class="bss-cards">'+cards+'</div>'+metrics(['列表名称',same?1:n],['不同地址',n],['选择','…:0'+(selected+1)]),
-        '按名称合并显示时，手机仍能逐个区分 BSSID。点卡片选一个候选，再看下方关联过程如何确认它。');
+        '选中候选 …:0'+(selected+1)+' 只表示准备尝试连接。要确认接纳，需在关联响应中核对同一个 BSSID 和状态码。下方独立例帧固定跟踪 …:01。'+(selected?'它不能证明 …:0'+(selected+1)+' 已接纳手机。':''));
     }
     return experiment('合并通告能省几次信标发送？',
       choices('n','同一无线电',['1 个 BSS','2 个 BSS','3 个 BSS'],1)+choices('multi','通告方式',['分别发送','MBSSID'],1),
@@ -531,11 +530,11 @@ function csaLab() {
     const intervalMs=100*1.024;
     wait=(count*intervalMs).toFixed(1)+' ms';
     note=`Count 按目标信标发送时刻（TBTT）倒数。这里的信标间隔为 100 TU（${intervalMs} ms）。`;
-    note+=count===1?'接入点会在下一个 TBTT 到来前切换，无需再发 Count 为 0 的信标。':`再过约 ${count} 个间隔，接入点就会切换到信道 ${target}。`;
+    note+=count===1?'接入点会在下一个 TBTT 到来前切换，无需再发 Count 为 0 的信标。例如以当前 TBTT 为 0 ms，教学日志在 80 ms 记下换台，早于下一次的 102.4 ms。仅凭公告读不出这个 80 ms。':`按 ${count} 个标称间隔计算到目标 TBTT 的跨度。信标可能推迟发送，从收到它到换台还剩多久，不能直接从 Count 得出。`;
   }
   if (active) note+=mode?'Mode 为 1，收到公告的终端须暂停发送，直到切换。':'Mode 为 0，公告未对终端发送增加限制。';
   return experiment('终端何时跟着接入点换信道？',controls,
-    timeline+metrics(['当前信道','CH '+(phase===last?target:36)],['距离切换',wait],['终端发送',active&&mode?'暂停':'正常']),note);
+    timeline+metrics(['当前信道','CH '+(phase===last?target:36)],[count>0?'标称间隔合计':'切换状态',wait],['终端发送',active&&mode?'暂停':'正常']),note);
 }
 function labFor(id) {
   if (Object.hasOwn(extraLessons,id)) return extraLab(extraLessons[id]);

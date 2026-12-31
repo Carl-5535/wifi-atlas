@@ -13,7 +13,7 @@ function focusedTrail(build,slot,label,explain){
 }
 function identityCheck(){
   const [ask,reply]=associationTrail(0,0).steps;
-  return {scope:'只看主动探测的前两帧。手机已知道要找的网名 Studio。',figure:'从名称到具体接入点',
+  return {scope:'独立跟踪 Studio 的 …:01，不随实验中的候选改变。先看主动探测的前两帧。',figure:'从名称到具体接入点',
     steps:[
       trailStep('找网名',ask.role,'Studio','请求里的 SSID 指明要找的网名。此时还没有选定某一个接入点。',ask.frame,'ssid'),
       trailStep('核对名称',reply.role,'Studio','响应中的 SSID 与目标一致。同名的多个接入点都可能回应。',reply.frame,'ssid'),
@@ -78,7 +78,7 @@ const trailIndex={
   mlo:['核对各链路的建链结果',multiLinkTrail,0,[0]],
   bss:['从 SSID 认出具体 BSS',focusedTrail(associationTrail,2,'识别网络',identityCheck),2,[2,0,1]],
   roam:['用重关联确认切换',focusedTrail(handoffTrail,2,'核对切换',reassociationCheck),2,[2]],
-  ...Object.fromEntries(Object.entries(extraLessons).map(([id,p])=>[id,[id==='fourway'?'按消息编号核对四次握手':p.heading,(mode,c)=>lessonProcess(p,c,mode),0]]))
+  ...Object.fromEntries(Object.entries(extraLessons).map(([id,p])=>[id,[id==='fourway'?'按消息编号核对四次握手':p.heading,lessonTrailBuilder(id,p),0]]))
 };
 function trailStep(label,role,value,note,frame=null,key='',warn=false) {
   return {label,role,value,note,frame,key,warn};
@@ -190,7 +190,7 @@ function trailView(id,state) {
   const frame=a.frame,show=state.inspect&&frame;
   const field=frame?.fields.find(f=>f.key===a.key);
   const focus=field&&wireTreeModel(frame).rows.find(r=>r.f===field);
-  const decoded=focus&&(focus.display.value?focus.display:focus.parts[focus.prefer]?.display||focus.display);
+  const decoded=focus&&(focus.parts[focus.prefer]?.display||focus.display);
   return `<header><h3>${icon(trailTopic(id,mode),26)}${t.title}</h3><button class="trail-reset" data-trail-reset aria-label="重置过程">${icon('reset',15)}<span>重置<span>过程</span></span></button></header>
     <p class="wire-note">独立合成示例 · ${t.scope}</p>
     ${t.story?`<p class="wire-story"><b>主线</b>${t.story}</p>`:''}

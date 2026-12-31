@@ -63,7 +63,7 @@ function lesson(id,linked,sample) {
   const sequence=path?readingOrder(currentPath,catalogOrigin):catalogSequence(id)||ids;
   const related=stageTopics(id);
   const proof=trailIndex[id]?.[0]||'邻居记录与信道提示';
-  const hasPacket=packetExamples[id]||extraLessons[id]?.wire||['fd','upr','csma'].includes(id);
+  const hasPacket=packetExamples[id]||extraLessons[id]?.wire||evidenceModes[id]?.wire||['fd','upr','csma'].includes(id);
   return `<article class="lesson interactive-lesson" data-lesson="${id}">
     <div class="crumbs">${catalogReturn()}${catalogOrigin.split('/').slice(0,3).join('/')==='#features/group/'+key?'':` / <a href="#features/group/${key}">${group}</a>`}
       <span>${starter?pad(starter.index+1)+' / '+pad(starter.stage.topics.length):(path?'路径 ':'')+pad(sequence.indexOf(id)+1)+' / '+pad(sequence.length)}</span>${starButton(id)}</div>
@@ -113,7 +113,7 @@ function lesson(id,linked,sample) {
 }
 function needsPacketData(id){
   const lesson=extraLessons[id];
-  return typeof packetRoots==='undefined'&&(!lesson||lesson.wire||packetExamples[id]||separateCase(id));
+  return typeof packetRoots==='undefined'&&(!lesson||lesson.wire||evidenceModes[id]?.wire||packetExamples[id]||separateCase(id));
 }
 function lessonEvidencePanels(id){
   return `
@@ -163,6 +163,7 @@ function prepareProcess(root){
 // A shortcut opens the characteristic frame. Process playback always starts
 // at step 01, and an explicit reader selection takes priority over this map.
 const packetFocus={
+  bsr:'bsrControl',pmksa:'cacheId',fils:'algo',gcr:'bitmap',hwmp:'prep_targ_sn',qosmap:'dsByte',smps:'flags',
   fd:'control',upr:'da',ft:'ft',wpa3:'saeGroup',wpa2:'info',dot1x:'code',owe:'group',
   pspoll:'aid',uapsd:'qos',tidmap:'tid6',emlsr:'links',csa:'ecsa',band6:'primary'
 };

@@ -28,7 +28,7 @@ const conceptNotes={
   obss:['信号刚好等于门限怎么办？','本例只有严格低于门限才继续检查。达到门限的信号仍会让设备等待。','比较密集网络的两组策略时，同时记录两端成功送达的数据，避免只统计发射端多拿了几次机会。','Spatial Reuse 空间复用'],
   tim:['DTIM 是另一种信标吗？','它仍是带 TIM 的信标，其中 DTIM Count 为零。此时还要查看是否有缓存的组地址数据。','固定一台手机的关联标识，跟踪连续几个信标的位图和计数，可以区分单播等待与组播等待。','DTIM Period TIM Bitmap Control'],
   uapsd:['结束标记等于队列空了吗？','EOSP 说明服务期结束。达到本次上限也会结束，是否还有缓存要另看 More Data。','手机短时间收下好几份语音后又休眠时，可检查触发对应的队列、服务期限制和结束标志。','EOSP WMM Power Save'],
-  trigger:['错过通知后可以照上次发吗？','这一轮的人员和资源可能已经变化。指定用户需要先收到本轮的有效指派。','确认一台终端为什么没上行，先对照 AP 的发送记录和终端收到的 Trigger，再检查其 AID 是否匹配。','Trigger 帧 Basic Trigger AID12'],
+  trigger:['错过通知后可以照上次发吗？','这一轮的人员和资源可能已经变化。指定用户需要先收到本轮的有效指派。','确认一台终端为什么没上行，先对照 AP 的发送记录和终端收到的 Trigger，再检查其 AID 是否匹配。','Trigger 帧 Basic Trigger AID12 UL Length L-SIG HE TB'],
   sounding:['训练包里为什么没有用户数据？','它让接收端利用已知训练字段估计信道，接收后的报告另行返回。','快速移动时可比较测量、反馈和真正发送之间相隔了多久，观察旧反馈还能否帮助定向发送。','NDP NDPA 信道反馈'],
   puncture:['打孔后中心频率变了吗？','示例保留原来的信道布局，只让部分块静默。整个信道改窄、换中心是其他选择。','核对一次宽信道发送时，同时查看名义宽度、主信道位置、禁用位图与本次实际发送范围。','Preamble Puncturing Disabled Subchannel Bitmap 频谱打孔'],
   emlsr:['为什么需要切换时间？','完成当前链路交换后，主要收发资源还要恢复到可以在多条链路守听的状态。','比较两条链路之间很短的消息时，要把准备和恢复时间一起画出，避免误认为存在两套并发收发资源。','EML Operating Mode Notification'],
@@ -242,17 +242,21 @@ concept('sounding','Sounding','信道探测','Channel Sounding','steering he',
     return [[t+' ms',i?age+' ms':'缺失',ok?'采用':'再探测'],ok?'这份反馈在期限内。':i?'信道可能已变。':'缺少报告。',
       '年龄 '+(i?age+' ms':'未知')+'，按 '+t+' ms 时限判断。',steps(['AP','NDPA'],['训练','NDP'],['反馈',i?age+' ms':'缺失',ok?'green':'orange'])];
   },()=>scheduleTrail(3).steps.slice(2,3));
+// One allowed example per nominal width. Bits run from low frequency to high.
+function punctureMask(n){
+  return n===4?2:n===8?0xc0:0xf000;
+}
 concept('puncture','Puncturing','前导码打孔','Preamble Puncturing','linkModes eht',
   '宽信道里有一小段不能用时，可以按允许的图案绕开它，把其他频率留下来。','避开一个频块后还剩多宽？',
   '位置|全部可用|次信道忙|主信道忙','原带宽|80 MHz|160 MHz|320 MHz','总块数|跳过块数|可发带宽',
-  '分块·AP·每 20 MHz 画一格，最左格为主信道。|查图案·发送端·示例选择 80 中去一格、160 中去高两格、320 中去高四格。|判断·发送端·主信道本身忙时，本轮不能靠打孔绕开主信道。',
+  '分块·AP·每 20 MHz 画一格，最左格为主信道。|查图案·发送端·示例选择 80 中去第 2 格、160 中去高两格、320 中去高四格。|判断·发送端·主信道本身忙时，本轮不能靠打孔绕开主信道。',
   '只展示三种对齐的示例图案，假定双方支持。未计算导频、编码与调度开销。',
   '需同时检查主信道位置、设备能力与允许的打孔组合。可用带宽不能直接当成实际吞吐量。',
   (i,v)=>{
-    const n=4<<v,k=i===1?n/4:0;
-    return [[n,k,i===2?'等待':(n-k)*20+' MHz'],['全宽可用。','只跳过高端受扰段。','主信道忙，等待。'][i],
+    const n=4<<v,mask=i===1?punctureMask(n):0,skip=t=>mask&(1<<t),k=i===1?n/4:0;
+    return [[n,k,i===2?'等待':(n-k)*20+' MHz'],['全宽可用。',v?'只跳过高端受扰段。':'跳过受扰的第 2 格。','主信道忙，等待。'][i],
       n+' 格，每格 20 MHz。'+(i===2?'主信道忙，本轮暂停。':'保留 '+(n-k)+' 格。'),
-      strip(Array.from({length:Math.ceil(n/8)},(_,j)=>['',lineCells(Math.min(n,8),m=>{const t=j*8+m;return !t?(i===2?'忙':'主'):t>=n-k?'×':'用'},m=>m+j*8>=n-k?'orange':i===2?'idle':'green')]))];
+      strip(Array.from({length:Math.ceil(n/8)},(_,j)=>['',lineCells(Math.min(n,8),m=>{const t=j*8+m;return !t?(i===2?'忙':'主'):skip(t)?'×':'用'},m=>skip(m+j*8)?'orange':i===2?'idle':'green')]))];
   },()=>widthTrail(2,2).steps.filter(s=>s.frame).slice(0,1));
 concept('emlsr','EMLSR','增强型多链路单无线电','Enhanced Multi-Link Single Radio','linkModes eht',
   '手机可以在多条链路等通知。真正交换数据时，主要收发资源集中到选中的一条链路。','两边都能听，就能同时传两份吗？',

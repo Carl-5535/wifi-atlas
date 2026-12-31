@@ -118,6 +118,12 @@ function wireTreeModel(frame) {
 function wireAction(row) {
   const k=localKey(row.f),g=wireOrigin(wireGroup(row.f));
   if(row.next)return row.next;
+  if(g==='缓存状态')return '先核对报告的范围和单位，再汇总已收到的队列量。授权和实际发送需要另外核对。';
+  if(g==='业务标记')return '比较 IP 的 DSCP 和 QoS Control 的 TID，区分原标记和实际映射。';
+  if(g==='工作信道')return '用同一接入点的接收频道和工作记录验证选频结果。';
+  if(g==='PREP')return '先按目标和序号核对新鲜度，再加入本地一跳代价，决定是否更新下一跳。';
+  if(k==='gcrGroup')return '在同组、同一业务下按发送成员逐一核对位图。';
+  if(k==='cacheId')return '查目标 AP 缓存和后续接入记录，判断这次是否复用。';
   if(g==='随机接入')return '只扣除本终端有资格使用的随机资源数量，再用剩余退避计数决定能否发送。';
   if(k==='fourth')return '将第四地址与当前发送者分开，找到这份数据最初的来源。';
   if(g==='示例字段'){

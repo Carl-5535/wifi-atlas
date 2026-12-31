@@ -152,6 +152,8 @@ async function checkCsaStart(page,touch=false){
   await press('.csa-next');
   assert.equal(await phase(),'1');
   assert.match(await page.locator('.csa-bytes').innerText(),/5 字节/);
+  await press('.csa-stages button:nth-last-child(2)');
+  assert.match(await page.locator('.lab').innerText(),/标称间隔合计[\s\S]*102\.4 ms[\s\S]*80 ms/);
   await press('.lab [data-choice=anytime][data-value="1"]');
   assert.equal(await phase(),'0');
   await press('.csa-next');
@@ -159,6 +161,45 @@ async function checkCsaStart(page,touch=false){
   await press('.lab [data-reset]');
   assert.equal(await phase(),'0');
   assert.equal(page.url(),url+'#features/csa');
+}
+
+async function checkEvidence(page,touch=false){
+  const press=selector=>page.locator(selector).first()[touch?'tap':'click']();
+  await page.goto(url+'#features/bss');
+  await press('[data-readpart=lab]');
+  await press('.lab [data-choice=network][data-value="1"]');
+  assert.match(await page.locator('.lab').innerText(),/不能证明 …:02/);
+  await page.goto(url+'#features/csma');
+  await press('[data-readpart=process]');
+  await press('.evidence-level .sample-evidence > summary');
+  assert.match(await page.locator('.sample-evidence').innerText(),/61 μs[\s\S]*52 μs/);
+  await press('.evidence-level a[href="#features/edca"]');
+  await page.waitForSelector('[data-lesson=edca]');
+  for(const [id,variant,expected] of [['sensing',1,/2\.17222350/],['fcs',0,/8B 9E D9 D3/]]){
+    await page.goto(url+'#features/'+id);
+    await press('[data-readpart=lab]');
+    await press('.lab [data-choice=variant][data-value="'+variant+'"]');
+    await press('.lab-derivation summary');
+    assert.match(await page.locator('.lab-derivation').innerText(),expected);
+  }
+  await page.goto(url+'#features/acs');
+  await press('[data-readpart=packet]');
+  await page.waitForSelector('.wire-inspector');
+  assert.match(await page.locator('.evidence-level').innerText(),/03 01 06/);
+  await page.goto(url+'#features/bsr');
+  await press('[data-readpart=packet]');
+  await page.waitForSelector('.trail-reader');
+  assert.match(await page.locator('.trail-focus').innerText(),/Queue Size All/);
+  await press('.trail-reader [data-wire-proof]:visible');
+  await page.waitForSelector('.trail-reader .wire-raw[open]');
+  await press('[data-trail-condition="2"]');
+  await press('.trail-route [data-trail-step="2"]');
+  assert.equal(await page.locator('.trail-reader,[data-trail-inspect]').count(),0);
+  assert.match(await page.locator('.trail-detail').innerText(),/未见报告/);
+  await press('[data-trail-condition="1"]');
+  await press('.trail-route [data-trail-step="2"]');
+  assert.match(await page.locator('.trail-detail').innerText(),/0 B/);
+  assert.equal(page.url(),url+'#features/bsr');
 }
 
 // Near the end of a short page, reducing the feedback height can clamp scrollY.
@@ -889,6 +930,7 @@ async function check() {
     await checkLinkedExamples(page);
     await checkLearningScenes(page);
     await checkCsaStart(page);
+    await checkEvidence(page);
     await checkGuidedLessons(page);
     await checkScenarioTables(page);
     await checkTrailPosition(page);
@@ -1565,6 +1607,7 @@ async function check() {
     await checkLinkedExamples(mobile,true);
     await checkLearningScenes(mobile,true);
     await checkCsaStart(mobile,true);
+    await checkEvidence(mobile,true);
     await checkGuidedLessons(mobile,true);
     await checkScenarioTables(mobile,true);
     await checkPrimerPosition(mobile);

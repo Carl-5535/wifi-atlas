@@ -112,7 +112,7 @@ const mechanismLessons={
     }
   }),
   bsr:mechanism({introStart:2,
-    name:'BSR / BSRP',title:'缓存状态报告',term:'Buffer Status Report',tags:'BSRP Buffer Status Report Poll 队列 上行调度 缓存报告',gen:['ax','axe','be'],
+    name:'BSR / BSRP',title:'缓存状态报告',term:'Buffer Status Report',tags:'BSRP Buffer Status Report Poll Queue Size All Scaling Factor 队列 上行调度 缓存报告',gen:['ax','axe','be'],
     intro:'路由器看不见手机里积压了多少数据。先问一声，手机就能把自己的排队情况报上来。',question:'没有收到报告，就能当成没有数据吗？',
     options:['还没问','都回复','乙漏报'],variable:'轮询结果',label:'上行队列与路由器视角',guide:'一格示意一份，？为未知',
     more:['报告里有多少，就一定会分到多少吗？','报告描述发送时的排队情况。等到路由器安排资源，队列可能已经改变，分配也受可用资源限制。'],
@@ -172,11 +172,16 @@ const mechanismLessons={
     limit:'只模拟一次未受保护的普通单播。FCS 有漏检可能，也不能用于证明发送者身份。',
     application:'校验失败的帧可能在交给抓包程序前就被过滤。发送端只观察到超时，单靠超时不能断定发生了比特错误。',
     simulate(i,v){
-      const a=[0,65,255][v],b=a^[0,1,128][i],crc=n=>wifiCrc([n]).toString(16).padStart(8,'0').toUpperCase();
+      const a=[0,65,255][v],b=a^[0,1,128][i],trace=[],received=wifiCrc([b],trace);
+      const hex=n=>(n>>>0).toString(16).padStart(8,'0').toUpperCase();
+      const math='原值 '+hex(wifiCrc([a]))+'，收到的数据重算为 '+hex(received)+'。<br>'+
+        '初值 FFFFFFFF 异或收到的 '+frameHex(b).toUpperCase()+' 得 '+hex(0xffffffff^b)+'。每轮先看最低位，再无符号右移一位。低位为 1 时再异或 EDB88320。'+
+        trace.map(({low,register},k)=>'<br>第 '+(k+1)+' 轮，低位 '+low+' → <code>'+hex(register)+'</code>').join('')+
+        '<br>最后异或 FFFFFFFF 得 '+hex(received)+'，按低字节在前写作 '+hexBytes(wireLE(received,4)).toUpperCase()+'。这里只算收到的一个字节。';
       const bits=n=>[...n.toString(2).padStart(8,'0')].map((x,k)=>[x,(a^n)&(128>>k)?'orange':'green']);
       return [strip([['发送',bits(a)],['收到',bits(b)]]),i?'校验不符':'校验通过',
         ['两次的输入相同，校验值相同。','最右边一位变了，接收端算出了不同的校验值。','最左边一位变了，同样会被检测出来。'][i],
-        [frameHex(b).toUpperCase(),crc(b),i?'否':'是'],'原值 '+crc(a)+'，收到的数据重算为 '+crc(b)+'。',[
+        [frameHex(b).toUpperCase(),hex(received),i?'否':'是'],math,[
           ['看范围','发送端','27 B','取 MAC 头和载荷，最后的校验字段本身不参与这次计算。',null,'data0'],
           ['查帧尾','发送端','4 B','这个样本包含完整 FCS。按低字节在前还原原始数值。',null,'fcs'],
           ['核对副本','接收端',i?'丢弃':'通过','首个载荷字节收到 '+frameHex(b)+'。'+(i?'重算与帧尾不符，不回普通 ACK。':'校验相符，假设其他检查也通过，可以回复 ACK。'),null,'',!!i]]];
@@ -230,7 +235,7 @@ const mechanismLessons={
     }
   }),
   qosmap:mechanism({
-    name:'QoS Mapping',title:'业务优先级映射',term:'DSCP to User Priority',tags:'WMM UP AC DSCP EF 优先级队列',gen:[],
+    name:'QoS Mapping',title:'业务优先级映射',term:'DSCP to User Priority',tags:'WMM UP AC DSCP EF ECN TID 优先级队列',gen:[],
     intro:'同一部手机里，语音和下载会先排进不同队伍。无线网卡要把数据包的标记翻译成自己的排队等级。',question:'打了语音标记，就一定排进语音队吗？',
     variable:'映射规则',options:['清除标记','取高三位','按业务映射'],label:'从 IP 报文到无线队列',guide:'UP 是无线用户优先级',
     more:['进了语音队列，一定最先发吗？','队列决定竞争参数。信道忙、其他设备也在发送或退避抽签不同，都可能让语音继续等待。'],

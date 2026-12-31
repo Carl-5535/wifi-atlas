@@ -15,11 +15,15 @@ const fdDefaults=0x1860;
 const frameHex=n=>n.toString(16).padStart(2,'0');
 const hexBytes=bytes=>bytes.map(frameHex).join(' ');
 const wireLE=(n,len)=>Array.from({length:len},(_,i)=>Math.floor(n/256**i)%256);
-function wifiCrc(bytes) {
+function wifiCrc(bytes,trace) {
   let crc=0xffffffff;
   for (const octet of bytes) {
     crc^=octet;
-    for(let i=0;i<8;i++) crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+    for(let i=0;i<8;i++){
+      const low=crc&1;
+      crc=(crc>>>1)^(low?0xedb88320:0);
+      if(trace)trace.push({low,register:crc>>>0});
+    }
   }
   return (crc^0xffffffff)>>>0;
 }

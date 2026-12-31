@@ -2,6 +2,7 @@
 // ranges. Child offsets are relative to their field, LSB first in the field's byte order.
 const wireGroup=f=>f.group.replace(/\s/g,'');
 const localKey=f=>f.key.replace(/^\d+_/,'');
+const bsrUnits=[16,256,2048,32768];
 const wireNumber=f=>(f.format==='高字节在前'?f.octets:[...f.octets].reverse()).reduce((a,b)=>a*256+b,0);
 const wireText=a=>String.fromCharCode(...a).replace(/[^\x20-\x7e]/g,'·');
 const wireMac=a=>a.map(frameHex).join(':');
@@ -118,14 +119,14 @@ function decodeWireField(frame,f) {
     const label={0:'Spectrum Management',3:'Block Ack',4:'Public Action',5:'Radio Measurement',6:'Fast BSS Transition',10:'Wireless Network Management',22:'S1G',30:'HE',37:'Protected EHT'}[b];
     value=label?label+' ('+b+')':b;
   }else if(k==='algo'||k==='algorithm'){
-    value=({0:'Open System',2:'Fast BSS Transition',3:'SAE'})[n]||n;
+    value=({0:'Open System',2:'Fast BSS Transition',3:'SAE',4:'FILS Shared Key without PFS'})[n]||n;
   }else if(k==='action'){
     const action={0:{4:'Channel Switch Announcement'},30:{0:'HE Compressed Beamforming and CQI'},3:['ADDBA Request','ADDBA Response'],4:{32:'FTM Request',33:'FTM',34:'FILS Discovery'},5:{4:'Neighbor Report Request',5:'Neighbor Report Response'},6:{1:'FT Request',2:'FT Response'},10:{7:'BSS Transition Management Request',8:'BSS Transition Management Response'},22:{6:'TWT Setup'},37:{0:'TID-to-Link Mapping Request',1:'TID-to-Link Mapping Response',6:'EML Operating Mode Notification'}}[get('category')?.octets[0]]?.[b];
     if(action){value=action+' ('+b+')';meaning='本帧执行的动作是 '+action+'。'}
   }else if(family==='CSA'){
     if(k==='count'){
       name='Channel Switch Count';cn='切换倒计数';
-      meaning=n===0?'公告存在，接入点随时可能切换。':n===1?'接入点将在下一次信标目标时刻前切换。':'距离切换还有约 '+n+' 个信标间隔。';
+      meaning=n===0?'公告存在，接入点随时可能切换。':n===1?'接入点将在下一次信标目标时刻前切换。':'按目标信标时刻倒数 '+n+' 个周期，不能直接读出从收帧到换台的实际时长。';
       next='到公告指定的 CH '+(get('channel')||get('next')).octets[0]+' 核对是否完成切换。没有公告时，无法读取倒计数。';
     }else if(k==='mode'){
       cn='切换前发送限制';value=b?'Stop transmission (1)':'No restriction (0)';
@@ -199,8 +200,8 @@ function decodeWireField(frame,f) {
     next='先核对有效标志，再把保护间隔计入符号时长。这里读到的是接收元数据。';
   }else if(k==='mcs'&&g==='Radiotap·HE')value='MCS '+bit(8,4);
   else if(f.name==='BA Control'){
-    cn='块确认格式';name='Block Ack Control';filter='ba.control';value=({2:'Compressed',3:'Multi-TID',11:'Multi-STA'})[bit(1,4)]||n;
-    meaning='本帧采用 '+value+' 格式，'+(bit(1,4)===2?'只报告一个业务队列。':'有多个确认项，需要分别读取。');
+    cn='块确认格式';name='Block Ack Control';filter='ba.control';value=({2:'Compressed',3:'Multi-TID',6:'GCR',11:'Multi-STA'})[bit(1,4)]||n;
+    meaning='本帧采用 '+value+' 格式，'+(bit(1,4)===2?'只报告一个业务队列。':bit(1,4)===6?'按发送成员、组地址与 TID 配对。':'有多个确认项，需要分别读取。');
     next='先找匹配的终端和业务队列，再读取对应的起始序号。';
   }else if(/^ssn\d*$/.test(k)){
     cn='起始序号';name='Starting Sequence Number';value=n>>4;
@@ -222,6 +223,21 @@ function decodeWireField(frame,f) {
     next='其余 '+(a.length*8-sent)+' 位没有对应的本轮发送记录，不能把这些零计入丢包。';
   }else if(/^id\d+$/.test(k)){
     cn='确认所属的队列';value=(f.name.startsWith('Per AID')?'AID '+bit(0,11)+', ':'')+'TID '+bit(12,4);
+  }else if(k==='bsrControl'){
+    const unit=bsrUnits[bit(14,2)];
+    add('Control ID','控制标识',2,4,bit(2,4),'3 表示缓存状态报告。','htc.he.a_control.ctrl_id');
+    const bsr=(key,cn,start,width,desc)=>add(key,cn,start,width,bit(start,width),desc,'htc.he.a_control.bsr.'+key);
+    bsr('aci_bitmap','报告类别',6,4,'最低位置位，本例只报告 BE。');
+    bsr('delta_tid','额外业务标识',10,2,'本例只标一个类别，差值为 0，对应一个 TID。');
+    bsr('aci_high','最高优先级类别',12,2,'本例取 0，选 BE。');
+    bsr('scaling_factor','计量单位',14,2,'本例每单位 '+unit+' B。');
+    bsr('queue_size_high','高优先级队列',16,8,'本例只有一个队列，与全部报告量相同，不能重复相加。');
+    bsr('queue_size_all','总报告量',24,8,'本例 '+bit(24,8)+' × '+unit+' = '+bit(24,8)*unit+' B。零值是明确回复，不能代替漏报。');
+    prefer=6;
+  }else if(k==='dsByte'){
+    add('DSCP','区分服务代码点',2,6,b>>2,'取高六位，再查发送端使用的映射策略。');
+    add('ECN','显式拥塞通知',0,2,b&3,'低两位独立，本例不用于选择队列。');
+    parts[0].filter='ip.dsfield.dscp';parts[1].filter='ip.dsfield.ecn';
   }else if(k==='qos'&&g!=='WMM参数'){
     const packed=!!(b&128);
     value='TID '+(b&15)+(packed?', A-MSDU':'');
@@ -239,9 +255,10 @@ function decodeWireField(frame,f) {
   else if(/^data\d*$/.test(k)){cn='数据载荷';value=a.length+' bytes'}
   else if(g==='公共信息'){
     if(k==='length'){
-      name='Trigger Type / UL Length';cn='触发类型与上行长度';value='Basic, '+(n>>4);
-      meaning='这是一帧基本触发帧，指定的上行长度编码为 '+(n>>4)+'。';
+      name='Trigger Type / UL Length';cn='触发类型与上行长度';value=(b%16===4?'BSRP':'Basic')+', '+(n>>4);
+      meaning=f.note;
       add('UL Length','上行长度编码',4,12,n>>4,'用于响应的 L-SIG 长度指示，不能直接当作载荷字节数。','trigger.he.ul_length');
+      if(b%16===0)prefer=0;
     }else if(k==='uplink'){
       name='UL BW / GI and LTF Type';value=20*2**bit(2,2)+' MHz, GI 1.6 µs';
       meaning='本轮使用 20 MHz 带宽和 1.6 微秒保护间隔，终端响应前还要侦听信道。';
@@ -341,9 +358,10 @@ function decodeWireField(frame,f) {
     next='还需检查对端能力和实际传输参数，不能将通告的集合当成本次速率。';
   }else if(k==='flags'&&g==='HT能力'){
     value=wireValue(a);
+    add('SM Power Save','空间复用省电',2,2,bit(2,2),['静态，限制为单流。','动态，多流前先唤醒接收链。','保留编码，不能推断模式。','关闭空间复用省电。'][bit(2,2)],'ht.capabilities.sm');
     flag('Supported Channel Width','支持 40 MHz',1,'支持 20 和 40 MHz。','仅支持 20 MHz。','',supported);
     flag('Short GI for 40 MHz','40 MHz 短保护间隔',6,'通告支持短保护间隔。','未通告短保护间隔。','',supported);
-    meaning='示例通告支持 40 MHz 和短保护间隔。';
+    meaning=f.note;
   }else if(k==='minRate')value=b+' Mb/s';
   else if(k==='rxrate'||k==='txrate')value=n?n+' Mb/s':'Not specified';
   else if(k==='member'){value='HT PHY';meaning='这里表示加入网络需要具备 HT 能力，不作为速率解码。'}

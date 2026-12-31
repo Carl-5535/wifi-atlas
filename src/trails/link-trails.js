@@ -30,7 +30,7 @@ function associationTrail(mode,condition=1) {
     s('关联结果','AP → 终端',fail?'状态 18':'状态 0 · AID 3',fail?'本例按基本速率缺失拒绝请求。不能用本次响应中的 AID 发送数据。':'成功响应中的能力仍描述 AP 自身。双方能力取交集，不存在一个直接报告当前实际流数的关联状态码。',capabilityFrame(fail?6:5,condition),'status',fail));
   if(!fail)steps.push(s('数据验证','接收端日志','本次 NSS = 1','假设四次握手完成，接收记录给出 NSS 1。即使两端均支持双流，本次也可能只用一流。NSS 来自 PHY 元数据，不在此处的 MAC 载荷中。'));
   return {modes:['主动扫描','被动扫描'],conditions:['双流终端','单流终端','缺基本速率'],condition,steps,
-    scope:'5 GHz · 假定 BSS 工作于 80 MHz，固定 AP 两发两收。对比关联请求与 AP 通告。',
+    scope:'5 GHz · 本组始终跟踪 BSSID …:01，与实验选中的候选相互独立。假定 80 MHz，AP 两发两收。',
     figure:trailReadings([['AP 发送','2 流'],['终端接收',condition===1?'1 流':'2 流'],['下行上限',fail?'未关联':nss+' 流']]),
     result:fail?'速率表先决定能否接入。即使双方都声明了 VHT 能力，本例仍在关联时停止。':`本例下行空间流上限 min(2, ${nss}) = ${nss}。实际发送仍会受信道和选速影响。`,
     limit:'只保留本例所需的速率项和能力字段。简化片段不用于判定产品认证要求。前后两种扫描方式使用同一 AP 能力。',

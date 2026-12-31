@@ -1,0 +1,265 @@
+// Add an independent walkthrough after existing modes. The named conditions
+// and their data stay in this layer. Lab settings and URLs never change.
+const evidenceModes={
+  bsr:{name:'读轮询和报告',wire:true,build:queueEvidence},
+  pmksa:{name:'核对缓存标识',wire:true,build:cacheEvidence},
+  fils:{name:'核对认证和关联',wire:true,build:filsEvidence},
+  ranging:{name:'核对单轮测距',build:rangingEvidence},
+  gcr:{name:'逐成员查反馈',wire:true,build:groupEvidence},
+  hwmp:{name:'对照两份 PREP',wire:true,build:pathEvidence},
+  qosmap:{name:'从 IP 读到 TID',wire:true,build:markEvidence},
+  autorate:{name:'逐次核对确认',build:attemptEvidence},
+  trigger:{name:'复算上行时长',wire:true,build:durationEvidence},
+  reorder:{name:'对齐位图与交付',wire:true,build:deliveryEvidence},
+  smps:{name:'核对实际流数',wire:true,build:powerEvidence},
+  puncture:{name:'查看单次发送',build:punctureEvidence},
+  beam:{name:'核对反馈与权重',build:weightEvidence},
+  ehtdup:{name:'识别本次模式',build:dupEvidence}
+};
+function lessonTrailBuilder(id,p){
+  const extra=evidenceModes[id];
+  if(!extra)return (mode,c)=>lessonProcess(p,c,mode);
+  const modes=[...lessonModes(p),extra.name];
+  return (mode,c)=>{
+    if(mode!==modes.length-1)return {...lessonProcess(p,c,mode),modes};
+    const t=extra.build(c??0);
+    return {...t,modes,condition:c??0,ledger:true,calculation:!extra.wire,
+      refs:{...Object.fromEntries(p.refs.map(ref=>extraRefs[ref])),...t.refs}};
+  };
+}
+function queueEvidence(c){
+  const poll=triggerFrame(0,true),a=queueReportFrame(exampleSta,3),b=c===2?null:queueReportFrame(targetAp,c===1?0:2);
+  const amounts=[a,b].map(frame=>{
+    if(!frame)return null;
+    const ctrl=evidenceValue(frame,'bsrControl');
+    return (ctrl>>>24)*bsrUnits[ctrl>>>14&3];
+  });
+  const known=amounts[0]+(amounts[1]??0);
+  return {conditions:['两台有积压','乙明确报零','乙漏报'],figure:'按 AID 和发送地址核对同一次轮询',
+    scope:'5 GHz。甲 …:02 对应 AID 3，乙 …:03 对应 AID 4。各有一条 BE 队列，每份 256 B，恰好是一个报告单位。AP 没有旧记录。',
+    steps:[
+      trailStep('读轮询','AP → 甲、乙','BSRP · 类型 4','Common Info 低四位为 4。两项 User Info 各 5 B，从偏移 24 和 29 读出 AID 3、4。这里安排回复报告的机会。',poll,'length'),
+      trailStep('甲回复','甲 → AP',amounts[0]+' B','QoS Null 中的 HE 控制标识为 3。缩放编码 1 取 256 B，Queue Size All 为 3。只报一个队列，不能把 High 和 All 相加。',a,'bsrControl'),
+      b?trailStep('乙回复','乙 → AP',amounts[1]+' B',c===1?'乙发回了报告，队列值 0。只说明上报时该队列为空。':'同样的缩放编码，乙报告 2 个单位。核对发送地址，避免重复统计甲。',b,'bsrControl'):
+        trailStep('等乙回复','AP · 接收日志','未见报告','本轮等待结束，AP 不知道乙积压多少。没有报文可供读取。',null,'',true),
+      trailStep('汇总','AP · 调度输入',known+' B 已知',b?amounts.join(' + ')+' = '+known+' B。':'只统计甲，乙保留未知，可重新询问。')],
+    result:b?'本轮收到两份报告，报告量合计 '+known+' B。':'仅确认甲报告了 '+known+' B，不能把它当成两台的总量。',
+    limit:'省略聚合外层和填充，只演示普通取值。非整单位报告可能量化。后续分配还需另查 Basic Trigger 与实际交付。',
+    refs:{'Wireshark 4.6 · BSRP':dissector+'#L38009-L38018','BSR 控制标识':dissector+'#L27245-L27263','BSR 位段':dissector+'#L55602-L55625',
+      'BSR 缩放表 5 · 技术公开文本':'https://patentimages.storage.googleapis.com/8c/8b/84/74940f5b60b662/US20240107371A1.pdf#page=53'}};
+}
+function cacheEvidence(c){
+  const request=cacheRequest(c!==2),candidate=request.fields.find(f=>f.key==='cacheId');
+  const local=Array.from({length:16},(_,i)=>i);
+  if(c===1)local[15]=16;
+  const hit=candidate?.octets.every((x,i)=>x===local[i])??false;
+  return {conditions:['有效且匹配','标识不同','未列候选'],figure:'同一企业 BSS · 比对候选与目标记录',
+    scope:'已完成开放系统认证，假设身份、安全策略和记录有效期均符合。固定回到 …:01，标识为教学占位值。',
+    steps:[
+      trailStep('查请求','终端 → AP',candidate?'1 个候选':'未列候选',candidate?'RSN 长度 38 B。20 B 基础参数后，01 00 表示一个标识，紧跟 16 B。':'RSN 长度为 20 B，到能力字段即结束。数量和列表都缺失，不能把随后的字节当作计数。',request,candidate?'cacheId':'rsn'),
+      trailStep('查缓存','AP · 本地记录',hit?'匹配':'未匹配','有效记录为 '+hexBytes(local)+'。'+(hit?'16 个字节全部相同。':candidate?'末字节 10 与 0f 不同，不能复用。':'没有可比对的请求标识。'),null,'',!hit),
+      trailStep('查响应','AP → 终端','关联状态 0','接纳关联仍不能证明命中缓存。需要下一个阶段的记录。',joinSample(5),'status'),
+      trailStep('查后续','认证日志',hit?'省去完整 EAP':'执行完整 EAP',hit?'本例记录缓存复用成功，随后执行四次握手。':'本例策略允许完整认证，EAP 成功后再执行四次握手。')],
+    result:hit?'目标记录匹配，接入记录也确认复用。本轮仍执行四次握手。':'本轮未复用缓存。即使关联成功，仍需完整认证。',
+    limit:'只核对公开的标识与阶段记录，省略认证材料和后台处理。缺一段抓包不能证明省去了 EAP。',
+    refs:{'Wireshark 4.6 · RSN 列表':dissector+'#L22390-L22581'}};
+}
+function filsEvidence(c){
+  const steps=[
+    trailStep('认证请求','终端 → AP','算法 4 · 事务 1','核对目标 …:01。04 00 对应 FILS 共享密钥认证（无 PFS），事务 1 是请求。',filsAuth(false),'algo'),
+    trailStep('认证响应','AP → 终端',c===1?'状态 1':'状态 0','第 1 格结束，事务 2 来自同一 AP。'+(c===1?'明确失败，不进入快速关联。':'本次认证通过，接着看关联。'),filsAuth(true,c===1),'status',c===1)];
+  if(c!==1)steps.push(trailStep('关联请求','终端 → AP','同一 BSSID','第 2 格向 …:01 发起关联。保留固定参数、网络名和速率，省略 FILS 会话与保护内容。',joinSample(4),'bssid'),
+    c===2?trailStep('等关联响应','终端日志','未收到','第二格等待结束。未收到回复，不知道 AP 是否接纳。',null,'',true):
+      trailStep('关联响应','AP → 终端','状态 0 · AID 3','状态为 0。本例另有终端记录确认关联验证通过，仅凭可见状态码不能证明这一点。',joinSample(5),'status'));
+  if(c)steps.push(trailStep('允许回退','接入日志','再用 50 ms','假设允许从头按普通流程接入。前面已花的时间不退还。'));
+  const total=extraLessons.fils.run(c?2:1,1);
+  return {conditions:['快速成功','认证失败','关联超时'],figure:'同一 AP · 认证与关联各一格',
+    scope:'已找到网络，每格 10 ms。只取认证固定参数和关联的通用字段，省略 ERP、会话信息与保护材料。',steps,
+    result:c===2?'第 2 格才超时，20 + 50 = 70 ms。':total.math,
+    limit:'时长是对照模型。FILS Discovery 只提供发现线索，不能用来确认采用了本例的认证方式。',
+    refs:{'Wireshark 4.6 · 认证算法':dissector+'#L2085-L2097'}};
+}
+function rangingEvidence(c){
+  const times=[[1000,1030,51030,51060],[1000,1040,51030,51070]];
+  if(c===0)times[1][1]=null;
+  if(c===2)times[0][3]=null;
+  const steps=[trailStep('看安排','AP → 终端','第 1 轮 · 甲乙','合成调度记录 R1。AID 3 和 4 获得本轮上行测距训练机会。排到本轮不代表两台都能测出距离。')];
+  const results=times.map(([t1,t2,t3,t4],i)=>{
+    const who='甲乙'[i],ok=t2!=null&&t4!=null,rtt=ok?(t4-t1)-(t3-t2):null;
+    steps.push(trailStep('查'+who+'训练',who+' ↔ AP','AID '+(3+i),'时间单位 ns。终端发上行 NDP 的 t1 = '+t1+'，AP 收到的 t2 = '+(t2??'缺失')+'。AP 发下行 NDP 的 t3 = '+t3+'，终端收到的 t4 = '+(t4??'缺失')+'。',null,'',!ok));
+    const value=ok?concise(rtt*0.3/2)+' m':'缺测';
+    steps.push(trailStep('算'+who+'距离','配对测量记录',value,ok?'同一时钟内先相减。往返传播时间 = ('+t4+' − '+t1+') − ('+t3+' − '+t2+') = '+rtt+' ns。距离 ≈ '+rtt+' × 0.30 ÷ 2 m。':'没有完整的四个时间戳。保留缺测，不能填零或借用另一台的时刻。',null,'',!ok));
+    return who+' '+value;
+  });
+  return {conditions:['乙缺上行','两台完整','甲缺下行'],figure:'6 台分 3 轮 · 放大第一轮',
+    scope:'测距解码日志。NDP 用训练信号估计到达时刻，无 MAC 数据载荷。按轮次、终端和方向配对，时间戳均取 ns。',steps,
+    result:results.join('，')+'。轮数给出测量机会，距离还取决于实际观测。',
+    limit:'使用双向测距的理想时间差，传播速度近似 0.30 m/ns。省略调度间隔、反馈帧编码、多径、时钟漂移和校准。单一距离不能确定坐标。',
+    refs:{'MathWorks · NDP 时间戳与距离':'https://www.mathworks.com/help/wlan/ug/802-11az-indoor-positioning-using-super-resolution-time-of-arrival-estimation.html'}};
+}
+function groupEvidence(c){
+  const received=[[1,0,null,1],[1,1,null,1],[1,1,1,1]][c];
+  const steps=[trailStep('核对发送','AP · 发送日志','TID 0 · 序号 100','组 01:00:5e:00:00:01 的四名成员已建约。发送一份，随后分别查询接收结果。')];
+  const missing=[],unknown=[];
+  received.forEach((bit,i)=>{
+    const who='甲乙丙丁'[i];
+    if(bit==null){
+      unknown.push(who);
+      steps.push(trailStep('等'+who+'反馈','AP · 超时','未知','未收到该成员的反馈，既无起始序号也无位图，不能补一个零。',null,'',true));
+      return;
+    }
+    const frame=gcrResponse(i,bit),ok=evidenceValue(frame,'bitmap')%2;
+    if(!ok)missing.push(who);
+    steps.push(trailStep(who+'反馈',who+' → AP',ok?'B0 = 1':'B0 = 0','按 TA 识别成员。BA 类型为 6，同组起始序号 100，读位图首字节最低位。'+(ok?'已确认这一份。':'收到有效反馈，但序号 100未获确认。'),frame,'bitmap',!ok));
+  });
+  return {conditions:['有零位也有缺报','仅缺反馈','全部确认'],figure:'同一序号 · 四名成员逐一核对',
+    scope:'GCR 块确认，省略建约与逐个请求，按成员记录呈现。',steps,
+    result:(missing.length?'按示例策略补发序号 100，依据是'+missing.join('、')+'的零位。':'未发现明确的零位。')+
+      (unknown.length?unknown.join('、')+'的接收状态未知，需补查。':'四名成员均已确认，无需补发。'),
+    limit:'仅对照一份数据。零位表示这一序号未获确认，不能由此断定丢失原因。超时后的再次查询与重试上限取决于策略。',
+    refs:{'Wireshark 4.6 · GCR 类型':dissector+'#L37682-L37692',...baRef}};
+}
+function pathEvidence(c){
+  const direct=prepFrame(false,42),relay=prepFrame(true,[42,41,43][c]);
+  const sn=x=>evidenceValue(x,'prep_targ_sn'),metric=x=>evidenceValue(x,'prep_metric');
+  const costB=metric(relay)+2,costC=metric(direct)+9,delta=sn(relay)-sn(direct);
+  const next=delta>0||(!delta&&costB<costC)?'B':'C';
+  return {conditions:['同样新鲜','经 B 的较旧','经 B 的较新'],figure:'A 到 C · 同一轮查路的两条候选',
+    scope:'A、B、C 地址尾号依次为 01、02、03。先收到 C 直回的 PREP，再收到 B 转来的回复。两条均有效，本例不发生序号回绕。',
+    steps:[
+      trailStep('先收直达','C → A','目标序号 '+sn(direct),'目的为 C，帧内累计度量 0。A 加入最后一跳代价 9，暂记下一跳 C。',direct,'prep_targ_sn'),
+      trailStep('收到转发','B → A','目标序号 '+sn(relay),'目标仍是 C，发送者却是 B。发起序号 7 只用于关联请求。比较的是目标序号 '+sn(relay)+' 和 '+sn(direct)+'。',relay,'prep_targ_sn'),
+      trailStep('核对代价','A · 接收端','经 B 共 '+costB,'帧内度量 '+metric(relay)+' 是到 B 为止的累计值。A 加上 A 到 B 的 2，得到 '+costB+'。'+(delta<0?'这份回复更旧，不能用低代价覆盖新记录。':'比较前先检查新鲜度。'),relay,'prep_metric',delta<0),
+      trailStep('更新表项','A · 转发表','去 C 先发 '+next,'目的 C，下一跳 '+next+'，目标序号 '+Math.max(sn(relay),sn(direct))+'，代价 '+(next==='B'?costB:costC)+'。')],
+    result:delta===0?'相同目标序号，示例取较低的 5，下一跳改为 B。':delta<0?'5 虽小于 9，但经 B 的回复更旧，保留直连。':'经 B 的回复更新，采用新记录。',
+    limit:'只看两份 PREP 与本地链路代价。度量为教学值，忽略切换滞回、主动树和序号回绕。真实实现还检查链路与表项状态。',
+    refs:{'Linux 6.12 · 目标序号与度量':linuxTree+'net/mac80211/mesh_hwmp.c#L428-L464','Wireshark 4.6 · PREP':dissector+'#L36218-L36241'}};
+}
+function markEvidence(c){
+  const frame=markedData([5,6,0][c]),ds=evidenceValue(frame,'dsByte'),tid=evidenceValue(frame,'qos')&15;
+  const ac=['BE','BK','BK','BE','VI','VI','VO','VO'][tid];
+  return {conditions:['取高三位','按业务映射','清除标记'],figure:'同一份 IPv4 数据 · 只改变发送策略',
+    scope:'固定上行 QoS Data，MAC 头 26 B，LLC/SNAP 8 B，IPv4 首部 20 B。UDP 无载荷。未设置链路加密。',
+    steps:[
+      trailStep('读 IP 头','终端 · IP','DSCP '+(ds>>2)+' · ECN '+(ds&3),'从偏移 34 读 IPv4。偏移 35 的 ba 为 10111010，高六位 101110，低两位 10。',frame,'dsByte'),
+      trailStep('查规则','终端 · 分类','UP '+tid,['46 右移三位得 5。','本例按 RFC 8325 将 EF 46 映射到 UP 6。','本地把无线优先级重置为 0，IP 字节不变。'][c]),
+      trailStep('核对发出','终端 → AP','TID '+tid+' · '+ac,'回到偏移 24 的 QoS Control，取第一个字节的低四位。只有看到它才能确认实际无线标记。',frame,'qos')],
+    result:'同一个 DSCP 46，这次进入 '+ac+'。继续到 <a href="#features/edca">EDCA</a> 看该队列如何竞争。',
+    limit:'仅演示三种本地策略。空口上的 TID 无法单独证明分类规则或保证发送先后。'};
+}
+function attemptEvidence(c){
+  const rate=[24,48][c],ok=c?[1,0,0,1,0,0,1,0,0,1]:[1,1,0,1,1,1,1,1,1,1];
+  let ordinal=1;
+  const attempts=ok.map((ack,i)=>{
+    const retry=i>0&&!ok[i-1],seq=ordinal;
+    if(ack)ordinal++;
+    return {seq,ack,retry};
+  });
+  const success=attempts.filter(t=>t.ack).length,unique=new Set(attempts.map(t=>t.seq)).size;
+  const steps=attempts.map(({seq,ack,retry},i)=>trailStep('试发 '+(i+1),'序号 '+seq+(retry?' · 重试':' · 首发'),ack?'收到 ACK':'未见 ACK',
+    (retry?'保留原序号，Retry = 1。':'新数据，Retry = 0。')+(ack?'本次尝试计一次成功，下次使用新序号。':'本次未获确认，下一次按同档位重试。超时不能直接证明对端没收到。'),null,'',!ack));
+  return {conditions:['24 Mbps','48 Mbps'],figure:'同一发送方 · 按尝试顺序记录 ACK',
+    scope:'沿用「一般」条件的成功次数。每份等长，按序号逐份发送，尝试间无其他流量。顺序为教学假设。',steps,
+    result:rate+' × '+success+' ÷ '+attempts.length+' = '+rate*success/attempts.length+' Mbps。按序号去重，'+unique+' 份不同数据最终均获确认。逐次尝试的成功率为 '+success+'/'+attempts.length+'，即 '+success*10+'%。',
+    limit:'固定十次尝试，两档交付的不同数据份数并不相同。此分数未计入 ACK、退避等开销，不能当作实测吞吐量。'};
+}
+function durationEvidence(c){
+  const frame=triggerFrame(0),length=evidenceValue(frame,'length')>>4;
+  const bound=20+4*Math.ceil((length+5)/3),symbols=Math.floor((bound-48)*10/144);
+  // Keep the receiver log independent of the duration calculated from the trigger.
+  const duration=48+symbols*14.4,end=[624,638.4,null][c];
+  return {conditions:['时长相符','多一个符号','缺结束时刻'],figure:'Basic Trigger · 从长度编码到时间记录',
+    scope:'5 GHz、20 MHz，AID 4 在 RU 54。HE TB，1 个 2× HE-LTF，GI 1.6 μs。无分组扩展、无中插训练。以响应起点为 0。',
+    steps:[
+      trailStep('读公共项','AP → 终端','UL Length '+length,'偏移 16 的两字节按小端右移 4 位得 '+length+'。HE TB 要求除以 3 余 1，480 余 0，不能用于这组响应。',frame,'length'),
+      trailStep('查分配','终端 · AID 4','RU 54','查第二项 User Info。公共项给 GI 1.6 μs，数据符号为 12.8 + 1.6 = 14.4 μs。',frame,'userB'),
+      trailStep('算时长','HE TB 模型',duration+' μs','长度换算上界 20 + 4 × ⌈('+length+' + 3 + 2) ÷ 3⌉ = '+bound+' μs。前导为 20 + 4 + 8 + 8 + 8 = 48 μs。数据符号向下取整 ⌊('+bound+' − 48) ÷ 14.4⌋ = '+symbols+'，总计 48 + '+symbols+' × 14.4 = '+duration+' μs。'),
+      trailStep('查回复','AP · HE TB 日志',end==null?'结束未知':end+' μs','AID 4 从 0 μs 开始。'+(end==null?'接收记录截断，无法核对时长。':'结束于 '+end+' μs，'+(end===duration?'与推算一致。':'超出 14.4 μs，复查记录配对和配置。')),null,'',c!==0)],
+    result:['观察时长与本轮指派相符。','这条反例记录不符合本轮时长。','只有触发帧，无法确认终端发满了这段时间。'][c],
+    limit:'这里只算响应 PPDU。SIFS、Trigger、确认都在其外。Duration/ID 的预约时间、UL Length 和载荷长度是三个量。接收日志为教学数据。',
+    refs:{'MathWorks · HE TB 长度约束':'https://www.mathworks.com/help/wlan/ref/wlanhetbconfig.html',
+      'ns-3.45 · HE TB 时长换算':'https://github.com/nsnam/ns-3-dev-git/blob/4059af204636298c061df368e241941fa3ff97bf/src/wifi/model/he/he-phy.cc#L250-L293',...triggerSources}};
+}
+
+function deliveryEvidence(c){
+  const ids=[1,2,4,5],tid=6,ssn=1;
+  const steps=ids.map(n=>{
+    const frame=markedData(tid,n,false),seq=evidenceValue(frame,'seq')>>4;
+    return trailStep('收到 '+seq,'终端 → AP','TID 6 · '+(seq<3?'交付':'暂存'),
+      'Sequence Control 右移四位得 '+seq+'。'+(seq<3?'接收日志显示已交给上一层。':'缺少序号 3，接收日志显示先放入重排队列。'),frame,'seq');
+  });
+  const bitmap=ids.reduce((mask,n)=>mask|(1<<(n-ssn)),0);
+  const ba=ackPacket('compressed',[{tid,ssn,map:[bitmap,...dummyOctets(7)],sent:5}]);
+  steps.push(trailStep('对照 BA','AP → 终端','首字节 0x'+frameHex(bitmap),
+    'SSN 为 1，低位先读，前五位为 1、1、0、1、1。第 4、5 帧均已确认，但 BA 没有记录它们的交付时刻。',ba,'map0'));
+  if(c===1)steps.push(trailStep('补回 3','终端 → AP','Retry = 1','同一 TID 的 3 重传到达。接收日志新增交付 3、4、5。',
+    amendTrail(markedData(tid,3,false),{fc:[[136,9],'上行 QoS Data，Retry 为 1，保留原序号。']}),'seq'));
+  if(c===2)steps.push(trailStep('等到超时','AP · 接收日志','跳过 3','本例策略允许跳过缺口，按顺序交出 4 和 5。没有收到 3。',null,'',true));
+  const [delivered,held,skipped]=extraLessons.reorder.run(c,1).stats.map(s=>s[1]);
+  return {conditions:extraLessons.reorder.options,figure:'从确认位图回查接收端的交付日志',
+    scope:'同一终端上行，TID 6。已建立压缩块确认会话。发送 1～5，列出接收端可见的 MPDU，省略聚合外层。',steps,
+    result:'已交 '+delivered+' 份，暂存 '+held+' 份，跳过 '+skipped+' 份。下一期望序号为 '+(c?6:3)+'。',
+    limit:'位图是补回或超时之前的快照。交付指交给上一层，需另查接收端日志，不能推断应用读到了哪些数据。',refs:baRef};
+}
+function powerEvidence(c){
+  const dynamic=c!==2,request=smpsRequest(dynamic),two=c===0;
+  const steps=[
+    trailStep('看上限','终端 → AP','支持双流','关联请求里的 HT 接收 MCS 位图以 ff ff 起头，支持 0～15。其中 8～15 对应两条空间流。',request,'htMap'),
+    trailStep('读模式','终端 → AP',dynamic?'动态省电':'静态省电','同一请求的 HT Capabilities Info 取 B2–3。'+(dynamic?'编码 1。要发双流，先看本轮是否做了准备。':'编码 0。本例只安排单流。'),request,'flags')];
+  if(dynamic){
+    const rts=amendTrail(controlSample('rts',0),{ra:[exampleSta,'本次下行的目标终端。'],ta:[exampleAp,'由 AP 发起准备交换。']});
+    const cts=amendTrail(controlSample('rts',1),{ra:[exampleAp,'回应先前发出 RTS 的 AP。']});
+    steps.push(trailStep('先发 RTS','AP → 终端','RA …:02','本例用 RTS 给终端准备接收的机会。核对发送者为 AP。',rts,'ra'),
+      c===3?trailStep('等 CTS','AP · 超时','未见回应','本轮等待结束，AP 暂缓数据发送。',null,'',true):
+        trailStep('收到 CTS','终端 → AP','RA …:01','回应地址与 RTS 发送者一致。完成准备后，AP 仍可能只发一流。',cts,'ra'));
+  }
+  if(c!==3)steps.push(trailStep('核对数据','接收端 · PHY 日志',two?'HT MCS 8':'HT MCS 0',
+    '同一轮下行数据，HT 混合格式，20 MHz。接收端解出 HT-SIG 的 MCS 为 '+(two?'8，对应两流。':'0，对应一流。')));
+  return {conditions:['动态两流','动态一流','静态一流','未见 CTS'],figure:'从接收能力到本轮下行数据',
+    scope:'同一关联期间，终端未另行更新 SMPS 模式。只看 HT，不用 VHT 的 MCS 表。控制帧采用独立示例时长。',steps,
+    result:c===3?'本轮未发数据，不能填入实发流数。':'终端支持两流。本轮实际发送'+(two?'两':'一')+'条空间流，依据是数据的物理层记录。',
+    limit:'PHY 记录是教学摘要。接收链开启情况和功耗还需设备侧观测。这里未展开其他允许的准备方式。',
+    refs:{'Wireshark 4.6 · HT 省电模式':dissector+'#L2765-L2768'}};
+}
+function punctureEvidence(c){
+  const omitted=punctureMask(4),used=[1,2,3,4].filter(n=>!(omitted&(1<<(n-1))));
+  const actual=[used,[1],null][c];
+  return {conditions:['按图案发送','只发主信道','缺接收记录'],figure:'从低到高标记四个 20 MHz 频块',
+    scope:'80 MHz 单用户 EHT 示例。主信道在第 1 格，第 2 格受扰。两端支持本例的非 OFDMA 打孔图案。与 320 MHz 独立例帧分开读。',
+    steps:[
+      trailStep('读通告','AP · EHT 工作信息','禁用位图 0x000'+omitted,'图中从 1 开始数，位图从 B0 开始数。B1 为 1，表示第 2 格禁用。'),
+      trailStep('查图案','发送端 · 配置','可用 '+used.length*20+' MHz','本例允许名义 80 MHz 跳过第 2 格。第 '+used.join('、')+' 格仍可用，主信道保留。'),
+      trailStep('看实发','接收端 · PPDU 日志',actual?actual.length*20+' MHz 参与':'范围未知',[
+        '同一包解出名义宽度 80 MHz，打孔指示对应第 2 格静默。参与的是第 1、3、4 格。',
+        '这次只解出主信道上的 20 MHz 数据，没有发一个打孔的 80 MHz 包。',
+        '只看到工作信息。没有本次物理层记录，无法判断实际占用。'][c],null,'',!actual)],
+    result:actual?'这次参与的是第 '+actual.join('、')+' 格，共 '+actual.length+' × 20 MHz。':'只能给出允许的图案，不能由通告推出这次发了多少。',
+    limit:'使用解析后的指示摘要。针对单次发送核对，不把频谱宽度换算成实测速率。'};
+}
+function weightEvidence(c){
+  const path=c?180:90,updated=c===2,weight=updated?-180:-90,residual=path+weight;
+  const amplitude=Math.sqrt(2+2*Math.cos(residual*Math.PI/180));
+  const steps=[
+    trailStep('看反馈','接收端 → 发射端','训练 12 · 90°','H₁ 的相位为 0°，H₂ 相对它超前 90°。两路到达幅度各为 1。'),
+    trailStep('查路径','接收端 · 参考测量','相对 '+path+'°',c?'路径已变为 180°，发射端需要新反馈才知道这次变化。':'训练后路径未变。')];
+  if(updated)steps.push(trailStep('重新训练','接收端 → 发射端','训练 13 · 180°','新反馈覆盖了训练 12 的旧值。'));
+  steps.push(trailStep('查权重','发射端 · 数据 27',c===3?'记录缺失':weight+'°',c===3?'有旧反馈，没有这次发射权重记录，无法还原实际补偿。':
+    '发射记录引用训练 '+(updated?13:12)+'。第 1 路保持 0°，第 2 路补偿 '+weight+'°，到达相差 '+path+'° + ('+weight+'°) = '+residual+'°。',null,'',c===3));
+  if(c!==3)steps.push(trailStep('算合成','接收端 · 模型',concise(amplitude),'两路单位幅度相加，合成幅度 = √(2 + 2 cos '+residual+'°) ≈ '+concise(amplitude)+'。'));
+  return {conditions:['路径未变','沿用旧权重','重新训练','权重缺失'],figure:'一个子载波 · 把反馈编号与发射记录配对',
+    scope:'固定一路为相位参考。相位来自合成的信道摘要，补偿角来自发射端记录。两路幅度和总发射条件不变。',steps,
+    result:['补偿后同相，幅度为 2。','仍补偿 −90°，两路相差 90°，幅度从 2 降到约 1.41。','更新补偿后重新同相，幅度回到 2。','反馈只说明测到了什么，不能确定这次用了哪组权重。'][c],
+    limit:'只算一个子载波的相对幅度。省略真实反馈压缩、权重归一化和噪声，不由此推断吞吐量。'};
+}
+function dupEvidence(c){
+  const mcs=[14,null,0][c];
+  return {conditions:['指示为 14','指示缺失','指示为 0'],figure:'同一包先查格式，再查数据 MCS',
+    scope:'接收端物理层解码摘要，编号 27。160 MHz，单用户、单空间流、非 OFDMA、无打孔。三个条件分别给出一份独立记录。',
+    steps:[
+      trailStep('对齐格式','接收端 · 包 27','EHT MU · 单用户','EHT MU 格式可以承载单用户数据。本例只含一个用户，整段 160 MHz 分给它。'),
+      trailStep('查数据指示','EHT-SIG · 用户项',mcs==null?'MCS 缺失':'MCS '+mcs,
+        ['用户项给出 14，在本例配置下指示 EHT DUP。','用户项没有可靠解码，不能把缺失填为 0。','用户项给出普通 MCS 0，本次没有使用 EHT DUP。'][c],null,'',mcs==null),
+      trailStep('看受扰区','接收端 · 观测','左半受扰','右半仍有信号。观察到两侧能量或一侧受扰，都不足以判断发送的内容是否重复。')],
+    result:['可确认启用。两半重复承载同一份信息，不能按两份载荷计。','缺少关键指示，是否启用仍未知。','有明确的其他 MCS 指示，本轮未启用。'][c],
+    limit:'使用逻辑解码记录，不把 MCS 当作 MAC 字节。模式指示也不能证明本次数据校验成功。'};
+}

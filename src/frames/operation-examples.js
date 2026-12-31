@@ -8,7 +8,7 @@ const operationExamples={
   psc:['6 GHz 主信道与 PSC',['主信道 5','主信道 9'],0,'primary'],
   band6:['6 GHz 工作信道',['20 MHz','80 MHz','160 MHz'],1,'heWidth'],
   bw320:['从 HE 到 EHT 的中心段',['160 MHz','320 MHz','320 MHz 打孔'],1,'eht1'],
-  acs:['HE Operation 中的 BSS 颜色',['颜色 7','颜色 11','禁用颜色'],1,'color'],
+  acs:['核对选频后的信标',['颜色 7','颜色 11','禁用颜色','环境 A','环境 B','环境 C'],3,'color'],
   mbssid:['非发送配置与 BSSID 索引',['独立通告','附一个配置','附两个配置'],2,'index1'],
   mlo:['链路地址和多链路设备地址',['链路 0','链路 1','不含 EML 能力','EMLSR 位为零'],0,'mld']
 };
@@ -18,6 +18,7 @@ function operationSources(id) {
   if(id==='mlo') return {'Basic Multi-Link · 可选字段':wlanSource+'#L4943-L5024','Link ID 定位':wlanSource+'#L5081-L5101'};
   if(id==='mbssid') return {'Linux 6.12 · 配置解析':linuxTree+'net/wireless/scan.c#L2433-L2530','BSSID 地址计算':linuxTree+'include/net/cfg80211.h#L7304-L7322'};
   if(['acs','psc','band6','bw320'].includes(id)) return {
+    ...(id==='acs'?{'DS Parameter Set · 当前信道':dissector+'#L48435-L48438'}:{}),
     'HE Operation 结构':wlanSource+'#L2142-L2155','BSS 颜色与 6 GHz 信息':wlanSource+'#L2748-L2788','6 GHz 中心段':linuxChannel+'#L2795-L2826',
     ...(id==='bw320'?{'EHT 字段 · 源码注释引 D2.0':wlanSource+'#L2311-L2342','EHT 基本 MCS 与 NSS':wlanSource+'#L2207-L2242','中心段计算':linuxChannel+'#L2873-L2899','打孔组合':linuxTree+'net/wireless/chan.c#L63-L123'}:{})
   };
@@ -51,6 +52,13 @@ function networkFields(add,id,v) {
   return ['链路 '+link,['同一 MLD 的第一份信标。切换链路 1，跟踪地址和 Link ID。','BSSID 已改变，MLD 地址保持一致。要判断是否确实并发，还需比较两条链路上的数据时刻。','B7 为 0，EML 字段未出现。不能从它的原偏移处读出支持位。','EML 字段存在，支持位为 0。与省略字段相比，长度仍增加 2 B。'][v]];
 }
 function beaconGuide(add,id,v) {
+  if(id==='acs'&&v>=3){
+    const {channel,busy}=acsChoice(v-3);
+    add('工作信道','dsHead','DS Parameter Set · ID / Length',[3,1],'元素 3 的内容为一个字节，给出当前信道编号。',byOrder);
+    Object.assign(add('工作信道','dsChannel','Current Channel',[channel],
+      '2.4 GHz 信标通告 CH '+channel+'。接收端还应核对同一 BSSID 的实际收帧信道。',oneByte),{cn:'当前信道',filter:'wlan.ds.current_channel'});
+    return ['通告 CH '+channel,'按参数实验的 ACS 示意，最低忙时占比为 '+busy+'%。信标 03 01 '+frameHex(channel)+' 只能核对通告。选频原因来自扫描日志，颜色也不能说明选了哪条信道。'];
+  }
   if(id==='mlo'||id==='mbssid') return networkFields(add,id,v);
   if(['acs','psc','band6','bw320'].includes(id)) return heFields(add,id,v);
   return htFields(add,id,v);

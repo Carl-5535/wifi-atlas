@@ -104,11 +104,14 @@ for key, frame in frames.items():
             assert ies[5] == length - 5, key  # Common Info only in these samples
         ies = ies[length:]
 assert body_of("bw3202")[-5:].hex() == "040f1f00c0"
+for variant, channel in enumerate((6, 1, 11), start=3):
+    assert body_of("acs" + str(variant))[-3:] == bytes([3, 1, channel])
 for variant, allocations in enumerate([[53, 54], [61, 61], [54, 53]]):
     trigger = frames["ofdma" + str(variant)]
     assert (trigger.type, trigger.subtype) == (1, 2)
     common = int.from_bytes(bytes(trigger)[16:24], "little")
     assert (common & 15, (common >> 18) & 3, (common >> 20) & 3) == (0, 0, 1)
+    assert (common >> 4) & 4095 == (454 if variant == 1 else 448)
     for i, ru in enumerate(allocations):
         user = int.from_bytes(bytes(trigger)[24 + 6*i:29 + 6*i], "little")
         assert (user & 4095, (user >> 13) & 127, (user >> 26) & 7) == (i + 3, ru, i if variant == 1 else 0)

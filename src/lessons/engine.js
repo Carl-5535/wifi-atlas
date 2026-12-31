@@ -220,11 +220,16 @@ function extraLab(p) {
   const result=trial?.result??m.result,reason=trial?.reason??trialReason(p,i,v,m);
   return experiment(p.ask,control,slider+drawing+calculation,'<b>'+prefix+result+'</b>　'+reason);
 }
+function lessonModes(p){
+  if(p.packetCases)return ['按条件追踪',...p.packetCases.map(([title])=>title)];
+  return p.sample&&p!==conceptLessons.fourway?['按条件追踪','独立例帧']:[p.heading];
+}
 function lessonProcess(p,condition,mode=0) {
+  const modes=lessonModes(p);
   if(p.packetCases&&mode>0){
     const [,build]=p.packetCases[mode-1];
     const packet=build(condition);
-    return {...packet,modes:['按条件追踪',...p.packetCases.map(([title])=>title)]};
+    return {...packet,modes};
   }
   condition??=p.start??1;
   const m=p.run(condition,p.setting);
@@ -232,7 +237,6 @@ function lessonProcess(p,condition,mode=0) {
   const sequence=m.trace.map(([label,role,value,note,frame,key,warn],index)=>trailStep(label,role,value,note,
     frame?lessonPacket(...frame):p.packet?.(index)??null,key,warn));
   const handshake=p===conceptLessons.fourway;
-  const modes=p.packetCases?['按条件追踪',...p.packetCases.map(([title])=>title)]:p.sample&&!handshake?['按条件追踪','独立例帧']:[p.heading];
   let steps=sequence,scope=p.scope,figure=coding?'两份独立的 HE 接收记录':p.ledger??m.result;
   if(handshake){
     const received=m.stats[0][1];

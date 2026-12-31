@@ -131,14 +131,18 @@ function timingFrame(v) {
 }
 
 // In 20 MHz, indexes 53 and 54 are separate 106-tone RUs. Index 61 spans 242 tones.
-function triggerFrame(v) {
+function triggerFrame(v,bsrp=false) {
   const {add,finish}=wireFrame(),shared=v===1,swap=v===2;
   const g='控制头',h='公共信息';
   add(g,'fc','Frame Control',[36,0],'类型 1、子类型 2，帧类型为 Trigger。具体用途还要看 Common Info 的最低四位。');
   add(g,'duration','Duration/ID',[0,3],'示例预留 768 μs，包含后续交换的预算。此处不模拟完整 TXOP。');
   add(g,'ra','Receiver Address',broadcastAddr,'广播接收地址。是否有资格发送还需检查用户信息中的 AID12。',byOrder);
   add(g,'ta','Transmitter Address',exampleAp,'AP 在下行发出 Trigger，被选中的终端随后在上行发 HE TB。',byOrder);
-  add(h,'length','Common Info · B0–15',wireLE(480*16,2),'B0–3 为 0，Basic Trigger。B4–15 为 UL Length 480，供响应方填写 L-SIG 长度，不能直接当成载荷字节数或微秒。');
+  // HE TB at 5 GHz, no packet extension. One or two 8 µs HE-LTFs.
+  const symbols=bsrp?5:40,txTime=40+(shared?16:8)+symbols*14.4;
+  const length=3*Math.ceil((txTime-20)/4)-5;
+  add(h,'length','Common Info · B0–15',wireLE(length*16+(bsrp?4:0),2),
+    (bsrp?'B0–3 为 4，BSRP 询问队列。':'B0–3 为 0，Basic Trigger。')+`B4–15 为 UL Length ${length}，供响应方填写 L-SIG 长度。按 5 GHz、无分组扩展和 ${symbols} 个数据符号构造，响应时长 ${txTime} μs。`);
   add(h,'uplink','Common Info · B16–31',[shared?146:18,128],`B16 无后续触发指示，B17 要求侦听，B18–19 为 0（20 MHz），B20–21 为 1（2× LTF、GI 1.6 μs）。B22 为 0，B23–25 取 ${+shared}。B26–27 清零。B28–33 的功率值跨到下一段。`,undefined,16);
   add(h,'power','Common Info · B32–47',[2,0],'连同上段最高四位，B28–33 取 40，AP 发射功率编码为 40 − 20 = 20 dBm。B34–35 填充因子编码和 B36 扩展消歧位清零。',undefined,32);
   add(h,'reserved','Common Info · B48–63',[192,127],'B37–52 的空间复用字段均取 0，B53 Doppler 为 0，B54–62 的 HE-SIG-A2 保留字段全置 1，B63 为 0。',undefined,48);
@@ -153,7 +157,7 @@ function triggerFrame(v) {
     // Five little-endian octets, avoiding the 32-bit truncation of JS shifts.
     const value=aid+ru*2**13+2**21+start*2**26+50*2**32;
     add(group,'user'+user,'User Info · '+user,wireLE(value,5),`B0–11 的 AID12 为 ${aid}。B12 区域位为 0，B13–19 的编号 ${ru} 对应 ${shared?242:106}-tone RU。B20 为 0（BCC），B21–24 为 MCS 1，B25 不用 DCM。B26–28 编码为 ${start}，表示从第 ${start+1} 条空间流开始，B29–31 编码 0 代表一流。B32–38 为 50，目标接收功率 −60 dBm，B39 为 0。`);
-    add(group,'basic'+user,'Basic Trigger Dependent User Info',[0],'Basic 另有这 1 B。B0–1 MPDU 间距因子、B2–4 TID 聚合限制、B5 保留位和 B6–7 首选访问类别都取 0。计算下一个用户的偏移时要算上它。',oneByte);
+    if(!bsrp)add(group,'basic'+user,'Basic Trigger Dependent User Info',[0],'Basic 另有这 1 B。B0–1 MPDU 间距因子、B2–4 TID 聚合限制、B5 保留位和 B6–7 首选访问类别都取 0。计算下一个用户的偏移时要算上它。',oneByte);
   }
   return finish(true);
 }

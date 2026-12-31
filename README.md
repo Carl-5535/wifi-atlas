@@ -203,6 +203,10 @@ RNR 的参数实验对照两个频段的网名和信道提示，信标表区分�
 
 在过程层开头或收发步骤旁点「报文解析」。左侧的 Packet Details 按帧头、帧体、信息元素和子字段展开，橙色行标出当前判断依据。右侧说明字段的含义和接收方的下一步。窄屏把中文解读放在选中行下方。切换同一示例的条件时，划线表示之前的取值。
 
+- [缓存状态报告](index.html#features/bsr) · 在「读轮询和报告」对比「乙明确报零」和「乙漏报」。前者能读到零值，后者只能确认甲的 768 B。[桌面预览](preview/trail-bsr.png)
+- [网状网络路径选择](index.html#features/hwmp) · 在「对照两份 PREP」选择「经 B 的较旧」。核对同一目的的序号，再看为什么代价为 5 的路径没有替换原来的 9。[手机预览](preview/trail-hwmp-mobile.png)
+- [触发帧时长](index.html#features/trigger) · 选择「复算上行时长」，从 UL Length 反推本轮 HE TB 的符号数。对照终端的实际响应时长，或去掉接收结束时刻，看哪些结论仍成立。
+- [接收端重排序](index.html#features/reorder) · 在「对齐位图与交付」里对照序号、块确认和接收日志。序号 4、5 已获确认，缺口补齐前仍在重排队列中。
 - [管理帧保护](index.html#features/pmf) · 把「必需」改为「可选」。在 RSN Capabilities 下，Required 变为 Not required，Capable 仍为 Capable。[桌面预览](preview/packet-pmf.png)
 - [块确认](index.html#features/blockack) · 在「缺少 C」里查看未确认的序号 102。切换到「未收到 BA」后，发送端没有位图可读。[手机预览](preview/packet-ack-mobile.png)
 - [触发帧](index.html#features/ofdma) · 展开 User Info，核对 AID、资源单元、空间流和目标接收功率。[桌面预览](preview/packet-trigger.png)
