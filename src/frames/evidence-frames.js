@@ -6,6 +6,27 @@ function evidenceField(p,group,key,name,cn,bytes,note,filter='',format='低字�
 function evidenceValue(frame,key){
   return wireNumber(frame.fields.find(f=>f.key===key));
 }
+// 5 GHz transition pair. Each vendor IE identifies the *other* BSS.
+function hotspotFrame(secure,kind){
+  const openName=Array.from('Studio',c=>c.charCodeAt(0)),oweName=[...openName,45,79,87,69];
+  const self=secure?exampleAp:targetAp,peer=secure?targetAp:exampleAp,peerName=secure?openName:oweName;
+  const beacon=kind==='beacon',request=kind==='assoc';
+  const frame=secure?accessFrame(3,kind):beacon?discoveryFrame('beacon',0,{mode:0,omitRsn:true}):joinSample(request?4:5);
+  const changes={bssid:[self], [request?'da':'sa']:[self]};
+  if(!secure)changes.cap=[[1,0],'B0 ESS 为 1，B4 Privacy 为 0。这个开放入口没有 RSN 元素。'];
+  if(secure&&request)changes.ssid=[[0,oweName.length,...oweName],'请求中填写 10 B 的 Studio-OWE，名称来自开放入口的过渡元素。'];
+  if(secure&&beacon)changes.ssidHead=[[0,0],'加密入口在信标中隐藏名称，长度为 0。名称可从开放入口的过渡元素核对。'];
+  const addressed=amendTrail(frame,changes);
+  if(!beacon)return addressed;
+  const p=trailCopy(addressed,f=>!secure||f.key!=='identifier'),g='过渡入口';
+  p.add(g,'transitionHead','Vendor Specific · ID / Length',[221,11+peerName.length],'ID 221，内容为组织标识 3 B、类型 1 B、对端地址 6 B、名称长度 1 B 和名称。',byOrder);
+  evidenceField(p,g,'transitionOui','WFA OUI','组织标识',[80,111,154],'按原序读取 50 6F 9A，继续核对厂商类型。','',byOrder);
+  evidenceField(p,g,'transitionType','OUI Type','过渡模式类型',[28],'0x1C 表示 OWE Transition Mode。两个入口各发一份指向对方的信息。','',oneByte);
+  evidenceField(p,g,'other','BSSID','另一入口地址',peer,'读到的是另一入口的 BSSID。当前信标的发送方另看 MAC 头。','',byOrder);
+  evidenceField(p,g,'peerLength','SSID Length','另一入口名称长度',[peerName.length],'只计算紧接其后的名称字节。','',oneByte);
+  evidenceField(p,g,'peerName','Transition SSID','另一入口名称',peerName,'按 ASCII 读作 '+wireText(peerName)+'。要确认实际去向，继续核对关联请求的目的地址。','',byOrder);
+  return p.finish(true);
+}
 function cacheRequest(present){
   const base=accessFrame(2,'request');
   if(!present)return base;
@@ -23,16 +44,16 @@ function filsAuth(reply,failed=false){
   for(const field of frame.fields)if(field.group==='开放系统认证')field.group='FILS 认证';
   return {...frame,wireNote:'只展示认证帧头与固定参数。省略 FILS 元素和认证材料，FCS 按所示字节计算。'};
 }
-function queueReportFrame(station,count){
+function queueReportFrame(station,count,remaining){
   // One BE TID. 2 variant bits + Control ID (4) + BSR (26).
   const p=wireFrame(),g='MAC 头';
   p.add(g,'fc','Frame Control',[200,129],'上行 QoS Null，B15 为 1，QoS Control 后还有 4 B HT Control。');
-  p.add(g,'duration','Duration/ID',[0,0],'本例不再预约后续时间。');
+  p.add(g,'duration','Duration/ID',wireLE(remaining,2),'从触发帧的预约中扣除 SIFS 和本轮上行，剩余 '+remaining+' μs。');
   p.add(g,'ra','Receiver Address',exampleAp,'本轮发起轮询的 AP。',byOrder);
   p.add(g,'ta','Transmitter Address',station,'查关联表，将发送地址与触发帧的 AID 配对。',byOrder);
   p.add(g,'third','Address 3',exampleAp,'本例为上行空数据帧，不含用户载荷。',byOrder);
   p.add(g,'seq','Sequence Control',[0,0],'本例填零，不能据此估计队列长度。');
-  p.add(g,'qos','QoS Control',[0,0],'TID 0。这里读的是下一字段的 BSR，不用 QoS Control 的高字节估计积压。');
+  p.add(g,'qos','QoS Control',[32,0],'TID 0，B5–6 为 1，No Ack。积压量读下一字段的 BSR。');
   const report=3+3*4+2**6+2**14+count*2**16+count*2**24;
   evidenceField(p,'缓存状态','bsrControl','HT Control','缓存状态报告',wireLE(report,4),
     'B0–1 为 3，B2–5 为 3。B6–9 只选 BE，B10–11 为 0，B12–13 为 0。B14–15 为 1，每单位 256 B。B16–23 和 B24–31 分别为最高优先级队列和全部所报队列的量化值。','wlan.htc.he.a_control.ctrl_id');

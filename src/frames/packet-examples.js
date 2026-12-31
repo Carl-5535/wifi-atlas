@@ -197,6 +197,7 @@ function packetModel(id,v) {
   return managementSample(id,v);
 }
 const packetScope={
+  csa:'各按钮是独立的编码示例，时间戳和序号重新起算。同一轮换台请看上方收发过程。',
   roam:'以 AP A、AP B 为例，省略其他候选、RSN 和 FT 元素，仅追踪切换线索。',
   twt:'假设双方支持个体 TWT，同一提议分别演示接受与拒绝。',
   ampdu:'每次查看一份从聚合载荷中抽出的 MPDU，省去外层分隔符和填充。',

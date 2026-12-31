@@ -118,6 +118,7 @@ function wireTreeModel(frame) {
 function wireAction(row) {
   const k=localKey(row.f),g=wireOrigin(wireGroup(row.f));
   if(row.next)return row.next;
+  if(g==='过渡入口')return '在另一份信标中核对 BSSID，再看终端向哪个地址发出关联请求。';
   if(g==='缓存状态')return '先核对报告的范围和单位，再汇总已收到的队列量。授权和实际发送需要另外核对。';
   if(g==='业务标记')return '比较 IP 的 DSCP 和 QoS Control 的 TID，区分原标记和实际映射。';
   if(g==='工作信道')return '用同一接入点的接收频道和工作记录验证选频结果。';

@@ -8,7 +8,7 @@ function focusedTrail(build,slot,label,explain){
     const original=build(mode===slot?0:mode,mode===slot?0:condition);
     const modes=[...original.modes,label];
     if(mode!==slot)return {...original,modes};
-    return {modes,conditions:[],condition:0,ledger:true,refs:original.refs,...explain()};
+    return {modes,conditions:[],condition:0,ledger:true,refs:original.refs,...explain(condition)};
   };
 }
 function identityCheck(){
@@ -29,9 +29,24 @@ function reassociationCheck(){
       trailStep('查回应',reply.role,'状态 0','B 接纳了重关联。再检查终端是否成功验证并恢复数据。',reply.frame,'status')],
     result:'目标地址发生变化且重关联被接纳。本例随后观察到 B 上的数据，确认切换完成。',limit:'两次读请求只对应一帧。完整的两种 FT 交换见 802.11r。'};
 }
-function suiteCheck(){
+function suiteCheck(condition=0){
+  const conditions=['企业接入','A · 手机仅 CCMP','B · 手机仅 CCMP','B · 手机支持两种'];
+  if(condition){
+    const profile=condition===1?'A':'B',supports=condition===3?[4,9]:[4];
+    const sample=kind=>accessFrame(1,kind,profile==='B'?9:4);
+    const frame=sample('beacon'),selector=key=>frame.fields.find(f=>f.key===key).octets[3];
+    const cipher=selector('pairCipher'),akm=selector('akm'),ok=akm===8&&supports.includes(cipher);
+    const steps=[
+      trailStep('读认证','AP → 全部','AKM '+akm+' · SAE','先按列表数量找到 AKM。选择器的前三字节为 00 0F AC，最后一字节 08 表示 SAE。三种对照中的手机均支持 SAE 和必需的管理帧保护。',frame,'akm'),
+      trailStep('读单播','同一份信标','类型 '+cipher+' · '+(cipher===9?'GCMP-256':'CCMP-128'),'Pairwise Cipher Count 为 1，随后只有一项。看第 4 字节。前面的 Group Data Cipher 仍为 4，组播套件不能补入单播清单。',frame,'pairCipher'),
+      trailStep('求交集','手机 · 能力记录',ok?'共同类型 '+cipher:'无共同类型','手机支持的成对套件为 '+supports.join('、')+'。'+(ok?'满足本例的筛选条件，继续认证。':'双方都支持 SAE，但无法选出共同的单播套件。手机在认证前停止，没有发出关联请求。'),null,'',!ok)];
+    if(ok)steps.push(trailStep('查请求','手机 → AP','选择类型 '+cipher,'假定 SAE 已通过。关联请求只列选中的套件，再核对目标 BSSID 和 AKM。是否接纳仍要看响应。',sample('assoc'),'pairCipher'));
+    return {conditions,condition,steps,scope:'5 GHz · 对应参数实验的 WPA3 方案 '+profile+'。A 与 B 只改变成对套件。手机均支持组数据 CCMP-128。',
+      figure:'逐项匹配认证方式与成对套件',result:ok?'两项都有交集，已看到关联请求。仅凭请求无法确认接入成功。':'B 的单播套件只有 GCMP-256。只支持 CCMP-128 的手机在本地停止，AP 没有返回拒绝码。',
+      limit:'终端能力来自教学记录。匹配分支省略 SAE 消息，未验证口令或数据传输。',refs:{'Linux 6.12 · 成对套件与 AKM':wlanSource+'#L4284-L4314'}};
+  }
   const [advert,join,reply]=accessTrail(2,0).steps;
-  return {scope:'企业网络示例。只核对公告、关联请求与关联回应。',figure:'从通告到选择',
+  return {conditions,condition,scope:'企业网络示例。只核对公告、关联请求与关联回应。',figure:'从通告到选择',
     steps:[
       trailStep('看加密',advert.role,'CCMP','读成对数据加密套件。组数据套件在另一个字段中。',advert.frame,'pairCipher'),
       trailStep('看认证',advert.role,'802.1X','同一个 RSN 元素还列出了认证与密钥管理方式。',advert.frame,'akm'),

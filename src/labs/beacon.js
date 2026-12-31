@@ -127,7 +127,7 @@ function beaconView(id) {
     ],'以 00:0F:AC 套件选择器为例，WPA2 一列假设关闭 PMF。这里对照不同配置的通告，6 GHz 个人口令网络只适用表中的 WPA3 一列。','security');
   }
   if(id==='rsn')return table('RSN · IE 48',['WPA2','WPA3 · A','WPA3 · B'],pick('profile',1),[
-    ['AKM','PSK · 2','SAE · 8','SAE · 8'],['Pairwise','CCMP-128 · 4','CCMP-128 · 4','GCMP-256 · 9'],['Group','CCMP-128 · 4','CCMP-128 · 4','GCMP-256 · 9']
+    ['AKM','PSK · 2','SAE · 8','SAE · 8'],['Pairwise','CCMP-128 · 4','CCMP-128 · 4','GCMP-256 · 9'],['Group','CCMP-128 · 4','CCMP-128 · 4','CCMP-128 · 4']
   ],'AKM 指认证和密钥管理，Pairwise 与 Group 分别保护单播和组数据。名称后是 00:0F:AC 套件类型编号，认证与数据套件分别编号。','fields');
   if (id==='mlo') return table('接入点通告示例',['独立 AP','AP MLD'],pick('links',1),[
     ['Basic Multi-Link · 扩展 ID 107','不携带','携带'],['MLD 地址','—','包含']

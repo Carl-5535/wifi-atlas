@@ -21,22 +21,24 @@ function actionFields(add,category,code,token,meaning) {
   add(g,'action','Action',[code],meaning,oneByte);
   if(token!==null) add(g,'token','Dialog Token',[token],`对话令牌 ${token}。在同一对设备和同类交换中核对请求、响应。`,oneByte);
 }
-function neighborElement(add,btm) {
+function neighborElement(add,btm,backup=false) {
   const g='邻居报告';
+  const channel=backup?48:44;
   add(g,'ie','Neighbor Report · ID / Length',[52,btm?16:13],`ID 52，固定内容 13 B${btm?'，另有 3 B 偏好子元素':''}。注意与缩减邻居报告 RNR 的 ID 201 区分。`,byOrder);
-  add(g,'candidate','BSSID',targetAp,'候选 AP B，和外层 BSSID 的 AP A 不同。记录这 6 B，再去核对重关联目标。',byOrder);
+  add(g,'candidate','BSSID',backup?[2,0,0,0,0,4]:targetAp,backup?'候选 AP C，末尾 04。与前一项和外层地址分别核对。':'候选 AP B，和外层 BSSID 的 AP A 不同。记录这 6 B，再去核对重关联目标。',byOrder);
   add(g,'info','BSSID Information',[7,28,0,0],'B0–1 为 3，报告方认为可达。B2、B10、B11、B12 分别提示安全策略一致、同移动域、HT 和 VHT。其余位置零。终端仍须自行判断信号质量。');
   add(g,'opclass','Operating Class',[115],'全球工作类别 115，示例位于 5 GHz。',oneByte);
-  add(g,'channel','Channel Number',[44],'候选 AP 在 CH 44，中心 5000 + 5 × 44 = 5220 MHz。先检查此信道可减少盲扫。',oneByte);
+  add(g,'channel','Channel Number',[channel],`候选 AP 在 CH ${channel}，中心 5000 + 5 × ${channel} = ${5000+5*channel} MHz。先检查此信道可减少盲扫。`,oneByte);
   add(g,'phy','PHY Type',[9],'9 代表 VHT。本帧未给出当前数据速率。',oneByte);
   if(btm) add(g,'preference','Candidate Preference',[3,1,255],'子元素 ID 3，长 1 B，偏好值 255 为最高。本例仅给一个候选，终端可拒绝。',byOrder);
 }
-function roamFrame(v) {
+function roamFrame(v,twoCandidates=false) {
   const ft=v>=5,reassoc=v>=7,down=[1,2,6,8].includes(v);
   const {add,finish}=exchangeHeader(reassoc?(down?48:32):ft?176:208,ft?targetAp:exampleAp,down,11+v);
   if(v<2) {
     actionFields(add,5,4+v,17,v?'5 为邻居报告响应，按令牌找请求。':'4 请求邻居报告。示例不带可选 SSID。');
     if(v) neighborElement(add,false);
+    if(v&&twoCandidates)neighborElement((g,key,...args)=>add(g,'2_'+key,...args),false,true);
   } else if(!ft) {
     const req=v===2,accept=v===3,g='切换建议';
     actionFields(add,10,req?7:8,23,req?'7 为 BSS Transition Management Request。':'8 为 BSS Transition Management Response。');

@@ -237,7 +237,7 @@ function securityLab(id){
       steps(['要求认证',profile?'SAE':'PSK'],['要求套件',profile===2?'GCMP-256':'CCMP-128'],['两项都匹配？',rows[profile][3]==='停止'?'停止':'可尝试接入',rows[profile][3]==='停止'?'orange':'green'])+
       metrics(['共同认证',rows[profile][1]==='匹配'?(profile?'SAE':'PSK'):'无'],['共同套件',rows[profile][2]==='匹配'?(profile===2?'GCMP-256':'CCMP-128'):'无']),
       (rows[profile][1]!=='匹配'?'手机和路由器没有共同的认证方式。':rows[profile][2]!=='匹配'?'双方都能用 SAE，但手机不支持 B 要求的 GCMP-256。':'认证与数据套件都有交集，还要完成实际认证和握手。')+
-      '前两款手机只支持 CCMP-128，第三款还支持 GCMP-256。下方信标表列出名称与编号。');
+      '三款手机都支持组播 CCMP-128。只有第三款还支持单播 GCMP-256。下方收发过程可对照 A、B 两份信标。');
   }
   const start=id==='wpa3'?1:0,auth=pick('auth',start),band=pick('band',start),phone=pick('phone',start);
   const modes=['WPA2-PSK','WPA3-SAE','过渡模式'];
@@ -256,7 +256,7 @@ function securityLab(id){
     labTable(['路由器','仅 PSK','两者都支持'],modes.map((m,i)=>[m,outcome(i,0),outcome(i,1)]),auth)+
     progress+metrics(['可选认证',method],['本轮结果',status]),
     ({'不适用':'本例 6 GHz 个人口令网络只用 WPA3。','不兼容':'网络要求 SAE，手机只支持 PSK。',
-      PSK:'开放系统认证和关联都不检查共享口令。'+(mismatch?'两端凭据不同，后续四次握手无法完成。':'双方在四次握手中确认密钥并建立保护。'),
+      PSK:'开放系统认证和关联都不检查共享口令。'+(mismatch?'本例已知两端凭据不同，四次握手无法完成。只看到缺少 M4 时还不能确定原因。':'双方在四次握手中确认密钥并建立保护。'),
       SAE:(mismatch?'双方在关联前的 SAE 认证就无法确认彼此。':'先通过 SAE，再关联，仍要靠四次握手建立数据保护。')})[method]+
     '假设频段硬件可用，SAE 手机具备 H2E 和 PMF，其余条件满足。');
 }

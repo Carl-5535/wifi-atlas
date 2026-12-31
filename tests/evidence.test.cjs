@@ -9,10 +9,10 @@ const row=(frame,key)=>wireTreeModel(frame).rows.find(r=>r.f.key===key);
 const number=(frame,key)=>bytes(frame,key).readUIntLE(0,bytes(frame,key).length);
 
 test('independent records retain existing modes and point at decoded bytes for each condition',()=>{
-  for(const id of 'bsr pmksa fils ranging gcr hwmp qosmap autorate trigger reorder smps puncture beam ehtdup'.split(' ')){
+  for(const id of 'bsr pmksa fils ranging gcr hwmp qosmap autorate trigger reorder smps puncture beam ehtdup btm neighbor dpp owe'.split(' ')){
     const {mode,modes,conditions}=record(id);
-    assert.equal(mode,['trigger','puncture'].includes(id)?2:1,id);
-    if(mode===2)assert.equal(modes[1],'独立例帧');
+    assert.equal(mode,['trigger','puncture','btm','neighbor','owe'].includes(id)?2:1,id);
+    if(mode===2)assert.equal(modes[1],id==='owe'?'公共热点报文':'独立例帧');
     assert.ok(trailOffers(id,mode));
     for(const c of conditions.keys()){
       const t=record(id,c);
@@ -56,6 +56,148 @@ test('sensing differences reproduce the displayed mean without rounding each inp
   assert.match(run(1,6).math,/2\.17222350.*0\.4344/);
 });
 
+test('RSN keeps SAE and group CCMP fixed while the pairwise selector and client support change',()=>{
+  const [a,b,both]=[1,2,3].map(condition=>trailModel('rsn',{condition}));
+  for(const [i,t] of [a,b,both].entries()){
+    const frame=t.active.frame;
+    assert.equal(frame,t.steps[1].frame);
+    assert.equal(bytes(frame,'cipher').toString('hex'),'000fac04');
+    assert.equal(bytes(frame,'pairCipher').toString('hex'),i?'000fac09':'000fac04');
+    assert.equal(bytes(frame,'akm').toString('hex'),'000fac08');
+    assert.equal(bytes(frame,'pmf')[0],192);
+    if(t===b){assert.ok(t.steps.at(-1).warn&&!t.steps.at(-1).frame);continue}
+    const request=t.steps.at(-1).frame;
+    assert.equal(request.bytes[0],0);
+    for(const k of ['pairCipher','akm','bssid'])assert.deepEqual(bytes(request,k),bytes(frame,k));
+  }
+  assert.deepEqual(bytes(b.active.frame,'fcs'),bytes(both.active.frame,'fcs'));
+});
+test('WPA2 local evidence stops after M2 while missing M4 still has M3',()=>{
+  const [ok,lost,mismatch]=[0,1,2].map(condition=>trailModel('wpa2',{condition}));
+  const messages=t=>t.steps.filter(s=>s.frame&&field(s.frame,'info')).map(s=>s.label).join();
+  assert.equal(messages(ok),'M1,M2,M3,M4');
+  assert.equal(messages(lost),'M1,M2,M3');
+  assert.equal(messages(mismatch),'M1,M2');
+  assert.equal(number(mismatch.steps[2].frame,'status'),0);
+  assert.ok(mismatch.steps.slice(-2).every(s=>!s.frame&&s.warn));
+  assert.match(mismatch.steps.at(-1).note,/配置记录/);
+  assert.match(lost.result,/不能凭缺帧/);
+});
+test('EAP Failure has a four-byte body, no Type and no ensuing key exchange',()=>{
+  const [denied,cut]=[2,3].map(condition=>trailModel('dot1x',{mode:1,condition}));
+  const result=denied.steps.at(-2).frame;
+  assert.equal(field(result,'code').offset,36);
+  assert.deepEqual(result.bytes.slice(34,-4).join(),[0,4,4,9,0,4].join());
+  assert.equal(field(result,'method'),undefined);
+  assert.equal(bytes(result,'ta')[5],1);
+  assert.match(row(result,'code').display.value,/Failure/);
+  assert.equal(number(cut.steps.at(-2).frame,'identifier'),1);
+  assert.match(cut.result,/未知/);
+  for(const t of [denied,cut]){
+    assert.equal(t.steps.at(-1).frame,null);
+    assert.ok(!t.steps.some(s=>s.frame&&field(s.frame,'info')));
+  }
+});
+test('BTM acceptance is from the station while rejection or admission comes from the target',()=>{
+  for(const c of [0,1,2]){
+    const [proposal,accept,request,reply]=record('btm',c).steps.map(s=>s.frame);
+    assert.equal(number(proposal,'token'),23);
+    assert.equal(number(accept,'token'),23);
+    assert.equal(number(accept,'status'),0);
+    assert.deepEqual(bytes(proposal,'sa'),bytes(accept,'da'));
+    assert.deepEqual(bytes(accept,'sa'),bytes(request,'sa'));
+    assert.deepEqual(bytes(request,'current'),bytes(accept,'da'));
+    assert.deepEqual(bytes(request,'da'),bytes(accept,'target'));
+    if(c===2){assert.equal(reply,null);continue}
+    assert.deepEqual(bytes(reply,'sa'),bytes(request,'da'));
+    assert.deepEqual(bytes(reply,'da'),bytes(request,'sa'));
+    assert.equal(number(reply,'status'),c?17:0);
+    assert.equal(number(reply,'aid')&16383,c?0:5);
+    assert.equal(field(reply,'token'),undefined);
+  }
+});
+test('DPP distinguishes a presence announcement, response status, configuration log and no response',()=>{
+  for(const c of [0,1,2]){
+    const t=record('dpp',c),[presence,request,response]=t.steps.map(s=>s.frame);
+    assert.equal(number(presence,'dppSubtype'),13);
+    assert.equal(number(request,'dppSubtype'),0);
+    assert.deepEqual(bytes(presence,'sa'),bytes(request,'da'));
+    if(c===2){assert.equal(response,null);continue}
+    assert.deepEqual(bytes(response,'sa'),bytes(request,'da'));
+    assert.deepEqual(bytes(response,'da'),bytes(request,'sa'));
+    assert.equal(response.bytes.slice(24,-4).join(),[4,9,80,111,154,26,1,1,0,16,1,0,c].join());
+    assert.equal(t.steps.length,c?3:5);
+    assert.equal(t.steps.at(-1).label,c?'认证回应':'查交付');
+  }
+});
+test('OWE transition pointers match the other BSS and each actual request chooses one BSSID',()=>{
+  for(const c of [0,1]){
+    const [open,owe,req,reply,log]=record('owe',c).steps.map(s=>s.frame);
+    for(const [a,b] of [[open,owe],[owe,open]]){
+      assert.deepEqual(bytes(a,'other'),bytes(b,'bssid'));
+      assert.equal(number(a,'transitionType'),28);
+      assert.equal(number(a,'peerLength'),bytes(a,'peerName').length);
+      assert.equal(bytes(a,'transitionHead')[1],11+number(a,'peerLength'));
+    }
+    assert.equal(number(open,'cap')&16,0);
+    assert.equal(field(open,'akm'),undefined);
+    assert.equal(bytes(owe,'akm')[3],18);
+    assert.equal(bytes(owe,'ssidHead')[1],0);
+    assert.deepEqual(bytes(req,'da'),bytes(c?open:owe,'bssid'));
+    assert.deepEqual(bytes(req,'ssid').subarray(2),bytes(c?owe:open,'peerName'));
+    assert.deepEqual(bytes(reply,'sa'),bytes(req,'da'));
+    assert.equal(number(reply,'status'),0);
+    for(const f of [req,reply]){
+      assert.equal(field(f,'group')?.octets[0],c?undefined:19);
+      assert.equal(field(f,'akm')?.octets[3],c?undefined:18);
+    }
+    assert.equal(log,null);
+  }
+});
+test('one neighbor response encodes both entries and actual dwell includes any fallback channels',()=>{
+  const [request,first,second]=record('neighbor').steps.map(s=>s.frame);
+  assert.equal(number(request,'token'),number(first,'token'));
+  assert.equal(first,second);
+  assert.deepEqual(bytes(first,'sa'),bytes(request,'da'));
+  for(const [i,prefix] of ['','2_'].entries()){
+    assert.equal(bytes(first,prefix+'ie').toString('hex'),'340d');
+    assert.equal(bytes(first,prefix+'candidate')[5],3+i);
+    assert.equal(field(first,prefix+'channel').offset,40+i*15);
+    assert.equal(number(first,prefix+'channel'),44+i*4);
+  }
+  assert.match(record('neighbor').result,/12 ms/);
+  assert.match(record('neighbor',1).result,/48 ms/);
+  assert.match(record('neighbor',2).result,/48 ms/);
+  assert.equal(record('neighbor',2).steps[1].frame,null);
+});
+test('BSRP reply duration subtracts SIFS and one simultaneous uplink, independently of No Ack',()=>{
+  for(const c of [0,1,2]){
+    const [poll,a,b]=record('bsr',c).steps;
+    assert.equal(number(poll.frame,'length')>>4,70);
+    const remaining=number(poll.frame,'duration')-16-(48+5*14.4);
+    assert.equal(remaining,632);
+    for(const {frame} of [a,b].filter(s=>s.frame)){
+      assert.equal(number(frame,'duration'),remaining);
+      assert.equal(number(frame,'qos'),0x20);
+      assert.match(row(frame,'qos').parts[1].display.value,/No Ack/);
+      assert.equal(number(frame,'fcs'),wifiCrc(frame.bytes.slice(0,-4)));
+    }
+  }
+});
+test('CSA ties the two-count target to a later beacon on the same TSF clock',()=>{
+  for(const mode of [0,2]){
+    const [old,notice,action,current]=trailModel('csa',{mode}).steps.map(s=>s.frame);
+    const tsf=f=>Number(bytes(f,'tsf').readBigUInt64LE());
+    const interval=number(old,'interval')*1024;
+    assert.equal(tsf(notice)-tsf(old),interval);
+    assert.equal(tsf(current)-tsf(notice),number(notice,'count')*interval);
+    assert.deepEqual([old,notice,action,current].map(f=>number(f,field(f,'seq')?'seq':'sequence')>>4),[36,37,39,41]);
+    for(const f of [notice,action,current])assert.deepEqual(bytes(f,'bssid'),bytes(old,'bssid'));
+    assert.equal(field(action,'tsf'),undefined);
+    assert.equal(number(action,'count'),1);
+    assert.equal(number(current,'primary'),number(notice,'next'));
+  }
+});
 test('BSRP carries two five-byte assignments, zero has a report and timeout has none',()=>{
   const [poll,a,b]=record('bsr').steps;
   assert.equal(number(poll.frame,'length')&15,4);

@@ -138,6 +138,7 @@ async function checkCsaStart(page,touch=false){
   assert.ok(await page.locator('[data-trail-move="-1"]').isDisabled());
   await press('[data-trail-move="1"]');
   assert.match(await selected(),/02\s*宣布切换/);
+  assert.match(await page.locator('.trail-detail').innerText(),/102400 μs.*序号 37.*300 TU/);
   await press('.evidence-level>summary');
   await press('.evidence-level>summary');
   assert.match(await selected(),/02\s*宣布切换/);
@@ -199,7 +200,34 @@ async function checkEvidence(page,touch=false){
   await press('[data-trail-condition="1"]');
   await press('.trail-route [data-trail-step="2"]');
   assert.match(await page.locator('.trail-detail').innerText(),/0 B/);
+  await press('.trail-route [data-trail-step="3"]');
+  assert.match(await page.locator('.trail-focus').innerText(),/632/);
+  await press('.trail-route [data-trail-step="4"]');
+  assert.match(await page.locator('.trail-focus').innerText(),/No Ack/);
   assert.equal(page.url(),url+'#features/bsr');
+  for(const [id,mode,condition,step,key,expected] of [
+    ['rsn',null,2,1,'pairCipher',/GCMP/],
+    ['wpa2',null,2,5,null,/M2 未通过/],
+    ['dot1x',1,2,6,'code',/Failure/],
+    ['btm',2,1,3,'status',/重关联状态 17/],
+    ['dpp',1,1,2,'dppStatus',/Not Compatible/],
+    ['owe',2,1,2,'da',/02:00:00:00:00:03/],
+    ['neighbor',2,0,2,'2_channel',/CH 48/]
+  ]){
+    await page.goto(url+'#features/'+id);
+    await press('[data-readpart=process]');
+    if(mode!==null)await press('[data-trail-mode="'+mode+'"]');
+    await press('[data-trail-condition="'+condition+'"]');
+    await press('.trail-route [data-trail-step="'+step+'"]');
+    assert.match(await page.locator('.trail-detail').innerText(),expected,id);
+    if(key){
+      await press('[data-trail-inspect]');
+      assert.equal(await page.locator('.trail-reader select').inputValue(),key,id);
+    }else assert.equal(await page.locator('[data-trail-inspect]').count(),0);
+    await press('[data-trail-reset]');
+    assert.equal(await page.locator('.trail-route [aria-pressed=true]').getAttribute('data-trail-step'),'0');
+    assert.equal(page.url(),url+'#features/'+id);
+  }
 }
 
 // Near the end of a short page, reducing the feedback height can clamp scrollY.

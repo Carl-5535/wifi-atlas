@@ -110,7 +110,10 @@ for key, sample in samples.items():
         assert int.from_bytes(body[2:4], 'little') == 0xc003, key
     if frame.type == 2 and frame.subtype == 12:
         if topic == 'bsr':
-            assert len(body) == 34 and body[1] == 0x81 and body[24:26] == bytes(2), key
+            assert len(body) == 34 and body[1] == 0x81, key
+            assert body[24:26] == b'\x20\x00', key  # TID 0, No Ack
+            # Scapy's Dot11.ID is a network-order ShortField. Duration is little endian.
+            assert int.from_bytes(body[2:4], 'little') == 768 - 16 - (48 + 5 * 144 // 10), key
             report = int.from_bytes(body[26:30], 'little')
             assert report & 0xffff == 0x404f, key  # HE, BSR, BE only, scaling factor 1
             assert body[28] == body[29] == (3 if step == '1' else 0 if c == '1' else 2), key
@@ -136,6 +139,8 @@ for key, sample in samples.items():
             assert frame[EAPOL_KEY].key_replay_counter == (int(label[1])+1)//2, key
         else:
             assert frame.haslayer(EAP) and frame[EAP].len == frame[EAPOL].len, key
+            if frame[EAP].code == 4:
+                assert frame[EAP].id == 9 and body[36:-4] == bytes.fromhex('04 09 00 04'), key
     if frame.type == 0:
         offset = {0:28, 1:30, 2:34, 3:30, 4:24, 5:36, 8:36, 11:30}.get(frame.subtype)
         if frame.subtype == 11 and body[24:26] == b'\x03\x00':
@@ -152,6 +157,15 @@ for key, sample in samples.items():
             offset = 38 if body[25] == 1 else 40
         if frame.subtype == 13 and body[24:26] == bytes([0, 4]):
             offset = 26
+        if frame.subtype == 13 and body[24:26] == bytes([5, 5]):
+            assert body[26] == 17, key
+            offset = 27
+            if len(body) == 61:
+                assert body[27:29] == body[42:44] == bytes([52, 13]), key
+                assert (body[34], body[40], body[49], body[55]) == (3, 44, 4, 48), key
+        if frame.subtype == 13 and body[24:31] == bytes.fromhex('04 09 50 6f 9a 1a 01'):
+            if body[31] == 1:
+                assert body[32:36] == bytes.fromhex('00 10 01 00') and body[36] in (0, 1), key
         if frame.subtype == 13 and body[24:26] == bytes([4, 34]):
             control = int.from_bytes(body[26:28], 'little')
             length_pos = 39 + (control & 31)

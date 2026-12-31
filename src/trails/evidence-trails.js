@@ -1,6 +1,10 @@
 // Add an independent walkthrough after existing modes. The named conditions
 // and their data stay in this layer. Lab settings and URLs never change.
 const evidenceModes={
+  btm:{name:'核对目标响应',wire:true,build:transitionEvidence},
+  neighbor:{name:'按清单扫描',wire:true,build:neighborEvidence},
+  dpp:{name:'核对认证结果',wire:true,build:provisionEvidence},
+  owe:{name:'对照两个入口',wire:true,build:hotspotEvidence},
   bsr:{name:'读轮询和报告',wire:true,build:queueEvidence},
   pmksa:{name:'核对缓存标识',wire:true,build:cacheEvidence},
   fils:{name:'核对认证和关联',wire:true,build:filsEvidence},
@@ -27,8 +31,92 @@ function lessonTrailBuilder(id,p){
       refs:{...Object.fromEntries(p.refs.map(ref=>extraRefs[ref])),...t.refs}};
   };
 }
+function transitionEvidence(c){
+  const reject=c===1,missing=c===2;
+  const reply=missing?null:reject?amendTrail(roamFrame(8),{
+    status:[[17,0],'17，目标 AP 无法再接纳终端。状态取自重关联响应，不是 BTM 拒绝码。'],
+    aid:[[0,0],'本例未分配 AID。失败以状态码为准。']}):roamFrame(8);
+  const steps=[
+    trailStep('建议','AP A → 终端','令牌 23 · 候选 B','A 的地址以 01 结尾。请求携带候选 B（末尾 03）。没有立即断开要求。',roamFrame(2),'candidate'),
+    trailStep('接受建议','终端 → AP A','BTM 状态 0','回应的令牌仍为 23。终端回复 A，偏移 27 的单字节状态 0 表示接受建议，Target BSSID 指向 B。此时还没向 B 发重关联请求。',roamFrame(3),'status'),
+    trailStep('请求重关联','终端 → AP B','目标 03 · 原 AP 01','假定前置认证已完成。请求的接收地址与刚才的目标相同。帧体 Current AP Address 仍填 A。重关联不用 BTM 令牌配对。',roamFrame(7),'current'),
+    missing?trailStep('等待回应','终端 · 接收记录','未见 B 的响应','本次观察到此为止，没有重关联响应可读。无法区分目标没有回复和回复没有被记录。',null,'',true):
+      trailStep('目标回应','AP B → 终端','重关联状态 '+evidenceValue(reply,'status'),'发送地址与 BSSID 均以 03 结尾。偏移 26 的两字节按小端读。'+(reject?'11 00 为十进制 17，B 无法再接纳终端，本次没有分到有效 AID。':'00 00 为成功，新的 AID 为 5。再看终端有没有切过去。'),reply,'status',reject)];
+  if(!missing&&!reject)steps.push(trailStep('核对去向','终端 · 连接日志','当前 BSSID …:03','本例终端已验证响应，连接记录从 A 改为 B。业务是否恢复仍需数据交付记录。'));
+  return {conditions:['B 接纳','B 拒绝关联','未见 B 回应'],steps,figure:'同一份接受建议，三种目标结果',
+    scope:'5 GHz · 手机已关联 A，收到建议后都尝试转向 B。只改变重关联结果。',
+    result:['终端接受建议，B 接纳重关联，连接日志也指向 B。','接受建议的是终端，拒绝重关联的是 B。不能把两个状态码当成一次答复。','终端已接受建议并尝试切换，最终去向未知。'][c],
+    limit:'省略前置认证、保护材料和部分信息元素。不从一次失败推断原链路是否仍可用。',
+    refs:{'hostap · BTM 请求':hostFields+'#1898','BTM 接受':hostFields+'#1931','Linux 6.12 · 状态 17':wlanSource+'#L3432'}};
+}
+function neighborEvidence(c){
+  const report=c===2?null:roamFrame(1,true),dwell=6,steps=[
+    trailStep('要清单','终端 → AP A','令牌 17','类别 5，动作 4。记录请求的地址和 Dialog Token，后续只认同一轮响应。',roamFrame(0),'token')];
+  const channels=[];
+  if(report){
+    for(const [i,prefix] of ['','2_'].entries()){
+      const channel=evidenceValue(report,prefix+'channel'),addr=report.fields.find(f=>f.key===prefix+'candidate');
+      const label=wireMac(addr.octets).slice(-2);
+      channels.push(channel);
+      steps.push(trailStep(i?'再读 C':'先读 B','AP A → 终端','…:'+label+' · CH '+channel,
+        (i?'仍是同一帧。第一项从 27 开始，跳过 2 + 13 B，第二项从 42 开始。':'动作 5，令牌 17。偏移 27 的 34 0d 是元素 52、长度 13 B。')+
+        '偏移 '+addr.offset+' 起 6 B 为候选地址，随后跳过 4 B 信息和 1 B 工作类别，读出信道 '+channel+'。',report,prefix+'channel'));
+    }
+  }else steps.push(trailStep('等清单','终端 · 接收记录','未见响应','没有清单可读，不能把未知当作附近没有接入点。',null,'',true));
+  const scan=[...new Set(channels)],extra=c?8-scan.length:0,total=(scan.length+extra)*dwell;
+  if(report)steps.push(trailStep('听候选','终端 · 扫描日志',scan.join('、')+' 各 '+dwell+' ms','0～6 ms 听 44，6～12 ms 听 48。'+(c?'两处都没有听到目标，继续补查。':'在 44 听到 …:03，在 48 听到 …:04。本例查完两处再选。'),null,'',!!c));
+  if(extra)steps.push(trailStep('查其余','终端 · 扫描日志',extra+' 条 · '+extra*dwell+' ms','在允许的八条信道中逐一检查尚未听过的信道。'+(report?'前两条不再重复。':'本次从完整列表开始。')));
+  return {conditions:['两条可用','线索过期','未收到报告'],steps,figure:'按实际听过的不同信道计时',
+    scope:'与参数实验相同，共八条可用信道，每条停留 6 ms。候选在 5 GHz，先听完清单再决定是否补查。',
+    result:'扫描用时（'+scan.length+' + '+extra+'）× '+dwell+' = '+total+' ms。'+(c?'本次没有节省扫描时间。':'比逐一听完八条少用 '+(8*dwell-total)+' ms。'),
+    limit:'只计停留时间，未计请求、等待和换频。本次扫描日志是教学记录。报告里的可达提示不能证明当前信号或关联结果。',
+    refs:{'802.11-2020 §9.4.2.36 · 元素布局':hostFields+'#2323','hostap · 邻居请求':hostFields+'#768','邻居响应':hostFields+'#769'}};
+}
+const dppCodes='https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/dpp.h';
+function provisionEvidence(c){
+  const steps=[trailStep('在场公告','灯泡 → 全部','类型 13','灯泡地址末尾 02，手机末尾 01。示例已扫码，公告只用于发现设备。三种情况都能看见这份公告。',lessonPacket('presence'),'dppSubtype'),
+    trailStep('请求核对','手机 → 灯泡','类型 0','公共动作类别 4、动作 9，随后为 50 6F 9A、类型 1A 和套件 1。偏移 31 的 00 表示认证请求。',lessonPacket('dppRequest'),'dppSubtype')];
+  if(c===2)steps.push(trailStep('记录中断','手机 · 接收记录','未见响应','只有请求，不能判定对方拒绝，也没有交付配置的依据。',null,'',true));
+  else {
+    const response=lessonPacket('dppResponse',c),status=evidenceValue(response,'dppStatus');
+    steps.push(trailStep('认证回应','灯泡 → 手机','类型 1 · 状态 '+status,
+      '按反向地址找到 Authentication Response。偏移 32 的 00 10 是小端属性号 0x1000，01 00 表示长度 1 B。偏移 36 的值为 '+status+'。'+(status?'本例角色不兼容，停止认证。':'这里只收到 OK 响应，还要核对确认和配置记录。'),response,'dppStatus',!!status));
+    if(!status)steps.push(trailStep('确认','双方 · 教学日志','认证完成','日志记录手机发出认证确认，灯泡核对通过。这一步未传网络配置。'),
+      trailStep('查交付','灯泡 · 教学日志','配置已收到','灯泡请求配置并收到配置响应，记录显示配置已接受。尚未给出它与目标 AP 的关联结果。'));
+  }
+  return {conditions:['完成配置','角色不兼容','未见响应'],steps,figure:'从公开消息头核对配网进度',
+    scope:'DPP 2.0 · 一部手机与一盏灯，只有一次尝试。认证消息仅展示公开头和响应状态，配置交付另查日志。',
+    result:['确认与配置日志证明本轮已交付，接入结果未知。','Status 1 表示不兼容，本轮停在认证阶段，未交付配置。','收到公告并发出请求，后续认证与配置结果均未知。'][c],
+    limit:'示例省略其余属性与保护内容。FCS 只覆盖所示字节。没有执行身份验证，状态值不能代替完整消息核验。',
+    refs:{'hostap · 认证响应':dppCodes+'#43','Status 属性':dppCodes+'#67','不兼容':dppCodes+'#105',
+      'hostap · 发送不兼容响应':'https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/dpp_auth.c#923'}};
+}
+function hotspotEvidence(c){
+  const secure=c===0,request=hotspotFrame(secure,'assoc'),reply=hotspotFrame(secure,'reply');
+  const target=wireMac(request.fields.find(f=>f.key==='da').octets).slice(-2);
+  return {conditions:['优先 OWE','仅支持开放'],figure:'两份互相指向的通告，一次实际选择',
+    scope:'5 GHz · 过渡网络。手机看见同一对入口，仅改变终端能力。本例不使用缓存。',
+    steps:[
+      trailStep('开放入口','…:03 → 全部','Studio · 无 RSN','当前 BSSID 以 03 结尾，Privacy 为 0。厂商元素 50 6F 9A 1C 指向 …:01，给出另一入口的名称 Studio-OWE。',hotspotFrame(false,'beacon'),'other'),
+      trailStep('加密入口','…:01 → 全部','AKM 18 · OWE','BSSID 以 01 结尾。本信标隐藏名称，RSN 中 AKM 为 18，过渡元素反向指向 …:03 和 Studio。两份信标仍不能证明手机选了哪个。',hotspotFrame(true,'beacon'),'akm'),
+      trailStep('看选择','终端 → …:'+target,'目标 …:'+target,secure?'请求发给 01，填写 Studio-OWE、AKM 18 与组 19 的参数。':'传统终端向 03 请求关联，名称 Studio。请求中没有 RSN 或 OWE 参数。',request,'da'),
+      trailStep('看接纳','…:'+target+' → 终端','状态 0',secure?'响应来自 01，状态 0。核对响应中的 AKM 18 和组号 19。还需完成四次握手。':'响应来自 03，状态 0。获得关联标识不代表无线链路已加密。',reply,secure?'group':'status'),
+      trailStep('查数据','终端 · 接收日志',secure?'受保护并交付':'开放传输',secure?'本例日志记录四次握手完成，来自 01 的首份受保护单播数据通过核验。':'本例日志记录从 03 收到的首份普通业务数据未使用无线链路保护。')],
+    result:'实际关联地址末尾为 '+target+'。'+(secure?'本轮使用 OWE 保护无线链路。':'即使附近同时有 OWE，这台手机仍走开放入口。'),
+    limit:'只比较链路保护，未核实热点身份或应用层加密。省去开放系统认证，公钥参数为教学占位。完整握手顺序另见「公共热点报文」。',
+    refs:{'RFC 8110 §4.3 · 关联':'https://www.rfc-editor.org/rfc/rfc8110.html#section-4.3','hostap · 过渡类型':hostFields+'#1444',
+      'hostap · 对端地址和名称':'https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/ap/ieee802_11_shared.c#896'}};
+}
+// Both examples use 5 GHz, one 2× HE-LTF, GI 1.6 μs and no packet extension.
+function exampleTbTime(frame){
+  const length=evidenceValue(frame,'length')>>4;
+  const bound=20+4*Math.ceil((length+5)/3),symbols=Math.floor((bound-48)*10/144);
+  return {length,bound,symbols,duration:48+symbols*14.4};
+}
 function queueEvidence(c){
-  const poll=triggerFrame(0,true),a=queueReportFrame(exampleSta,3),b=c===2?null:queueReportFrame(targetAp,c===1?0:2);
+  const poll=triggerFrame(0,true),{length,symbols,duration}=exampleTbTime(poll);
+  const budget=evidenceValue(poll,'duration'),sifs=16,remaining=budget-sifs-duration;
+  const a=queueReportFrame(exampleSta,3,remaining),b=c===2?null:queueReportFrame(targetAp,c===1?0:2,remaining);
   const amounts=[a,b].map(frame=>{
     if(!frame)return null;
     const ctrl=evidenceValue(frame,'bsrControl');
@@ -36,16 +124,20 @@ function queueEvidence(c){
   });
   const known=amounts[0]+(amounts[1]??0);
   return {conditions:['两台有积压','乙明确报零','乙漏报'],figure:'按 AID 和发送地址核对同一次轮询',
-    scope:'5 GHz。甲 …:02 对应 AID 3，乙 …:03 对应 AID 4。各有一条 BE 队列，每份 256 B，恰好是一个报告单位。AP 没有旧记录。',
+    scope:'5 GHz。甲 …:02 对应 AID 3，乙 …:03 对应 AID 4。各有一条 BE 队列，每单位 256 B。AP 没有旧记录。步骤 04、05 回看甲在步骤 02 的同一帧。',
     steps:[
       trailStep('读轮询','AP → 甲、乙','BSRP · 类型 4','Common Info 低四位为 4。两项 User Info 各 5 B，从偏移 24 和 29 读出 AID 3、4。这里安排回复报告的机会。',poll,'length'),
       trailStep('甲回复','甲 → AP',amounts[0]+' B','QoS Null 中的 HE 控制标识为 3。缩放编码 1 取 256 B，Queue Size All 为 3。只报一个队列，不能把 High 和 All 相加。',a,'bsrControl'),
       b?trailStep('乙回复','乙 → AP',amounts[1]+' B',c===1?'乙发回了报告，队列值 0。只说明上报时该队列为空。':'同样的缩放编码，乙报告 2 个单位。核对发送地址，避免重复统计甲。',b,'bsrControl'):
         trailStep('等乙回复','AP · 接收日志','未见报告','本轮等待结束，AP 不知道乙积压多少。没有报文可供读取。',null,'',true),
+      trailStep('核对预约','回看甲的回应',remaining+' μs','本例按 ns-3.45 的算法核对回应帧。UL Length '+length+' 对应 '+symbols+' 个数据符号，HE TB 用时 48 + '+symbols+' × 14.4 = '+duration+' μs。触发帧预留 '+budget+' μs，扣掉 SIFS 和一次上行，剩 '+budget+' − '+sifs+' − '+duration+' = '+remaining+' μs。两台分配到同一时段的不同 RU，时间只扣一次。',a,'duration'),
+      trailStep('确认策略','甲 → AP','No Ack','本例的 QoS Null 只报告队列，不要求立即确认。QoS Control 偏移 24，首字节 0x20 的 B5–6 取 1。预约余量不表示 AP 将发送 ACK。',a,'qos'),
       trailStep('汇总','AP · 调度输入',known+' B 已知',b?amounts.join(' + ')+' = '+known+' B。':'只统计甲，乙保留未知，可重新询问。')],
     result:b?'本轮收到两份报告，报告量合计 '+known+' B。':'仅确认甲报告了 '+known+' B，不能把它当成两台的总量。',
-    limit:'省略聚合外层和填充，只演示普通取值。非整单位报告可能量化。后续分配还需另查 Basic Trigger 与实际交付。',
+    limit:'教学假设为单独的 BSRP、一个 2× HE-LTF、GI 1.6 μs、无分组扩展。省略聚合外层和填充。No Ack 是本例选择，余量算法取自具体实现。非整单位报告可能量化。后续分配另查 Basic Trigger。',
     refs:{'Wireshark 4.6 · BSRP':dissector+'#L38009-L38018','BSR 控制标识':dissector+'#L27245-L27263','BSR 位段':dissector+'#L55602-L55625',
+      'ns-3.45 · QoS Null 回应时长':'https://github.com/nsnam/ns-3-dev-git/blob/4059af204636298c061df368e241941fa3ff97bf/src/wifi/model/he/he-frame-exchange-manager.cc#L1877-L1913',
+      'Linux 6.12 · No Ack 编码':wlanSource+'#L266-L271',
       'BSR 缩放表 5 · 技术公开文本':'https://patentimages.storage.googleapis.com/8c/8b/84/74940f5b60b662/US20240107371A1.pdf#page=53'}};
 }
 function cacheEvidence(c){
@@ -164,10 +256,9 @@ function attemptEvidence(c){
     limit:'固定十次尝试，两档交付的不同数据份数并不相同。此分数未计入 ACK、退避等开销，不能当作实测吞吐量。'};
 }
 function durationEvidence(c){
-  const frame=triggerFrame(0),length=evidenceValue(frame,'length')>>4;
-  const bound=20+4*Math.ceil((length+5)/3),symbols=Math.floor((bound-48)*10/144);
+  const frame=triggerFrame(0),{length,bound,symbols,duration}=exampleTbTime(frame);
   // Keep the receiver log independent of the duration calculated from the trigger.
-  const duration=48+symbols*14.4,end=[624,638.4,null][c];
+  const end=[624,638.4,null][c];
   return {conditions:['时长相符','多一个符号','缺结束时刻'],figure:'Basic Trigger · 从长度编码到时间记录',
     scope:'5 GHz、20 MHz，AID 4 在 RU 54。HE TB，1 个 2× HE-LTF，GI 1.6 μs。无分组扩展、无中插训练。以响应起点为 0。',
     steps:[

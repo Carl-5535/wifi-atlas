@@ -71,7 +71,7 @@ function transitionPacket(ds,reply,reassoc=false,invalid=false) {
 function handoffTrail(mode,condition=0) {
   const s=trailStep,ds=mode===1,reject=condition===1,timeout=condition===2;
   const times=roamModel(1,1,timeout?2:1);
-  const steps=[s('邻居报告','AP A → 终端','802.11k · CH 44','在原 BSS 上取得目标 AP B 的地址和信道。示例另有一个备用候选，扫描预算取 2 × 6 ms。',roamFrame(1),'channel'),
+  const steps=[s('邻居报告','AP A → 终端','802.11k · CH 44、48','在原 BSS 上取得 AP B 和备用候选 C 的地址及信道。本例两条信道各听 6 ms，扫描预算共 12 ms。',roamFrame(1,true),'channel'),
     s('提出建议','AP A → 终端','802.11v · 令牌 23','目标地址仍是邻居报告中的 AP B。本例采纳建议，用 3 ms 作选择。',roamFrame(2),'candidate'),
     s('终端接受','终端 → AP A','目标 AP B','选择 AP B 尚未改变关联。接下来切换 802.11r 路径，比较认证交换经过谁。',roamFrame(3),'target'),
     s('FT 请求',ds?'终端 → AP A':'终端 → AP B',ds?'经 DS · Action 1':'空口 · 算法 2',ds?'AP A 经分布系统联系目标 AP B。此时终端仍在旧信道，目标地址出现在动作帧体。':'终端切到目标信道，直接发 FT Authentication。核对 BSSID、FT AKM、移动域和 FTIE。',transitionPacket(ds,false),ds?'target':'ft')];

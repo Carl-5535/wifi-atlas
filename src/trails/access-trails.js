@@ -4,14 +4,14 @@ const authTypes=[2,8,1,18,2];
 const networkOrder='高字节在前';
 const trailBE=(value,n)=>wireLE(value,n).reverse();
 const dummyOctets=(size,value=0)=>Array(size).fill(value);
-function trailRsn(add,m) {
+function trailRsn(add,m,pairwise=4) {
   const pmf=m===1||m===3||m===4;
   const g='安全能力';
   add(g,'rsn','RSN · ID / Length',[48,pmf?26:20],'ID 48，长度从 Version 起算。本例启用保护时另列 2 B PMKID 数量和 4 B 组管理套件。',byOrder);
   add(g,'version','Version',[1,0],'示例采用 RSN 版本 1。');
   add(g,'cipher','Group Data Cipher',[0,15,172,4],'类型 4，组数据采用 CCMP-128。',byOrder);
   add(g,'pairs','Pairwise Cipher Count',[1,0],'接下来只有一个 4 B 的单播套件。');
-  add(g,'pairCipher','Pairwise Cipher',[0,15,172,4],'本例成对数据套件为 CCMP-128。',byOrder);
+  add(g,'pairCipher','Pairwise Cipher',[0,15,172,pairwise],pairwise===9?'类型 9 为 GCMP-256。与组数据套件分别核对。':'类型 4 为 CCMP-128。',byOrder);
   add(g,'count','AKM Count',[1,0],'本例只列一种认证与密钥管理方案。');
   add(g,'akm','AKM Suite',[0,15,172,authTypes[m]],`类型 ${authTypes[m]} 在本例指向 ${m===4?'PSK':authNames[m]}。先看发送方，区分 AP 提供与终端选择。`,byOrder);
   add(g,'pmf','RSN Capabilities',[pmf?192:0,0],pmf?'本例 B7 MFPC、B6 MFPR 都为 1。接入要求支持管理帧保护。':'本例 B7、B6 均为 0。这里单独设定保护策略，不能从 AKM 编号推断。');
@@ -61,10 +61,10 @@ function saeAddresses(frame,down,beacon=false){
   const dst=down?saeSta:saeAp,src=down?saeAp:saeSta;
   return amendTrail(frame,{da:[beacon?broadcastAddr:dst],sa:[src],bssid:[saeAp],ra:[dst],ta:[src],third:[saeAp]});
 }
-function accessFrame(m,kind) {
+function accessFrame(m,kind,pairwise=4) {
   if(kind==='sae')return saeExchange(0);
   const beacon=kind==='beacon',reply=kind==='reply',p=trailCopy(beacon?discoveryFrame('beacon',0,{mode:0}):joinSample(reply?5:4),f=>f.group!=='RSN');
-  if(!reply||m===3)trailRsn(p.add,m);
+  if(!reply||m===3)trailRsn(p.add,m,pairwise);
   if(!beacon&&m===3) {
     p.add('OWE','owe','DH Parameter · ID / Length / Ext',[255,35,32],'扩展编号 32，内容为扩展号 1 B、组号 2 B 和本例 32 B 占位数据。',byOrder);
     p.add('OWE','group','Finite Cyclic Group',[19,0],'两端在关联交换中使用同一示例组号 19。');
@@ -72,7 +72,7 @@ function accessFrame(m,kind) {
   }
   return m===1?saeAddresses(p.finish(false),beacon||reply,beacon):p.finish(true);
 }
-function eapolPacket(m,n) {
+function eapolPacket(m,n,eapFailure=false) {
   const identity=n<1,down=n===-2||n===0||n===1||n===3;
   const {add,finish}=wireFrame(),g='数据头',h='EAPOL';
   add(g,'fc','Frame Control',[8,down?2:1],down?'数据帧，From DS 为 1。示例从 AP 发给终端。':'数据帧，To DS 为 1。示例从终端发给 AP。');
@@ -88,10 +88,11 @@ function eapolPacket(m,n) {
   add(h,'type','Packet Type',[identity?0:3],identity?'0 表示 EAP Packet。':'3 表示 EAPOL-Key。',oneByte);
   add(h,'body','Packet Body Length',trailBE(size,2),`共 ${size} B，不含 4 B EAPOL 头和外层 FCS。`,networkOrder);
   if(identity){
-    add('EAP','code','Code',[n+3],['1 为 Request，认证方询问身份。','2 为 Response，终端按原标识响应。','3 为 Success。本例跳过中间的 EAP 方法交换。'][n+2],oneByte);
+    const code=n===0&&eapFailure?4:n+3;
+    add('EAP','code','Code',[code],['1 为 Request，认证方询问身份。','2 为 Response，终端按原标识响应。','3 为 Success。本例跳过中间的 EAP 方法交换。','4 为 Failure。和 Success 一样，长度为 4 B，无 Type 或失败原因字段。'][code-1],oneByte);
     add('EAP','identifier','Identifier',[n===0?9:1],n===0?'本例最后一个方法响应使用标识 9。':'本次 Identity 请求和响应配对使用 1。',oneByte);
     add('EAP','length','Length',trailBE(size,2),'从 Code 起包含 EAP 自身头。',networkOrder);
-    if(n<0)add('EAP','method','Type',[1],'类型 1 为 Identity。成功消息没有这个字节。',oneByte);
+    if(n<0)add('EAP','method','Type',[1],'类型 1 为 Identity。Success 和 Failure 都没有这个字节。',oneByte);
     if(n===-1)add('EAP','name','Identity',[68,101,109,111],'演示标识 Demo，不涉及真实身份。',byOrder);
   }else{
     const version=m===1||m===3?0:2;
@@ -134,6 +135,10 @@ function protectedNotice(group) {
 }
 function accessTrail(mode,condition=0) {
   const s=trailStep,pmf=mode===4,group=condition===1,failed=pmf?condition===2:condition===1;
+  const conditions=pmf?['单播','组地址','终端不支持']:['正常完成','未收到 M4'];
+  if(mode===0)conditions.push('凭据不一致');
+  if(mode===2)conditions.push('EAP 失败','只见身份响应');
+  const mismatch=mode===0&&condition===2,denied=mode===2&&condition===2,partial=mode===2&&condition===3;
   const steps=[s('通告','AP → 全部',pmf?'MFPC / MFPR = 1 / 1':'AKM 类型 '+authTypes[mode],
     pmf?'先检查 AP 要求，再看终端是否能接受。要求保护的网络不应在策略不符时继续建立普通连接。':'本例只提供一种 AKM。AP 允许的方案要和终端请求中选择的方案配对。',accessFrame(mode,'beacon'),pmf?'pmf':mode===1?'h2e':'akm')];
   if(mode===1)steps.push(
@@ -156,21 +161,42 @@ function accessTrail(mode,condition=0) {
       steps.push(s('建立保护','双方','握手已完成','本例假设成对和组管理保护均已就绪。可在 <a href="#features/wpa2">WPA2 的收发过程</a>跟踪四次握手。'),
         s('解除认证','AP → '+(group?'全部':'终端'),group?'BIP · MMIE':'单播 · CCMP',group?'检查组管理密钥标识、IPN 和完整性标签。正文可见，接收方仍须验证才能采信。':'检查单播帧的 Protected 位及保护封装。受保护的原因码需要在接收端验证后读取。',protectedNotice(group),group?'mmie':'fc'));
     }else{
-      if(mode===2)steps.push(s('询问身份','AP → 终端','EAP Request','AP 是无线链路上的认证方，向终端发出 Identity 请求。',eapolPacket(mode,-2),'code'),
-        s('身份响应','终端 → AP','EAP Response','Identifier 仍为 1。身份响应交给认证服务，随后还要完成具体 EAP 方法。',eapolPacket(mode,-1),'identifier'),
-        s('EAP 成功','AP → 终端','EAP Success','省略后端往返和具体 EAP 方法。这里假设已成功获得密钥材料，继续四次握手。',eapolPacket(mode,0),'code'));
+      if(mode===2){
+        steps.push(s('询问身份','AP → 终端','EAP Request','AP 是无线链路上的认证方，向终端发出 Identity 请求。',eapolPacket(mode,-2),'code'),
+          s('身份响应','终端 → AP','EAP Response','Identifier 仍为 1。身份响应交给认证服务，随后还要完成具体 EAP 方法。',eapolPacket(mode,-1),'identifier'));
+        if(partial)steps.push(s('记录中断','观察端','后续未知','记录到 Identity Response 为止。此时业务尚未放行，之后是否通过、端口最终是否开放均未知。',null,'',true));
+        else if(denied)steps.push(
+          s('方法交换','认证方 · 教学日志','末次 Response · ID 9','省略具体方法和后端交互。日志记下最后一份方法响应的标识 9。用它配对最终结果，不能沿用身份阶段的 1。'),
+          s('EAP 失败','AP → 终端','Failure · ID 9','偏移 36 起为 04 09 00 04。Code 为 4，Identifier 为 9，长度按高字节在前读作 4 B。消息没有 Type，也未说明失败原因。',eapolPacket(mode,0,true),'code',true),
+          s('查端口','AP · 授权日志','业务未放行','本次认证失败，AP 没有开始密钥握手。受控端口保持未授权，先前的关联成功仍然成立。',null,'',true));
+        else steps.push(s('EAP 成功','AP → 终端','Success · ID 9','Code 为 3。省略的认证方法交换中，末次响应的标识是 9。假定已获得密钥材料，继续四次握手。仅靠 Success 还不能确认业务放行。',eapolPacket(mode,0),'code'));
+      }
+      if(denied||partial)return {modes:authNames,conditions,condition,steps,ledger:true,
+        scope:'5 GHz · 企业接入。以 AP 的教学记录和空口消息核对关联、EAP 与授权。',figure:'身份响应之后，能否确定结果？',
+        result:partial?'看到了身份响应，认证结果未知。没有结果帧就不能判定拒绝。':'收到 EAP Failure，AP 的端口记录也显示未授权。仅凭失败码无法定位具体原因。',
+        limit:'身份为示例文本。省略具体认证方法、后端协议和其他接入尝试。',refs:{'RFC 3748 §4.2 · 成功与失败':'https://www.rfc-editor.org/rfc/rfc3748.html#section-4.2'}};
       const messages=['AP 发出本轮随机数，ACK 标志置位，MIC 标志尚未设置。','终端回送自己的随机数和安全信息，沿用 M1 的计数。AP 还要验证消息。','AP 继续使用先前的随机数，计数变为 2，Install、Secure 和加密数据标志置位。','终端以相同计数回应，Key Data 长度为 0。还需接收端确认通过，再看受保护数据。'];
-      for(let n=1;n<=(failed?3:4);n++)steps.push(s('M'+n,n%2?'AP → 终端':'终端 → AP','计数 '+Math.ceil(n/2),messages[n-1],eapolPacket(mode,n),'info'));
+      const last=mismatch?2:failed?3:4;
+      for(let n=1;n<=last;n++)steps.push(s('M'+n,n%2?'AP → 终端':'终端 → AP','计数 '+Math.ceil(n/2),messages[n-1],eapolPacket(mode,n),'info'));
+      if(mismatch){
+        steps.push(s('核对结果','AP · 接收日志','M2 未通过','AP 收到与 M1 计数相同的 M2，但完整性核对未通过。M2 中的 Key MIC 标志只表示带有校验字段。该日志没有给出失败原因。',null,'',true),
+          s('对照配置','两端 · 教学记录','凭据不一致','同一网络、同一次尝试，额外的配置记录确认两端使用的凭据不一致。这里结束观察，没有 M3 或 M4 可读。',null,'',true));
+        return {modes:authNames,conditions,condition,steps,ledger:true,figure:'关联成功后停在 M2',
+          scope:'5 GHz · PSK。对照「未收到 M4」，比较 AP 最后核实到哪一步。',
+          result:'本例由两端记录确认凭据不同。只看到 M2 核对失败，或只发现缺少 M4，都不能单独证明口令错误。',
+          limit:'教学日志单独给出核对结果。报文使用占位字节，只读消息顺序和标志，不执行密钥处理。',
+          refs:{'Wireshark 4.6 · Key Info':dissector+'#L41904-L41914'}};
+      }
       steps.push(failed?s('等待超时','AP 等待','未见 M4','本例 AP 未收到最后一条回应，可能再次发出 M3。需要双端记录才能区分 M3 漏收、M4 丢失或监听遗漏。',null,'',true):
         s('数据','接收端记录','首份数据通过','教学日志显示首份受保护数据已通过接收端校验并交付。只看握手头部不能得出这一结论。'));
     }
   }
-  return {modes:authNames,conditions:pmf?['单播','组地址','终端不支持']:['正常完成','未收到 M4'],condition,steps,
+  return {modes:authNames,conditions,condition,steps,
     scope:mode===1?'5 GHz · SAE 使用 IEEE P802.11-REVmd/D2.1 附录 J.10 的公开测试消息和地址。关联及后续握手为合成示例。':'5 GHz · 展开一个步骤，比较帧头与下一步。认证与关联只保留相关元素。',
     figure:pmf?trailReadings([['AP 要求','必需'],['终端支持',failed?'否':'是'],['后续处理',failed?'拒绝':group?'验证 MMIE':'单播解密']]):
       trailStrips([['AP 发送',[['M1 · 1',1,'yes'],['',1,'skip'],['M3 · 2',1,'yes'],['',1,'skip']]],['终端回应',[['',1,'skip'],['M2 · 1',1,'yes'],['',1,'skip'],[failed?'超时':'M4 · 2',1,failed?'no':'yes']]]]),
     result:pmf?(failed?'保护策略不匹配，停在关联阶段。':'同一份保护策略下，单播查成对保护，组地址查 MMIE。普通 Beacon 不属于这里演示的解除认证流程。'):
-      '图中 M 后为消息序号，圆点后为本轮计数。'+(failed?'AP 只确认到 M3 的发送，未证实握手完成。':['共享凭据已就绪，关联成功后再用 M1～M4 确认双方的密钥状态。','SAE 在关联前完成。关联成功后仍需经过 M1～M4。','EAP Success 之后还有 M1～M4。两段交换完成后，再检查数据是否交付。','OWE 在关联时交换公钥，再进行 M1～M4。数据受到保护，热点身份仍未验证。'][mode]),
+      '图中 M 后为消息序号，圆点后为本轮计数。'+(failed?'AP 已发出 M3，未见 M4。不能凭缺帧确定凭据有误或握手已完成。':['共享凭据已就绪，关联成功后再用 M1～M4 确认双方的密钥状态。','SAE 在关联前完成。关联成功后仍需经过 M1～M4。','EAP Success 之后还有 M1～M4。两段交换完成后，再检查数据是否交付。','OWE 在关联时交换公钥，再进行 M1～M4。数据受到保护，热点身份仍未验证。'][mode]),
     limit:mode===1?'SAE 展示公开测试消息的字段与收发顺序。本站不执行认证，后续 EAPOL 材料为教学占位。FCS 按展示字节计算。':'身份、Nonce、密钥相关内容、密文与完整性标签均为教学占位，仅 FCS 按展示字节计算。未执行真实认证或密钥处理。',
     refs:{...(mode===1?{'SAE · 公开测试消息':saeReference+'#254','Wireshark 4.6 · Commit 与 Confirm':dissector+'#L13952-L14085'}:{}),'Cisco · 802.11w':'https://www.cisco.com/c/en/us/support/docs/wireless-mobility/wireless-lan-wlan/212576-configure-802-11w-management-frame-prote.pdf#page=2','Wireshark 4.6 · Key Info':dissector+'#L41904-L41914','RFC 3748 · EAP':'https://www.rfc-editor.org/rfc/rfc3748.html#section-4','RFC 8110 · OWE':'https://www.rfc-editor.org/rfc/rfc8110.html#section-4.3','RSNXE · H2E':hostFields+'#613','Linux 6.12 · MMIE':wlanSource+'#L1552-L1568'}};
 }

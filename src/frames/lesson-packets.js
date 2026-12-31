@@ -1,7 +1,7 @@
 // Public, synthetic frames only. No live network, credential or key material.
 // The same fields supply both the byte reader and the offline TShark fixtures.
 function lessonPacket(kind,option,alternate=false) {
-  const clock=kind==='beacon';
+  const clock=kind==='beacon',response=kind==='dppResponse',dpp=kind==='presence'||response||kind==='dppRequest';
   if(kind==='he')return codingMetadata(option);
   if(kind==='random')return triggerFrame(3);
   const p=wireFrame(),{add}=p,g='MAC 头',ap=alternate?targetAp:exampleAp;
@@ -18,7 +18,7 @@ function lessonPacket(kind,option,alternate=false) {
   }
   const data=kind==='data',bridge=option==='bridge',up=['up','retry'].includes(option);
   const broadcast=clock||kind==='presence'||kind==='restricted'||option==='broadcast';
-  const down=clock||kind==='reply'||kind==='restricted';
+  const down=clock||kind==='reply'||kind==='restricted'||kind==='dppRequest';
   const flags=data?bridge?3:up?option==='retry'?9:1:2:0;
   const first=data?8:kind==='private'?0:clock||kind==='restricted'?128:208;
   add(g,'fc','Frame Control',[first,flags],data?
@@ -38,8 +38,8 @@ function lessonPacket(kind,option,alternate=false) {
   }
   add(g,'da','Address 1 · DA',broadcast?broadcastAddr:down?sta:ap,'本次管理消息的接收者，广播时为全 FF。',byOrder);
   add(g,'sa','Address 2 · SA',down?ap:sta,kind==='private'?'首字节 02 的 B0 为 0、B1 为 1，表示本地单播地址。':'发出管理帧的设备。',byOrder);
-  add(g,'bssid','Address 3 · BSSID',kind==='presence'?broadcastAddr:ap,kind==='presence'?'尚未关联，使用通配标识。':'本例所属基本服务集。',byOrder);
-  add(g,'seq','Sequence Control',wireLE(16*(clock?option+1:1),2),'序号按本例发出的帧递增，分片号为 0。');
+  add(g,'bssid','Address 3 · BSSID',dpp?broadcastAddr:ap,dpp?'尚未关联，使用通配标识。':'本例所属基本服务集。',byOrder);
+  add(g,'seq','Sequence Control',wireLE(16*(clock?option+1:response?2:1),2),'序号按本例发出的帧递增，分片号为 0。');
   if(clock||kind==='private'||kind==='restricted'){
     const beacon=clock||kind==='restricted';
     if(beacon){
@@ -70,11 +70,20 @@ function lessonPacket(kind,option,alternate=false) {
     return {...p.finish(true),wireNote:'独立管理帧。只保留讲解所需的元素，未构造完整的设备能力、TIM 或安全配置。'};
   }
   add('动作','category','Category',[4],'类别 4，公共动作。',oneByte);
-  if(kind==='presence'){
+  if(dpp){
     add('动作','action','Public Action',[9],'9 表示厂商定义的公共动作，继续看组织标识和类型。',oneByte);
     field('wfaId','WFA OUI','组织标识',[80,111,154],'按原序读 50 6F 9A，代表 Wi-Fi Alliance。',byOrder);
     field('dppType','OUI Type','组织类型',[26],'0x1A 标识 DPP，后面还有套件与帧类型。');
     field('suiteId','Crypto Suite','套件标识',[1],'示例套件编号 1。这里只读标识。');
+    if(kind!=='presence'){
+      field('dppSubtype','DPP Frame Type','认证消息类型',[+response],response?'1 表示 Authentication Response。继续读 Status。':'0 表示 Authentication Request。只看公开消息头，不能据此确认认证结果。',oneByte);
+      if(response){
+        field('attributeId','Attribute ID','状态属性编号',[0,16],'按小端读作 0x1000，DPP Status。');
+        field('attributeLength','Attribute Length','属性长度',[1,0],'只计算紧随其后的 1 B 状态值。');
+        field('dppStatus','DPP Status','认证响应状态',[option],option?'1 表示不兼容。此轮在认证阶段停止，不能继续交付配置。':'0 表示该响应返回 OK。认证确认、配置和网络接入仍须逐项核对。',oneByte);
+      }
+      return {...p.finish(true),wireNote:'DPP 公开字段节选，省略其余属性和保护内容。FCS 只覆盖展示字节。'};
+    }
     field('dppSubtype','DPP Frame Type','在场公告',[13],'类型 13 提示对端在场，不代表已获网络配置。');
     field('attributeId','Attribute ID','属性编号',[2,16],'0x1002，响应方引导密钥摘要属性。');
     field('attributeLength','Attribute Length','属性长度',[32,0],'32 B。编号与长度本身不计入。');

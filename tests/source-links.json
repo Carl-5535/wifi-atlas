@@ -1,9 +1,13 @@
 {
+  "https://github.com/nsnam/ns-3-dev-git/blob/4059af204636298c061df368e241941fa3ff97bf/src/wifi/model/he/he-frame-exchange-manager.cc": {
+    "L1877-L1913": ["SendQosNullFramesInTbPpdu", "trigger.IsBsrp()", "header.SetDuration(hdr.GetDuration() - m_phy->GetSifs() - ppduDuration)"]
+  },
   "https://android.googlesource.com/platform/external/wpa_supplicant_8/+/2d52b3e57e5fee158a15f26ab9977ce0c62688a4/src/common/common_module_tests.c": {
     "254": ["static int sae_tests(void)"]
   },
   "https://github.com/torvalds/linux/blob/v6.12/include/linux/ieee80211.h": {
     "L41": ["FCS_LEN 4"],
+    "L266-L271": ["IEEE80211_QOS_CTL_ACK_POLICY_NOACK 0x0020"],
     "L283-L300": ["WMM_IE_AP_QOSINFO_UAPSD", "WMM_IE_STA_QOSINFO_SP_SHIFT"],
     "L364-L371": ["struct ieee80211_trigger", "common_info"],
     "L925-L938": ["struct ieee80211_channel_sw_ie", "new_ch_num"],
@@ -26,11 +30,12 @@
     "L2311-L2342": ["P802.11be_D2.0", "basic_mcs_nss", "struct ieee80211_eht_operation_info"],
     "L2748-L2788": ["HE_OPERATION_BSS_COLOR_MASK", "HE_OPERATION_6GHZ_OP_INFO"],
     "L2964-L3000": ["IEEE80211_HE_SPR_SRG_INFORMATION_PRESENT", "ieee80211_he_spr_size"],
+    "L3432": ["WLAN_STATUS_AP_UNABLE_TO_HANDLE_NEW_STA = 17"],
     "L3433": ["WLAN_STATUS_ASSOC_DENIED_RATES = 18"],
     "L3726-L3728": ["WLAN_EID_WIDE_BW_CHANNEL_SWITCH", "WLAN_EID_CHANNEL_SWITCH_WRAPPER"],
     "L3778-L3779": ["WLAN_EID_EXT_MULTIPLE_BSSID_CONFIGURATION", "WLAN_EID_EXT_NON_INHERITANCE"],
     "L3793-L3827": ["WLAN_CATEGORY_SPECTRUM_MGMT", "WLAN_ACTION_SPCT_CHL_SWITCH"],
-    "L4284-L4314": ["WLAN_CIPHER_SUITE_CCMP", "WLAN_AKM_SUITE_SAE", "WLAN_AKM_SUITE_OWE"],
+    "L4284-L4314": ["WLAN_CIPHER_SUITE_CCMP", "WLAN_CIPHER_SUITE_GCMP_256", "WLAN_AKM_SUITE_SAE", "WLAN_AKM_SUITE_OWE"],
     "L4638-L4641": ["ieee80211_tu_to_usec", "return 1024 * tu"],
     "L4650-L4672": ["ieee80211_check_tim", "virtual_map"],
     "L4868-L4926": ["9.4.2.170", "ieee80211_tbtt_info_7_8_9"],
@@ -114,12 +119,26 @@
     "613": ["WLAN_RSNX_CAPAB_SAE_H2E"],
     "628": ["WLAN_ACTION_PUBLIC"],
     "699": ["WLAN_PA_FILS_DISCOVERY"],
+    "768": ["WLAN_RRM_NEIGHBOR_REPORT_REQUEST 4"],
+    "769": ["WLAN_RRM_NEIGHBOR_REPORT_RESPONSE 5"],
     "988": ["struct ieee80211_mgmt"],
+    "1444": ["OWE_OUI_TYPE 28"],
     "1898": ["WNM_BSS_TRANS_MGMT_REQ"],
     "1931": ["WNM_BSS_TM_ACCEPT"],
     "2323": ["Neighbor Report"],
     "2982": ["FILS Discovery frame format"],
     "2983": ["Figure 9-900"]
+  },
+  "https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/dpp.h": {
+    "43": ["DPP_PA_AUTHENTICATION_RESP = 1"],
+    "67": ["DPP_ATTR_STATUS = 0x1000"],
+    "105": ["DPP_STATUS_NOT_COMPATIBLE = 1"]
+  },
+  "https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/dpp_auth.c": {
+    "923": ["dpp_auth_build_resp_status(auth, DPP_STATUS_NOT_COMPATIBLE)"]
+  },
+  "https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/ap/ieee802_11_shared.c": {
+    "896": ["OWE_OUI_TYPE"]
   },
   "https://android.googlesource.com/platform/external/wpa_supplicant_8/+/2e360ea6dd30b6be11e31145f83993f5cebe1b9a/src/ap/beacon.c": {
     "530": ["resp->frame_control"],

@@ -1,5 +1,13 @@
+// The same AP sends these frames. The selected sequence numbers allow gaps
+// for messages that are not part of the station's receive log.
+function switchBeacon(id,tu,seq,changes={}){
+  return amendTrail(managementSample(id,0),{
+    sequence:[wireLE(seq*16,2),'本例 AP 的管理帧序号 '+seq+'，分片号 0。序号不用于推算时间。'],
+    tsf:[wireLE(tu*1024,8),'同一 AP 的 TSF，'+tu+' TU × 1024 = '+tu*1024+' μs。示例忽略信标发送延迟。'],
+    ...changes});
+}
 function channelNotice(action,wide,count) {
-  const p=action?exchangeHeader(208,exampleAp,true,38):trailCopy(managementSample('csa',0));
+  const p=action?exchangeHeader(208,exampleAp,true,39):trailCopy(switchBeacon('csa',100,37));
   if(action){
     p.add('动作','category','Category',[0],'类别 0 为频谱管理。',oneByte);
     p.add('动作','action','Action',[4],'动作 4 表示 Channel Switch Announcement。',oneByte);
@@ -16,9 +24,7 @@ function channelNotice(action,wide,count) {
   return p.finish(true);
 }
 function switchedBeacon(wide) {
-  const frame=managementSample(wide?'wide':'band5',0);
-  return amendTrail(frame,{primary:[[44],'切换后的主信道 CH 44，5220 MHz。'],sequence:[[144,2],'新的信标序号为 41。'],
-    tsf:[wireLE(204800,8),'本例新信标在 200 TU，采用相同的 AP 时基。'],
+  return switchBeacon(wide?'wide':'band5',300,41,{primary:[[44],'切换后的主信道 CH 44，5220 MHz。'],
     offset:[wide?[5]:[0],wide?'B0～1 为 1，辅助信道 CH 48 在上方，B2 为 1。':'当前只通告 20 MHz。']});
 }
 function dfsTrail(condition) {
@@ -58,21 +64,21 @@ function switchTrail(mode,condition=0) {
   }
   if(mode===1)return {...common,...dfsTrail(condition)};
   const wide=mode===2,lost=condition===1,none=!wide&&condition===2,blocked=condition===(wide?2:3),s=trailStep;
-  const steps=[s('原信道','AP → 全部','CH 36 · 20 MHz','先记住原 BSSID 和工作参数。换信道不要求更换网络名称。',managementSample('band5',0),'primary')];
+  const steps=[s('原信道','AP → 全部','CH 36 · 20 MHz','记下 BSSID。原信标的时间戳为 0 μs，序号 36。信标间隔 100 TU，合 102.4 ms。',switchBeacon('band5',0,36),'primary')];
   if(none)steps.push(
     s('漏收信标','手机接收记录','没有目标信道','路由器已在 36 号广播公告，手机没有收到这份信标。没有可读的倒计时。',null,'',true),
     s('漏收单播','手机接收记录','仍无切换时间','手机也漏掉单独发给它的提醒。与只漏最后一帧相比，它从未记下这次切换安排。',null,'',true),
     s('重新扫描','手机 · 旧信道','暂时失联','手机还在 36 号等，路由器已经换到 44 号。手机需要重新寻找网络，重连结果未知。',null,'',true));
   else {
     steps.push(s('宣布切换','旧信道 · Beacon',wide?'80 MHz · 中心 42':'CH 44 · Count 2',
-      wide?'CSA 给主信道，Wrapper 内的带宽元素补充中心与宽度。':'手机记下目标 CH 44 和 Count 2。Mode 1 要求暂停发送。扩展公告 ECSA 还给出工作类别 115，信道和倒计时与 CSA 一致。',channelNotice(false,wide,2),wide?'width':'ecsa'));
+      '同一 AP 在 100 TU（102400 μs）发出序号 37 的信标。Count 2 指向第二个后续 TBTT，即 300 TU。'+(wide?'CSA 给主信道，Wrapper 内的带宽元素补充中心与宽度。':'手机记下目标 CH 44。Mode 1 要求暂停发送。扩展公告 ECSA 还给出工作类别 115，信道和倒计时与 CSA 一致。'),channelNotice(false,wide,2),wide?'width':'ecsa'));
     if(lost)steps.push(s('漏收单播','手机接收记录','已收到早期信标','漏掉了最后一次提醒，仍可按先前的 Count 2 和预定信标时刻（TBTT）换台。倒计时不靠收到两份公告来推进。',null,'',true));
-    else steps.push(s('单播公告','AP → 终端','Count 1','单播 Action 再次提醒同一件事。Count 1 表示路由器会在下一次预定信标时刻前切换。',channelNotice(true,wide,1),'count'));
+    else steps.push(s('单播公告','AP → 终端','Count 1','接收日志把这帧 Action 放在 200 TU 之后、300 TU 之前。Count 1 表示路由器会在下一次预定信标时刻前切换。Action 本身没有信标时间戳。',channelNotice(true,wide,1),'count'));
     if(blocked)steps.push(s('不能跟随','终端扫描表','目标不在可用表','手机无法使用目标信道，停止原链路的发送，回到允许的候选列表重新发现。',null,'',true));
-    else steps.push(s('验证结果','新信道 · Beacon',wide?'CH 44 · 80 MHz':'CH 44 · 20 MHz','核对接收信道、BSSID 与新工作参数。要确认数据恢复，还得看后续交付记录。',switchedBeacon(wide),wide?'seg0':'primary'));
+    else steps.push(s('验证结果','新信道 · Beacon',wide?'CH 44 · 80 MHz':'CH 44 · 20 MHz','序号 41 的信标时间戳为 307200 μs（300 TU）。核对同一 BSSID 和新信道，只能确定此时已换台。记录省去中间帧，序号差不能当作漏收信标数。',switchedBeacon(wide),wide?'seg0':'primary'));
   }
   return {...common,conditions:wide?['完整收到','漏收单播','终端不支持目标']:['都收到','只收信标','全部漏收','不支持目标'],steps,
-    scope:'5 GHz · 100 TU 信标周期。从手机的接收记录看一次换台。这里从 Count 2 的信标开始看通知。',
+    scope:'5 GHz · 100 TU 信标周期。按同一接入点的时钟选取收发记录，假设信标准时发出。倒计时按预定信标时刻（TBTT）推进。',
     figure:trailStrips([['路由器',[['CH 36'],['公告 44'],['CH 44']]],['手机',[['已连接'],[none?'没收到':'暂停发送'],[none?'仍在 36':blocked?'重新扫描':'收到信标',1,none||blocked?'no':'yes']]]]),
     result:none?'手机两次都没听到，无法按时跟随。':blocked?'目标不可用，收到公告也无法维持这次连接。':lost?'早期信标已给出目标和时间，手机仍然跟到了 44 号。':wide?'整块中心为 5000 + 5 × 42 = 5210 MHz，和主信道相差 10 MHz。':'已在新信道收到同一接入点的信标。CH 44 的中心频率为 5000 + 5 × 44 = 5220 MHz。'};
 }

@@ -30,7 +30,7 @@ function decodeWireField(frame,f) {
     if(b!==255)add('Tag Number','元素编号',0,8,b,'编号决定使用哪一种元素格式。','tag.number');
     add('Tag length','元素长度',8,8,a[1]+' bytes',b===255?'扩展长度不含扩展编号，原始 Tag 长度还包括这一个字节。':'只计算编号和长度之后的内容。',b===255?'ext_tag.length':'tag.length');
     if(b===255&&a.length===3)add('Tag Number Extension','扩展编号',16,8,a[2],'结合扩展编号选择元素格式。','ext_tag.number');
-    meaning='元素 '+b+' 后声明了 '+a[1]+' 字节内容。'+(b===255?'其中包括扩展编号 '+a[2]+'。':'');
+    meaning=k==='ssidHead'&&a[1]===0?f.note:'元素 '+b+' 后声明了 '+a[1]+' 字节内容。'+(b===255?'其中包括扩展编号 '+a[2]+'。':'');
     next='按长度跳到下一元素，不能把编号和长度本身再算进去。';
   }else if(k==='fc'){
     value=wireTypes[b]||'Type '+bit(2,2)+' / Subtype '+bit(4,4);
@@ -66,6 +66,8 @@ function decodeWireField(frame,f) {
     meaning=bit(4)?'网络声明了隐私保护要求，还需核对具体的安全套件。':'本例未设置隐私保护标志。';
     flag('ESS','基础设施网络',0,'示例通告基础设施网络。','没有置位 ESS。','fixed.capabilities.ess');
     flag('Privacy','隐私保护',4,'还需查看 RSN 信息，确认接入要求。','没有置位隐私标志。','fixed.capabilities.privacy');
+  }else if(k==='peerName'){
+    value=wireText(a);
   }else if(f.name==='SSID'){
     value=wireText(k==='identifier'?a:a.slice(2))||'Wildcard';cn='网络名称';filter=g==='FD信息'?'':'ssid';
     meaning='按原顺序读取名称字节，得到 '+value+'。';next='再对照 BSSID 和安全要求，同名的接入点可能不同。';
@@ -86,7 +88,7 @@ function decodeWireField(frame,f) {
     flag('Management Frame Protection Capable','是否支持保护 · MFPC',7,
       '发送方支持管理帧保护。还要看 Required 才知道是否强制。','发送方没有声明支持管理帧保护。','rsn.capabilities.mfpc',['Not capable','Capable']);
   }else if(/^(cipher|pairCipher|akm2?|groupCipher|mgmtCipher)$/.test(k)&&a.length===4){
-    const t=a[3],type=k.startsWith('akm')?({1:'802.1X',2:'PSK',3:'FT over 802.1X',4:'FT using PSK',8:'SAE',9:'FT using SAE',18:'OWE'})[t]:({4:'CCMP-128',6:'BIP-CMAC-128'})[t];
+    const t=a[3],type=k.startsWith('akm')?({1:'802.1X',2:'PSK',3:'FT over 802.1X',4:'FT using PSK',8:'SAE',9:'FT using SAE',18:'OWE'})[t]:({4:'CCMP-128',6:'BIP-CMAC-128',9:'GCMP-256'})[t];
     value=(type||'Type')+' ('+t+')';meaning='此处列出 '+(type||'套件 '+t)+'。';
     next='把通告列表与终端选择和接入点响应逐项比对，单独看到套件无法确认接入成功。';
   }else if(k==='count'&&family==='RSN'){
@@ -242,6 +244,11 @@ function decodeWireField(frame,f) {
     const packed=!!(b&128);
     value='TID '+(b&15)+(packed?', A-MSDU':'');
     add('TID','业务队列',0,4,b&15,'按同一个业务标识核对数据和块确认。','qos.tid');
+    if(get('bsrControl')){
+      add('Ack Policy','确认策略',5,2,bit(5,2),'本例取 1，No Ack。发送队列报告不要求 AP 立即确认。','qos.ack');
+      next='在 HT Control 中读缓存报告。预约余量与是否要求立即确认分别判断。';
+      prefer=1;
+    }
     if(get(f.key.slice(0,-3)+'fc')?.octets[0]!==200)flag('A-MSDU Present','聚合载荷',7,'按子帧头和长度拆分载荷。','没有设置 A-MSDU 标志。','',present);
   }else if(/^length\d+$/.test(k)&&f.name==='MPDU Length'){
     value=(n>>4)+' bytes';cn='聚合单元长度';next='先核对分隔符校验，再按长度定位 MPDU 的末尾。';
@@ -410,7 +417,7 @@ function decodeWireField(frame,f) {
     add('Buffer Size','缓冲规模',6,10,bit(6,10),'窗口大小不等于本次已经发送的数据量。');
   }else if(k==='wmm'){value='U-APSD: AC_VO';meaning='终端为语音队列申请了自动省电交付，本次服务期最多接收两份。'}
   else if(k==='oui')value='Microsoft WMM Parameter';
-  else if(k==='qos'&&g!=='WMM参数')meaning='这份数据属于 TID '+(b&15)+'，'+(bit(7)?'包含聚合子帧。':'未设置子帧聚合标志。');
+  else if(k==='qos'&&g!=='WMM参数')meaning=get('bsrControl')?f.note:'这份数据属于 TID '+(b&15)+'，'+(bit(7)?'包含聚合子帧。':'未设置子帧聚合标志。');
   else if(k==='llc')value='EAPOL (0x888e)';
   else if(k==='ipn')value=n;
   else if(k==='mimo')value='Nc '+(bit(0,3)+1)+', Nr '+(bit(3,3)+1);
