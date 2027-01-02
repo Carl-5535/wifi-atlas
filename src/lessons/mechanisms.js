@@ -23,6 +23,16 @@ const mechanismRefs={
   nearby:['Android · Wi-Fi Aware 发布与订阅','https://developer.android.com/develop/connectivity/wifi/wifi-aware']
 };
 function interleaveOrder(i){return i?[1,3,5,7,2,4,6,8]:[1,2,3,4,5,6,7,8]}
+// The first three paths are selectable. Association timeout is also shown in the comparison.
+const filsPaths=['normal','success','authFailure','assocTimeout'];
+const filsUnits=[5,10,20];
+function filsBudget(path,setting){
+  const unit=filsUnits[setting];
+  const fastSlots={normal:0,success:2,authFailure:1,assocTimeout:2}[path];
+  const slots=fastSlots+(path==='success'?0:5);
+  const fast=fastSlots*unit,normal=(slots-fastSlots)*unit,total=slots*unit;
+  return {unit,fastSlots,slots,fast,normal,total,math:`快速阶段 ${fast} ms + 常规阶段 ${normal} ms = ${total} ms。`};
+}
 // A is the requester. The response carries the complement of the request bit.
 function directOwner(a,b,tie){
   if(a===15&&b===15)return '无';
@@ -220,7 +230,7 @@ const mechanismLessons={
     variable:'接入方式',options:['常规接入','快速成功','回退常规'],label:'从开始认证到允许传数据',guide:'每格代表一次示例等待',
     more:['和 FILS Discovery 有什么关系？','Discovery 负责发现候选网络。是否采用 FILS 认证还要看通告能力、凭据和网络条件，两件事可以分开。'],
     body:'选取 FILS 共享密钥认证中利用 ERP 的情形，将部分确认放进关联交换。常规基线假设需要独立的后续认证与握手。',ask:'快速尝试失败后，还能省下时间吗？',
-    adjust:'每格耗时',values:['5 ms','10 ms','20 ms'],fields:['尝试','常规','总计'],scale:{title:'等待时间',max:120,value:r=>[parseInt(r.stats[2][1]),' ms']},
+    adjust:'每格耗时',values:filsUnits.map(u=>u+' ms'),fields:['尝试','常规','总计'],scale:{title:'等待时间',max:120,value:r=>[parseInt(r.stats[2][1]),' ms']},
     hint:'各列按毫秒计。固定等待预算只为比较往返开销，不能据此推断真实报文条数。',
     heading:'从接入条件到关联确认',scope:'假设已经找到 AP。常规流程占五格，快速成功占两格，失败回退额外花一格，每格 10 ms。',
     example:'快速尝试失败，允许回退时先花 10 ms，再走 50 ms 常规流程，一共 60 ms。',
@@ -229,11 +239,12 @@ const mechanismLessons={
     limit:'仅比较阶段预算，不展开密钥处理、IP 地址配置和后端网络时延，回退取决于策略。',
     application:'固定相同的起点和终点，分别记录认证与关联耗时。已经连过的网络也可能没有可复用的认证资料。',
     simulate(i,v){
-      const a=[0,2,1][i],b=i===1?0:5,u=[5,10,20][v];
-      const row=j=>Array.from({length:6},(_,k)=>k<[0,2,1][j]?[j===1?'快':'退',j===1?'green':'orange']:k<[5,2,6][j]?['常','blue']:['·','idle']);
-      return [strip(['常规','快速','回退'].map((s,j)=>[(i===j?'▸':'')+s,row(j)])),(a+b)*u+' ms',
-        ['走完独立认证与后续确认，等待最长的部分在关联以后。','本例可以复用认证资料，在关联交换里完成确认。','第一次尝试没有成功，回退要多花一段时间。'][i],[a*u,b*u,(a+b)*u],
-        '快速阶段 '+a*u+' ms + 常规阶段 '+b*u+' ms = '+(a+b)*u+' ms。',[
+      const runs=filsPaths.slice(0,3).map(path=>filsBudget(path,v));
+      const {fast,normal,total,math}=runs[i],length=Math.max(...runs.map(r=>r.slots));
+      const row=j=>Array.from({length},(_,k)=>k<runs[j].fastSlots?[j===1?'快':'退',j===1?'green':'orange']:k<runs[j].slots?['常','blue']:['·','idle']);
+      return [strip(['常规','快速','回退'].map((s,j)=>[(i===j?'▸':'')+s,row(j)])),total+' ms',
+        ['走完独立认证与后续确认，等待最长的部分在关联以后。','本例可以复用认证资料，在关联交换里完成确认。','第一次尝试没有成功，回退要多花一段时间。'][i],[fast,normal,total],
+        math,[
           ['查条件','终端',i?'尝试 FILS':'普通流程','检查是否支持选定的认证方式。这里已经完成网络发现。'],
           ['做认证','终端 ↔ AP',['开放系统认证','FILS 成功','尝试失败'][i],['先做开放系统认证，再进入关联。','利用有效的 ERP 上下文完成本例快速认证交换。','本例允许重新走常规认证与关联。'][i]],
           ['核对结果','终端 ↔ AP',i===1?'关联时确认':'另做确认',i===1?'检查关联响应和确认结果，成功后才放行。':'关联后按示例走企业认证和四次握手，最后才允许传数据。']]];
@@ -523,11 +534,11 @@ function focusedTrial(p,i,v,m){
       const x=p.run(j,v);return [name,stat(x,1)+' / '+stat(x,0),stat(x,2)];
     }),i),'剩下 '+stat(m,1)+' 份独立内容','重复放的两份 A 只算一份新内容。两半都受扰时，副本也救不回来。');
   if(p===fils){
-    const unit=[5,10,20][v];
+    const unit=filsUnits[v];
     return view('假设失败后允许从头接入',
       labTable(['路径','尝试','常规','合计'],['常规','快速成功','第一格失败','第二格失败'].map((name,k)=>{
-        const fast=[0,2,1,2][k],normal=k===1?0:5;
-        return [name,fast*unit,normal*unit,(fast+normal)*unit+' ms'];
+        const {fast,normal,total}=filsBudget(filsPaths[k],v);
+        return [name,fast,normal,total+' ms'];
       }),i),'本轮共 '+m.result,'表中均为毫秒。选「回退常规」按第一格失败计算，若第二格才失败，还会再等 '+unit+' ms。');
   }
 }

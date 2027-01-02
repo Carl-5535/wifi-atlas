@@ -136,7 +136,7 @@ Wi-Fi 8 的 [NPCA](index.html#stories/research/0)、[DSO](index.html#stories/res
 - [多径衰落](preview/fading-power-mobile.png)把三种路程差的功率放在同一条基准线上。[CSI](preview/csi-delay-mobile.png)把回波延迟从 800 ns 调到 1200 ns，观察最弱的两个频点移到哪里。
 - [前导码](preview/preamble-cost-mobile.png)看固定开头在长短包中各占多少。[信标与 TSF](preview/tsf-interval-mobile.png)看漏听两次后，三种间隔分别要等多久。
 - [Mesh](preview/mesh-rate-mobile.png)比较手机这段速率变化后首份和末份消息的到达时间。[组播](preview/multicast-cost.png)看逐个单播的总用时在哪个人数上超过一次组播。
-- [UORA 实验](preview/uora-counter-mobile.png)比较两种初始计数，再用[收发步骤](preview/trail-uora.png)区分触发帧里的分配与手机本地的退避计数。点「报文解析」，在[协议树](preview/packet-uora.png)中核对 AID12 和随机接入块数。
+- [UORA 实验](preview/uora-counter-mobile.png)比较两种初始计数，再用[收发步骤](preview/trail-uora.png)区分触发帧里的分配与手机本地的退避计数。打开[协议树](preview/packet-uora.png)，对照 Common Info 的 More TF 和 User Info 的 B31。More TF 为 0 时 B31 保留，块数只看 B26～30，编码 1 代表连续两块。[手机逐位解读](preview/packet-uora-mobile.png)
 
 以上三组 24 项中，13 项附合成报文或接收元数据，另 11 项用频谱、波形、计算或教学日志说明。感知示例比较两次报告中的五个频点。报告缺失时不计算变化，测量设置和实例编号只在日志中配对。
 
@@ -223,7 +223,7 @@ RNR 的参数实验对照两个频段的网名和信道提示，信标表区分�
 | 邻居够弱，自己能用多大功率？ | [OBSS_PD](index.html#features/obss) 选「核对发射功率」。同样收到 −78 dBm，对照 16 和 11 dBm 两个计划。[查看功率上限计算](preview/trail-obss-mobile.png) |
 | AP 准时发出，手机就能收到吗？ | [CCI / ACI](index.html#features/interference) 选「对齐两端记录」。保留相同的频率重叠和发送时段，只改手机端的干扰，再查首次校验结果。 |
 | 两块资源都给谁？ | [Multi-RU](index.html#features/mru) 点「查用户」，按索引 47 和用户次序复算 A 的 126 个数据音调。再选「交换 A 和 B」，查看分配变化。 |
-| 刚收到的反馈属于本轮吗？ | [Sounding](index.html#features/sounding) 选「核对探测轮次」。[上轮的报告](preview/trail-sounding-token.png)只有 2 ms，令牌却是 11。本轮公告要求核对 12。 |
+| 刚收到的反馈属于本轮吗？ | [Sounding](index.html#features/sounding) 选「核对探测轮次」。[上轮的报告](preview/trail-sounding-token.png)只有 2 ms，令牌却是 11。本轮公告要求核对 12。选「本轮公告」展开 STA Info，查看[末字节 0x0A 的消歧位](preview/packet-ndpa-mobile.png)。 |
 | 多 1 B 为什么多用 4 μs？ | [前导码](index.html#features/preamble) 选「从信令算时长」，对照 57 B 与 [58 B 的符号取整](preview/trail-preamble-mobile.png)，再用接收记录核对帧尾。 |
 
 ### 接入和漫游停在哪一步
@@ -247,11 +247,13 @@ RNR 的参数实验对照两个频段的网名和信道提示，信标表区分�
 - [缓存状态报告](index.html#features/bsr) · 在「读轮询和报告」对比「乙明确报零」和「乙漏报」。前者能读到零值，后者只能确认甲的 768 B。回看甲的回应，分别查[预约剩余的 632 μs](preview/trail-bsr.png)和 No Ack。
 - [信道切换公告](index.html#features/csa) · 在「都收到」中对照同一 AP 的三份信标。100 TU 处的 Count 2 指向 300 TU 的预定信标时刻。新信标能证明此时已换台，实际切换瞬间仍未知。
 - [网状网络路径选择](index.html#features/hwmp) · 在「对照两份 PREP」选择「经 B 的较旧」。核对同一目的的序号，再看为什么代价为 5 的路径没有替换原来的 9。[手机预览](preview/trail-hwmp-mobile.png)
-- [触发帧时长](index.html#features/trigger) · 选择「复算上行时长」，从 UL Length 反推本轮 HE TB 的符号数。对照终端的实际响应时长，或去掉接收结束时刻，看哪些结论仍成立。
+- [触发帧时长](index.html#features/trigger) · 选择「复算上行时长」，从 UL Length 448 反推 [40 个数据符号与 624 μs](preview/trail-trigger-time.png)。与接收日志对照，或去掉接收结束时刻，看哪些结论仍成立。
+- [FILS 快速接入](index.html#features/fils) · 选择「核对认证和关联」。每格 10 ms，认证失败后回退共 60 ms。[等到关联超时](preview/trail-fils-timeout.png)才回退，先花两格，再走五格常规流程，共 70 ms。
+- [GCR 组播反馈](index.html#features/gcr) · 选择「逐成员查反馈」。乙发回的 BA 中 B0 为 0，序号 100 未获确认。切换到[丙超时](preview/trail-gcr-mobile.png)，此时无位图可读，接收结果未知。
 - [接收端重排序](index.html#features/reorder) · 在「对齐位图与交付」里对照序号、块确认和接收日志。序号 4、5 已获确认，缺口补齐前仍在重排队列中。
 - [管理帧保护](index.html#features/pmf) · 把「必需」改为「可选」。在 RSN Capabilities 下，Required 变为 Not required，Capable 仍为 Capable。[桌面预览](preview/packet-pmf.png)
 - [块确认](index.html#features/blockack) · 在「缺少 C」里查看未确认的序号 102。切换到「未收到 BA」后，发送端没有位图可读。[手机预览](preview/packet-ack-mobile.png)
-- [触发帧](index.html#features/ofdma) · 展开 User Info，核对 AID、资源单元、空间流和目标接收功率。[桌面预览](preview/packet-trigger.png)
+- [触发帧](index.html#features/ofdma) · [上行 User Info](preview/packet-trigger.png) 按 [IEEE 802.11ax-2021](https://ieeexplore.ieee.org/document/9442429) 表 9-29i 逐用户读编号 53、54 或 61。切到下行，HE-SIG-B 按表 27-26 用一个索引描述整段 20 MHz 的布局，96 表示两块各一人，193 表示一块两人。
 - [WPA3](index.html#features/wpa3) · 进入收发过程，按顺序点开终端与 AP 的两份 [Commit](preview/packet-sae-commit.png) 和两份 [Confirm](preview/packet-sae-confirm.png)。事务号 1 和 2 区分消息类型，收发地址区分方向。示例取自 [wpa_supplicant 公开测试向量](https://android.googlesource.com/platform/external/wpa_supplicant_8/+/2d52b3e57e5fee158a15f26ab9977ce0c62688a4/src/common/common_module_tests.c#254)，站点只展示公开消息。
 - [MU-MIMO](index.html#features/mu) · 打开「压缩反馈」的报文解析，在 64 个 SCIDX 中选一行，点击「同一子载波」对照压缩角度和信噪比差值。[手机预览](preview/packet-he-mobile.png)
 
@@ -425,6 +427,7 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 | 目录筛选、阅读路径、趋势与代际对比 | [explore.js](src/pages/explore.js) · [explore.css](src/pages/explore.css) · [catalog.css](src/pages/catalog.css) | [分类与地址](tests/catalog.test.cjs) |
 | OFDM 时域、频谱与取样 | [ofdm.js](src/labs/ofdm.js) · [experiments.css](src/labs/experiments.css) | [正交性与频偏泄漏](tests/ofdm.test.cjs) |
 | OFDMA、MU-MIMO、保护间隔与帧交换 | [multiuser.js](src/labs/multiuser.js) · [multiuser.css](src/labs/multiuser.css) · [radio.js](src/labs/radio.js) · [radio.css](src/labs/radio.css) | [RU 与空间流调度](tests/multiuser.test.cjs) |
+| 逐步核对报文、计算与缺失记录 | [独立核对过程](src/trails/evidence-trails.js) · [配套帧](src/frames/evidence-frames.js) · [字段解读](src/frames/packet-decode.js) | [各模式和异常分支](tests/evidence.test.cjs) · [独立字节解码](tests/check_trails.py) · [桌面和触控走查](tests/browser-check.cjs) |
 | MCS、GI、NSS 和整带速率 | [rate.js](src/labs/rate.js) · [rate.css](src/labs/rate.css) | [速率组合与跨页参数](tests/rate.test.cjs) |
 | 聚合、确认与重传 | [aggregation.js](src/labs/aggregation.js) · [aggregation.css](src/labs/aggregation.css) | [帧长、耗时和位图](tests/aggregation.test.cjs) |
 | 吞吐量损耗和实测对照 | [throughput.js](src/labs/throughput.js) · [throughput.css](src/labs/throughput.css) | [开销、超时和载荷](tests/throughput.test.cjs) |
@@ -475,6 +478,8 @@ OFDMA 主图默认每台终端各接收 96 B。选中一个终端后，可以单
 | `python tests/check_trails.py` | 同上，检查[过程样本](tests/trail-samples.cjs)的嵌套元素、分隔符、EAPOL、HE 元数据和预设的校验错误。 |
 
 ### 用 TShark 复核协议树
+
+英文树保留解析器的字段名。以 [UORA](index.html#features/uora) 为例，TShark 4.6.0 显示 `No More RA-RU: False`。[IEEE 802.11be-2024](https://ieeexplore.ieee.org/document/11090080) 第 158 页图 9-90h 和图后正文将 HE 用户项的该位称为 More RA-RU。先读公共信息 B16，本例 B16 为 0，B31 保留并填 0，不能由此推断后续分配。
 
 本地另可运行 `python tests/check_tshark.py`，使用 Python 3.10 以上、Node.js 和 TShark 4.6.0。可通过 `--tshark` 指定可执行文件。检查只读取项目生成的样例，无需无线网卡。常规离线测试直接读取已保存的解析数据。
 

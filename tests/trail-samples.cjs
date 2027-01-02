@@ -8,7 +8,7 @@ const source=readScripts(
   'trails/queue-trails','trails/signal-trails','trails/performance-trails','pages/primer','frames/lesson-packets',
   'frames/evidence-frames','trails/evidence-trails','trails/trails'
 );
-const study=runInNewContext(source+'\n({extraLessons,packetNodes,packetReference,wireTreeModel,wireAction,wireInspector,packetExamples,packetModel,discoveryFrame,noticeFrame,studyCase,caseIndex,trailIndex,trailView,trailModel,trailOffers,accessFrame,eapolPacket,protectedNotice,delimiterCrc,aggregateStream,setupLink,linkAction,capabilityFrame,transitionPacket,feedbackReport,wifiCrc,cckSymbol})',{document:{addEventListener(){}}});
+const study=runInNewContext(source+'\n({extraLessons,packetNodes,packetReference,wireTreeModel,wireAction,wireInspector,packetExamples,packetModel,discoveryFrame,noticeFrame,studyCase,caseIndex,trailIndex,trailView,trailModel,trailOffers,accessFrame,eapolPacket,protectedNotice,delimiterCrc,aggregateStream,setupLink,linkAction,capabilityFrame,transitionPacket,feedbackReport,wifiCrc,cckSymbol,evidenceModes,exampleTbTime,bsrUnits,filsBudget})',{document:{addEventListener(){}}});
 // A mode with no condition buttons still has one default walkthrough.
 function* trailCases(build){
   for(const mode of build(0).modes.keys()){

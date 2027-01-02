@@ -308,7 +308,8 @@ test('scheduled service and random resource eligibility have different evidence'
   assert.equal(user&4095,0);
   assert.equal(user>>13&127,53);
   assert.equal((user>>26&31)+1,2);
-  assert.equal(user>>>31,1);
+  assert.equal(trigger[18]&1,0); // Common Info B16: More TF
+  assert.equal(user>>>31,0); // HE variant, Fig. 9-90h: B31 reserved when More TF = 0
   assert.deepEqual([0,1,2].map(i=>vals('uora',i)[2]),['2 台','0 台','1 台']);
   assert.equal(vals('uora',2,2)[1],'1');
   assert.deepEqual(vals('uora',2,3),['5 个','0','2 台']);

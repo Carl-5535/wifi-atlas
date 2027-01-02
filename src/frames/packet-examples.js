@@ -214,7 +214,7 @@ function packetDetails(id,state) {
   const frame=packetModel(id,v);
   const [title,href]=packetRefs[id]||reading.security;
   const refs=operationExamples[id]?operationSources(id):{[title]:href,...exchangeSources[id]};
-  const focus=id==='acs'&&v>=3?'dsChannel':id==='mbssid'&&!v?'bssid':id==='mlo'&&v>=2?v===2?'ctrl':'eml':id==='bw320'&&v===2?'bitmap':defaultKey;
+  const focus=id==='acs'&&acsSamples[v].environment!=null?'dsChannel':id==='mbssid'&&!v?'bssid':id==='mlo'&&v>=2?v===2?'ctrl':'eml':id==='bw320'&&v===2?'bitmap':defaultKey;
   const step=frame?.guide?[frame.guide[0],focus,frame.guide[1]]:exchangeNotes[id]?.[v];
   const field=step?step[1]:id==='bss'?['ssid','ssid','transaction','status','listen','aid','status'][v]:id==='rnr'&&(v===1||v>=4)?'header':defaultKey;
   const missing={csa:'该帧不含 CSA。示例在'+(v===4?'新信道 CH 44':'旧信道 CH 36')+' 采集，信道信息来自采集上下文，不能从相同的精简字节区分。',ftm:'本信标不含扩展能力，当前没有位值可读。',rnr:'本例信标没有携带邻居信息。'};

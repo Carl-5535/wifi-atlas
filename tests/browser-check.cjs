@@ -219,6 +219,21 @@ async function checkEvidence(page,touch=false){
     ['interference',1,1,3,null,/FCS 失败/],
     ['mru',null,3,1,null,/STA-ID 4 → B 拿 106 \+ 26/],
     ['sounding',2,1,2,'mimo',/返回令牌 11/],
+    ['sounding',2,0,1,'ndpaSta3',/令牌 12/],
+    ['uora',null,0,0,'raUser',/More TF.*B31 保留/],
+    ['pmksa',1,2,0,'rsn',/未列候选/],
+    ['fils',1,2,3,null,/未收到/],
+    ['ranging',1,2,2,null,/缺测/],
+    ['gcr',1,0,2,'bitmap',/B0 = 0/],
+    ['hwmp',1,2,1,'prep_targ_sn',/序号 43/],
+    ['qosmap',1,2,2,'qos',/TID 0/],
+    ['autorate',1,1,1,null,/未见 ACK/],
+    ['trigger',2,2,3,null,/结束未知/],
+    ['reorder',1,2,4,'map0',/0x1b/],
+    ['smps',1,3,3,null,/未见回应/],
+    ['puncture',2,2,2,null,/范围未知/],
+    ['beam',1,3,2,null,/记录缺失/],
+    ['ehtdup',1,2,1,null,/MCS 0/],
     ['preamble',1,1,2,null,/6 个符号/],
     ['wur',1,0,3,'ra',/还差 2 ms/],
     ['rtwt',1,1,5,null,/迟到 20 μs/],
@@ -237,7 +252,20 @@ async function checkEvidence(page,touch=false){
     if(key){
       await press('[data-trail-inspect]');
       assert.equal(await page.locator('.trail-reader select').inputValue(),key,id);
+      if(key==='raUser'||key==='ndpaSta3'){
+        const [pick,at,meaning]=key==='raUser'?['raUser-3',27,/More TF.*保留/]:['ndpaSta3-4',20,/B27.*VHT/];
+        await press('.trail-reader [data-pick="'+pick+'"]');
+        assert.match(await page.locator('.trail-reader .decode-note:visible').innerText(),meaning,id);
+        await press('.trail-reader [data-wire-proof]:visible');
+        assert.equal(await page.locator('.trail-reader [data-byte][aria-current=true]').getAttribute('data-byte'),String(at),id);
+      }
+      if(id==='gcr'){
+        await press('.trail-route [data-trail-step="3"]');
+        assert.match(await page.locator('.trail-detail').innerText(),/未知/);
+        assert.equal(await page.locator('.trail-reader,[data-trail-inspect]').count(),0);
+      }
     }else assert.equal(await page.locator('[data-trail-inspect]').count(),0);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),id);
     await press('[data-trail-reset]');
     assert.equal(await page.locator('.trail-route [aria-pressed=true]').getAttribute('data-trail-step'),'0');
     assert.equal(page.url(),url+'#features/'+id);

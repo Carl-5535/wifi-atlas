@@ -128,7 +128,7 @@ function beaconView(id) {
   }
   if(id==='rsn')return table('RSN · IE 48',['WPA2','WPA3 · A','WPA3 · B'],pick('profile',1),[
     ['AKM','PSK · 2','SAE · 8','SAE · 8'],['Pairwise','CCMP-128 · 4','CCMP-128 · 4','GCMP-256 · 9'],['Group','CCMP-128 · 4','CCMP-128 · 4','CCMP-128 · 4']
-  ],'AKM 指认证和密钥管理，Pairwise 与 Group 分别保护单播和组数据。名称后是 00:0F:AC 套件类型编号，认证与数据套件分别编号。','fields');
+  ],'AKM 指认证和密钥管理，Pairwise 与 Group 分别保护单播和组数据。名称后是 00:0F:AC 套件类型编号，认证与数据套件分别编号。A、B 固定组数据套件，只改变单播套件。两列均为教学配置，未列全 6 GHz 或 Wi-Fi 7 的接入要求。','fields');
   if (id==='mlo') return table('接入点通告示例',['独立 AP','AP MLD'],pick('links',1),[
     ['Basic Multi-Link · 扩展 ID 107','不携带','携带'],['MLD 地址','—','包含']
   ],'这里假设接入点也随模式切换。仅终端改用单链路时，接入点仍可能通告多链路能力。实际连接的链路数要看关联协商。');

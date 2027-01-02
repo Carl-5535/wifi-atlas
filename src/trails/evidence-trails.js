@@ -43,7 +43,6 @@ function lessonTrailBuilder(id,p){
       refs:{...Object.fromEntries(p.refs.map(ref=>extraRefs[ref])),...t.refs}};
   };
 }
-const nsWifi='https://github.com/nsnam/ns-3-dev-git/blob/4059af204636298c061df368e241941fa3ff97bf/src/wifi/model/';
 function wakeEvidence(c){
   const assigned=0x12d,bits=c===3?null:c===2?'000100101110':'000100101101';
   const target=bits===null?null:parseInt(bits,2),arrival=c===1?6:3;
@@ -190,7 +189,7 @@ function reservationEvidence(c){
     limit:'只看一只 NAV，初值为零。忽略新预约、重置和空间复用例外。CCA 转闲时刻来自事后记录，实时侦听时无法预知。'};
 }
 function colorEvidence(c){
-  const beacon=managementSample('acs',c===4?2:1),info=evidenceValue(beacon,'color'),local=info&63;
+  const beacon=acsColorBeacon(11,c===4),info=evidenceValue(beacon,'color'),local=info&63;
   const rx=c===2?23:11,enabled=!(info&128),same=local===rx;
   const source=c===1?exampleAp:targetAp;
   const data=c===3?null:amendTrail(dataUnit([0],37,false,0,exampleSta,true),{
@@ -253,13 +252,14 @@ function soundingEvidence(c){
     steps:[
       trailStep('上轮公告','0 μs · AP 广播','令牌 '+token(previous),'查看令牌字节的 B2–7。后面两项 STA Info 分别列出 AID 3、4。终端 …:02 也参加了上一轮。',previous,'ndpaToken'),
       trailStep('本轮公告','1000 μs · AP 广播','令牌 '+token(current)+' · AID '+aid,'本轮仍有这两台终端。第一项低 11 位为 '+aid+'。要查 …:02 给本轮的反馈，还得记住令牌 '+token(current)+'。',current,'ndpaSta3'),
-      report?trailStep('核对报告',stamp+' μs · …:02 → AP','返回令牌 '+reply,'按源、目的地址对上终端和 AP。HE MIMO Control 的 B30–35 读到 '+reply+'，'+(paired?'与本轮一致。':'对应上轮公告。它是缓存里最新的一份，本轮还没有更新。'),report,'mimo',!paired):
+      report?trailStep('核对报告',stamp+' μs · …:02 → AP','返回令牌 '+reply,'按地址对上终端和 AP。MAC 序号 '+(evidenceValue(report,'seq')>>4)+' 标识报告帧。配对探测轮次要读 HE MIMO Control 的 B30–35，令牌 '+reply+' '+(paired?'与本轮一致。':'对应上轮公告。本轮还没有更新。'),report,'mimo',!paired):
         trailStep('查缓存','AP · 终端 …:02','没有反馈','已发出探测通知，查不到终端报告，无法计算年龄。',null,'',true),
       trailStep('查时效','示例时限 10 ms',report?'年龄 '+age+' ms':'年龄未知',report?
         '('+now+' − '+stamp+') ÷ 1000 = '+age+' ms。'+(!paired?'仍在时限内，但轮次不符。':usable?'在时限内，可作为本轮计算输入。':'已超过本例时限。'):'不把缺报当成刚收到。',null,'',!!report&&age>10)],
     result:!report?'缺少报告，无法按本轮反馈计算。':!paired?'报告来自同一台终端，令牌却属于上轮。继续等本轮反馈或重新探测。':usable?'终端、令牌、时效均符合本例，可参考本轮反馈。':'轮次正确，报告已过期，本例重新探测。',
     limit:'按日志回查缓存。10 ms 从收到报告起算，属于示例策略。时间窗内令牌没有回绕，省略 NDP 波形、轮询报文和分段重组。',
-    refs:{'Wireshark 4.6 · NDPA 令牌':dissector+'#L43694-L43706','HE STA Info':dissector+'#L56532-L56564','反馈令牌':dissector+'#L45651-L45654'}};
+    refs:{'IEEE 802.11az-2022 · 第 45 页对照 HE 消歧位':'https://ieeexplore.ieee.org/document/10058117',
+      'Wireshark 4.6 · NDPA 令牌':dissector+'#L43694-L43706','HE STA Info':dissector+'#L56532-L56564','反馈令牌':dissector+'#L45651-L45654'}};
 }
 function preambleEvidence(c){
   const rate=c===4?'0101':'1001',lengthBits=c===1?'000000111010':'000000111001',length=parseInt(lengthBits,2);
@@ -355,14 +355,14 @@ function hotspotEvidence(c){
     refs:{'RFC 8110 §4.3 · 关联':'https://www.rfc-editor.org/rfc/rfc8110.html#section-4.3','hostap · 过渡类型':hostFields+'#1444',
       'hostap · 对端地址和名称':'https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/ap/ieee802_11_shared.c#896'}};
 }
-// Both examples use 5 GHz, one 2× HE-LTF, GI 1.6 μs and no packet extension.
 function exampleTbTime(frame){
   const length=evidenceValue(frame,'length')>>4;
-  const bound=20+4*Math.ceil((length+5)/3),symbols=Math.floor((bound-48)*10/144);
-  return {length,bound,symbols,duration:48+symbols*14.4};
+  // Common Info B23–25 uses codes 0 and 1 in these samples.
+  const ltfCount=[1,2][evidenceValue(frame,'uplink')>>7&7];
+  return heTbTime(ltfCount,{length});
 }
 function queueEvidence(c){
-  const poll=triggerFrame(0,true),{length,symbols,duration}=exampleTbTime(poll);
+  const poll=triggerFrame(0,true),{length,preamble,symbolTime,symbols,duration}=exampleTbTime(poll);
   const budget=evidenceValue(poll,'duration'),sifs=16,remaining=budget-sifs-duration;
   const a=queueReportFrame(exampleSta,3,remaining),b=c===2?null:queueReportFrame(targetAp,c===1?0:2,remaining);
   const amounts=[a,b].map(frame=>{
@@ -378,7 +378,7 @@ function queueEvidence(c){
       trailStep('甲回复','甲 → AP',amounts[0]+' B','QoS Null 中的 HE 控制标识为 3。缩放编码 1 取 256 B，Queue Size All 为 3。只报一个队列，不能把 High 和 All 相加。',a,'bsrControl'),
       b?trailStep('乙回复','乙 → AP',amounts[1]+' B',c===1?'乙发回了报告，队列值 0。只说明上报时该队列为空。':'同样的缩放编码，乙报告 2 个单位。核对发送地址，避免重复统计甲。',b,'bsrControl'):
         trailStep('等乙回复','AP · 接收日志','未见报告','本轮等待结束，AP 不知道乙积压多少。没有报文可供读取。',null,'',true),
-      trailStep('核对预约','回看甲的回应',remaining+' μs','本例按 ns-3.45 的算法核对回应帧。UL Length '+length+' 对应 '+symbols+' 个数据符号，HE TB 用时 48 + '+symbols+' × 14.4 = '+duration+' μs。触发帧预留 '+budget+' μs，扣掉 SIFS 和一次上行，剩 '+budget+' − '+sifs+' − '+duration+' = '+remaining+' μs。两台分配到同一时段的不同 RU，时间只扣一次。',a,'duration'),
+      trailStep('核对预约','回看甲的回应',remaining+' μs','本例按 ns-3.45 的算法核对回应帧。UL Length '+length+' 对应 '+symbols+' 个数据符号，HE TB 用时 '+preamble+' + '+symbols+' × '+symbolTime+' = '+duration+' μs。触发帧预留 '+budget+' μs，扣掉 SIFS 和一次上行，剩 '+budget+' − '+sifs+' − '+duration+' = '+remaining+' μs。两台分配到同一时段的不同 RU，时间只扣一次。',a,'duration'),
       trailStep('确认策略','甲 → AP','No Ack','本例的 QoS Null 只报告队列，不要求立即确认。QoS Control 偏移 24，首字节 0x20 的 B5–6 取 1。预约余量不表示 AP 将发送 ACK。',a,'qos'),
       trailStep('汇总','AP · 调度输入',known+' B 已知',b?amounts.join(' + ')+' = '+known+' B。':'只统计甲，乙保留未知，可重新询问。')],
     result:b?'本轮收到两份报告，报告量合计 '+known+' B。':'仅确认甲报告了 '+known+' B，不能把它当成两台的总量。',
@@ -386,7 +386,8 @@ function queueEvidence(c){
     refs:{'Wireshark 4.6 · BSRP':dissector+'#L38009-L38018','BSR 控制标识':dissector+'#L27245-L27263','BSR 位段':dissector+'#L55602-L55625',
       'ns-3.45 · QoS Null 回应时长':'https://github.com/nsnam/ns-3-dev-git/blob/4059af204636298c061df368e241941fa3ff97bf/src/wifi/model/he/he-frame-exchange-manager.cc#L1877-L1913',
       'Linux 6.12 · No Ack 编码':wlanSource+'#L266-L271',
-      'BSR 缩放表 5 · 技术公开文本':'https://patentimages.storage.googleapis.com/8c/8b/84/74940f5b60b662/US20240107371A1.pdf#page=53'}};
+      'IEEE 802.11ax-2021 · 第 90 页表 9-24f 缩放编码':'https://ieeexplore.ieee.org/document/9442429',
+      'BSR 缩放值交叉核对 · 公开文本表 5':'https://patentimages.storage.googleapis.com/8c/8b/84/74940f5b60b662/US20240107371A1.pdf#page=53'}};
 }
 function cacheEvidence(c){
   const request=cacheRequest(c!==2),candidate=request.fields.find(f=>f.key==='cacheId');
@@ -405,17 +406,17 @@ function cacheEvidence(c){
     refs:{'Wireshark 4.6 · RSN 列表':dissector+'#L22390-L22581'}};
 }
 function filsEvidence(c){
+  const {unit,normal,math}=filsBudget(['success','authFailure','assocTimeout'][c],extraLessons.fils.setting);
   const steps=[
     trailStep('认证请求','终端 → AP','算法 4 · 事务 1','核对目标 …:01。04 00 对应 FILS 共享密钥认证（无 PFS），事务 1 是请求。',filsAuth(false),'algo'),
     trailStep('认证响应','AP → 终端',c===1?'状态 1':'状态 0','第 1 格结束，事务 2 来自同一 AP。'+(c===1?'明确失败，不进入快速关联。':'本次认证通过，接着看关联。'),filsAuth(true,c===1),'status',c===1)];
   if(c!==1)steps.push(trailStep('关联请求','终端 → AP','同一 BSSID','第 2 格向 …:01 发起关联。保留固定参数、网络名和速率，省略 FILS 会话与保护内容。',joinSample(4),'bssid'),
     c===2?trailStep('等关联响应','终端日志','未收到','第二格等待结束。未收到回复，不知道 AP 是否接纳。',null,'',true):
       trailStep('关联响应','AP → 终端','状态 0 · AID 3','状态为 0。本例另有终端记录确认关联验证通过，仅凭可见状态码不能证明这一点。',joinSample(5),'status'));
-  if(c)steps.push(trailStep('允许回退','接入日志','再用 50 ms','假设允许从头按普通流程接入。前面已花的时间不退还。'));
-  const total=extraLessons.fils.run(c?2:1,1);
+  if(c)steps.push(trailStep('允许回退','接入日志','再用 '+normal+' ms','假设允许从头按普通流程接入。前面已花的时间不退还。'));
   return {conditions:['快速成功','认证失败','关联超时'],figure:'同一 AP · 认证与关联各一格',
-    scope:'已找到网络，每格 10 ms。只取认证固定参数和关联的通用字段，省略 ERP、会话信息与保护材料。',steps,
-    result:c===2?'第 2 格才超时，20 + 50 = 70 ms。':total.math,
+    scope:'已找到网络，每格 '+unit+' ms。只取认证固定参数和关联的通用字段，省略 ERP、会话信息与保护材料。',steps,
+    result:(c===2?'第 2 格才超时。':'')+math,
     limit:'时长是对照模型。FILS Discovery 只提供发现线索，不能用来确认采用了本例的认证方式。',
     refs:{'Wireshark 4.6 · 认证算法':dissector+'#L2085-L2097'}};
 }
@@ -450,10 +451,10 @@ function groupEvidence(c){
     }
     const frame=gcrResponse(i,bit),ok=evidenceValue(frame,'bitmap')%2;
     if(!ok)missing.push(who);
-    steps.push(trailStep(who+'反馈',who+' → AP',ok?'B0 = 1':'B0 = 0','按 TA 识别成员。BA 类型为 6，同组起始序号 100，读位图首字节最低位。'+(ok?'已确认这一份。':'收到有效反馈，但序号 100未获确认。'),frame,'bitmap',!ok));
+    steps.push(trailStep(who+'反馈',who+' → AP',ok?'B0 = 1':'B0 = 0','按 TA 识别成员。BA 类型为 6，同组起始序号 100，读位图首字节最低位。'+(ok?'已确认这一份。':'收到有效反馈，但序号 100 未获确认。'),frame,'bitmap',!ok));
   });
   return {conditions:['有零位也有缺报','仅缺反馈','全部确认'],figure:'同一序号 · 四名成员逐一核对',
-    scope:'GCR 块确认，省略建约与逐个请求，按成员记录呈现。',steps,
+    scope:'本组四名成员的发送地址末字节依次为 02～05，仅用于本例。省略建约与逐个请求。',steps,
     result:(missing.length?'按示例策略补发序号 100，依据是'+missing.join('、')+'的零位。':'未发现明确的零位。')+
       (unknown.length?unknown.join('、')+'的接收状态未知，需补查。':'四名成员均已确认，无需补发。'),
     limit:'仅对照一份数据。零位表示这一序号未获确认，不能由此断定丢失原因。超时后的再次查询与重试上限取决于策略。',
@@ -504,16 +505,17 @@ function attemptEvidence(c){
     limit:'固定十次尝试，两档交付的不同数据份数并不相同。此分数未计入 ACK、退避等开销，不能当作实测吞吐量。'};
 }
 function durationEvidence(c){
-  const frame=triggerFrame(0),{length,bound,symbols,duration}=exampleTbTime(frame);
+  const frame=triggerFrame(0),{length,bound,preamble,symbolTime,symbols,duration}=exampleTbTime(frame);
+  const {legacy,legacySymbol,lengthOffset,ltf}=tbExample;
   // Keep the receiver log independent of the duration calculated from the trigger.
   const end=[624,638.4,null][c];
   return {conditions:['时长相符','多一个符号','缺结束时刻'],figure:'Basic Trigger · 从长度编码到时间记录',
     scope:'5 GHz、20 MHz，AID 4 在 RU 54。HE TB，1 个 2× HE-LTF，GI 1.6 μs。无分组扩展、无中插训练。以响应起点为 0。',
     steps:[
       trailStep('读公共项','AP → 终端','UL Length '+length,'偏移 16 的两字节按小端右移 4 位得 '+length+'。HE TB 要求除以 3 余 1，480 余 0，不能用于这组响应。',frame,'length'),
-      trailStep('查分配','终端 · AID 4','RU 54','查第二项 User Info。公共项给 GI 1.6 μs，数据符号为 12.8 + 1.6 = 14.4 μs。',frame,'userB'),
-      trailStep('算时长','HE TB 模型',duration+' μs','长度换算上界 20 + 4 × ⌈('+length+' + 3 + 2) ÷ 3⌉ = '+bound+' μs。前导为 20 + 4 + 8 + 8 + 8 = 48 μs。数据符号向下取整 ⌊('+bound+' − 48) ÷ 14.4⌋ = '+symbols+'，总计 48 + '+symbols+' × 14.4 = '+duration+' μs。'),
-      trailStep('查回复','AP · HE TB 日志',end==null?'结束未知':end+' μs','AID 4 从 0 μs 开始。'+(end==null?'接收记录截断，无法核对时长。':'结束于 '+end+' μs，'+(end===duration?'与推算一致。':'超出 14.4 μs，复查记录配对和配置。')),null,'',c!==0)],
+      trailStep('查分配','终端 · AID 4','RU 54','查第二项 User Info。公共项给 GI 1.6 μs，数据符号为 12.8 + 1.6 = '+symbolTime+' μs。',frame,'userB'),
+      trailStep('算时长','HE TB 模型',duration+' μs',`长度换算上界 ${legacy} + ${legacySymbol} × ⌈(${length} + ${lengthOffset}) ÷ 3⌉ = ${bound} μs。前导为 ${legacy} + 4 + 8 + 8 + ${ltf} = ${preamble} μs。数据符号向下取整 ⌊(${bound} − ${preamble}) ÷ ${symbolTime}⌋ = ${symbols}，总计 ${preamble} + ${symbols} × ${symbolTime} = ${duration} μs。`),
+      trailStep('查回复','AP · HE TB 日志',end==null?'结束未知':end+' μs','AID 4 从 0 μs 开始。'+(end==null?'接收记录截断，无法核对时长。':'结束于 '+end+' μs，'+(end===duration?'与推算一致。':'超出 '+(end-duration).toFixed(1)+' μs，复查记录配对和配置。')),null,'',c!==0)],
     result:['观察时长与本轮指派相符。','这条反例记录不符合本轮时长。','只有触发帧，无法确认终端发满了这段时间。'][c],
     limit:'这里只算响应 PPDU。SIFS、Trigger、确认都在其外。Duration/ID 的预约时间、UL Length 和载荷长度是三个量。接收日志为教学数据。',
     refs:{'MathWorks · HE TB 长度约束':'https://www.mathworks.com/help/wlan/ref/wlanhetbconfig.html',

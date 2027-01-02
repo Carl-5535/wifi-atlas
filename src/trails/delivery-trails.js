@@ -138,7 +138,7 @@ function scheduleTrail(mode,condition=0) {
   return {modes,conditions:up?['都成功','B 漏收触发','B 的 FCS 错']:muDL?['信道可分','反馈过期','方向相近']:['都成功','B 解码失败'],condition,steps,figure,
     scope:'20 MHz · 固定 AID 3 和 4。上下行分别演示，图中为该轮结果。',
     result:up?(fail?'只交付 A。仅看确认结果无法判断 B 是否发出过数据。':'同一轮交付两份数据。'+(shared?'在同一 RU 上按空间流分离。':'按不同 RU 分离。')):split?'本例由一轮并行改成两轮分时，仍可交付两份数据。':fail?'两份已发，一份确认，需再安排一次发送。':'两份在同一个 HE MU PPDU 中分别交付。',
-    limit:'使用合成调度及接收日志。数据只保留 3 B 示例载荷，未模拟波形、符号填充或射频误差。上行两份 HE TB 同时发送，步骤按观察顺序拆开。下行分配索引与 Trigger 中的 RU 编号使用不同表。',
+    limit:'使用合成调度及接收日志。数据只保留 3 B 示例载荷，未模拟波形、符号填充或射频误差。上行两份 HE TB 同时发送，步骤按观察顺序拆开。802.11ax-2021 表 9-29i 给出上行 Trigger 的逐用户编号。下行 HE-SIG-B 按表 27-26 用一个索引描述整个 20 MHz 布局，96 表示两块各一人，193 表示一块两人。',
     refs:{...(muDL?{'HE 反馈帧格式 · 图 3':'https://blough.ece.gatech.edu/research/papers/wns323.pdf#page=3'}:{}),'MathWorks · 下行资源分配':'https://www.mathworks.com/help/wlan/ug/802-11ax-waveform-generation.html','HE PPDU 结构':'https://www.mathworks.com/help/wlan/gs/he-ppdu-structure.html','Wireshark 4.6 · 压缩反馈':dissector+'#L16878-L16945',...triggerSources,...baRef}};
 }
 const eightBits=first=>[first,...dummyOctets(7)];

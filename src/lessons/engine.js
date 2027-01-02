@@ -23,6 +23,7 @@ const extraRefs={
   paths:['MathWorks · 多径叠加与频率响应','https://www.mathworks.com/help/comm/ref/wirelesschanneldesigner-app.html'],
   evm:['MathWorks · EVM 归一化','https://www.mathworks.com/help/comm/ref/comm.evm-system-object.html'],
   random:['IEEE · UORA 退避研究','https://ieeexplore.ieee.org/abstract/document/9669929'],
+  heRandom:['IEEE 802.11be-2024 · HE 用户表 9-46j、图 9-90h','https://ieeexplore.ieee.org/document/11090080'],
   rtwt:['Cisco · Wi-Fi 7 受限唤醒','https://www.cisco.com/c/en/us/products/collateral/networking/wireless/wifi7-future-of-wireless-dg.html'],
   dpp:['Wi-Fi Easy Connect · DPP 过程','https://source.android.com/docs/core/connect/wifi-easy-connect'],
   passpoint:['Passpoint · ANQP 匹配示例','https://source.android.com/docs/core/connect/wifi-passpoint'],

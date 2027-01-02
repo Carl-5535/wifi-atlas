@@ -271,6 +271,7 @@ function decodeWireField(frame,f) {
       meaning='本轮使用 20 MHz 带宽和 1.6 微秒保护间隔，终端响应前还要侦听信道。';
       add('UL BW','上行带宽',2,2,20*2**bit(2,2)+' MHz','所有被调度用户使用相同的上行带宽。','trigger.he.ul_bw');
       flag('CS Required','响应前检查信道',1,'响应前要检查信道状态。','未设置侦听要求。');
+      flag('More TF','后续触发指示',0,'还会有后续触发。','B16 为 0。若用户项分配随机块，B31 保留。','trigger.he.more_tf');
     }else if(k==='power'){
       name='AP Tx Power';value=(number('uplink')>>12)+16*bit(0,2)-20+' dBm';filter='trigger.he.ap_tx_power';
       meaning='合并相邻两段的功率编码，得到 '+value+'。';
@@ -278,16 +279,19 @@ function decodeWireField(frame,f) {
     next='结合本轮用户列表中的 AID 查找自己的分配。';
   }else if(k==='raUser'){
     cn='随机接入分配';filter='trigger.he.user_info';
-    add('AID12','随机接入对象',0,12,0,'0 表示已关联终端可随机接入。','trigger.he.user_info.aid12');
-    add('RU Allocation','起始资源单元',13,7,bit(13,7),'20 MHz 示例从编号 53 开始。','trigger.he.ru_allocation');
-    add('Number of RA-RU','随机块数编码',26,5,bit(26,5),'编码加一，这里连续两块。','trigger.he.ru_number_of_ra_ru');
-    add('No More RA-RU','后续无随机块',31,1,1,'本轮不必再找下一段随机块。','trigger.he.ru_no_more_ra_ru');
+    const moreTf=number('uplink')&1;
+    add('AID12','随机接入对象',0,12,bit(0,12),'0 表示已关联终端可随机接入。','trigger.he.user_info.aid12');
+    add('RU Allocation','起始资源单元',13,7,bit(13,7),'20 MHz 示例从 53 开始，即第一个 106-tone RU。','trigger.he.ru_allocation');
+    add('Number of RA-RU','连续随机块数',26,5,bit(26,5)+1,'编码 '+bit(26,5)+' 加一，得到连续的同尺寸资源单元数。','trigger.he.ru_number_of_ra_ru');
+    add('More RA-RU',moreTf?'后续随机接入指示':'随机接入保留位',31,1,bit(31),
+      (moreTf?'B31 指示本次 TWT 服务期内后续 Trigger 是否继续分配同类随机块。':'公共信息 B16（More TF）为 0，B31 保留并填 0。不能用它判断后续还有没有随机块。')+
+      'TShark 4.6.0 显示名为 No More RA-RU。标准图 9-90h 中称为 More RA-RU。','trigger.he.ru_no_more_ra_ru');
   }else if(/^user[AB]$/.test(k)){
     const aid=bit(0,12),ru=bit(13,7),mcs=bit(21,4),start=bit(26,3),streams=1+bit(29,3);
     name='User Info';value='AID '+aid+', RU '+ru+', MCS '+mcs;filter='trigger.he.user_info';
     const user=(label,zh,i,len,val,desc,fid)=>add(label,zh,i,len,val,desc,'trigger.he.'+fid);
     user('AID12','关联标识',0,12,aid,'终端只使用与自身标识匹配的用户分配。','user_info.aid12');
-    user('RU Allocation','资源单元',13,7,ru+' ('+(ru===61?242:106)+' tones)','本例使用 20 MHz。不同用户若占用相同频块，还需比较空间流。','ru_allocation');
+    user('RU Allocation','资源单元',13,7,ru+' ('+(ru===61?242:106)+' tones)','20 MHz 下，B12 为 0。按 802.11ax 表 9-29i 读 B13～19，53、54 分别是两个 106-tone RU，61 对应一个 242-tone RU。同块用户还要比较空间流。','ru_allocation');
     user('UL MCS','上行调制编码',21,4,mcs,'这是接入点指定的响应参数。','ul_mcs');
     user('Starting Spatial Stream','起始空间流',26,3,start+1,'起始空间流编码为 '+start+'，对应第 '+(start+1)+' 条流。','ru_starting_spatial_stream');
     user('Number Of Spatial Streams','空间流数量',29,3,streams,'编码加一得到实际流数。','ru_number_of_spatial_stream');
@@ -478,6 +482,10 @@ function decodeWireField(frame,f) {
     add('AID11','关联标识',0,11,bit(0,11),'在发起探测的 AP 下核对关联表。','he_ndp.sta_info.aid11');
     add('RU Start Index','起始资源单元',11,7,bit(11,7),'本例从索引 0 开始。','he_ndp.sta_info.ru_start');
     add('RU End Index','结束资源单元',18,7,bit(18,7),'与反馈覆盖的最后一个资源单元核对。','he_ndp.sta_info.ru_end');
+    add('Feedback Type and Ng','反馈类型与分组',25,2,bit(25,2),'本例请求 MU 反馈，Ng 为 4。核对报告中的反馈类型和分组。','he_ndp.sta_info.feedback_type_and_ng');
+    add('Disambiguation','消歧位',27,1,bit(27),'B27 置 1，避免 VHT 终端按旧格式把后半段误认成自己的 AID。此位与 BCC 或 LDPC 的选择无关。','he_ndp.sta_info.disambiguation');
+    add('Codebook Size','码本大小',28,1,bit(28),'本例 MU 码本 0 用 7 位表示 φ，5 位表示 ψ。','he_ndp.sta_info.codebook_size');
+    add('Nc','矩阵列数编码',29,3,bit(29,3),'编码加一，要求反馈矩阵有 '+(bit(29,3)+1)+' 列。','he_ndp.sta_info.nc');
   }
   if(k==='mimo'){
     meaning='本例反馈矩阵为 '+(bit(3,3)+1)+' 行、'+(bit(0,3)+1)+' 列，探测令牌为 '+bit(30,6)+'。';

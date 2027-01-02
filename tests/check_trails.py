@@ -98,7 +98,10 @@ for key, sample in samples.items():
         ndpa = check_mac(body)
         assert (ndpa.type, ndpa.subtype, len(body)) == (1, 5, 29), key
         assert body[16] == (11 + int(step))*4 + 2, key
-        assert body[17:25] == bytes.fromhex('03 00 20 0a 04 00 20 0a'), key
+        for offset, aid in [(17, 3), (21, 4)]:
+            sta = int.from_bytes(body[offset:offset+4], 'little')
+            assert (sta & 2047, sta >> 11 & 127, sta >> 18 & 127) == (aid, 0, 8), key
+            assert (sta >> 25 & 3, sta >> 27 & 1, sta >> 28) == (1, 1, 0), key
         continue
     if label in ('压缩反馈', '核对报告'):
         report = check_mac(body)
@@ -113,6 +116,13 @@ for key, sample in samples.items():
         assert [x-16 if x >= 8 else x for x in delta] == [1, 2, 1, 0, -1, -2, -1, 0]*8, key
         continue
     frame = check_mac(body, label == 'HE TB · B' and c == '2')
+    if topic == 'uora' and body[0] == 0x24:
+        # IEEE 802.11be-2024, HE variant, Table 9-46j and Fig. 9-90h.
+        common = int.from_bytes(body[16:24], 'little')
+        user = int.from_bytes(body[24:29], 'little')
+        assert (common & 15, common >> 18 & 3, common >> 16 & 1) == (0, 0, 0), key
+        assert (user & 4095, user >> 12 & 1, user >> 13 & 127) == (0, 0, 53), key
+        assert (user >> 26 & 31) + 1 == 2 and user >> 31 & 1 == 0, key
     if topic == 'addba' and body[24:26] == bytes([3, 2]):
         assert len(body) == 34 and body[28:30] == bytes([37, 0]), key
         param = int.from_bytes(body[26:28], 'little')

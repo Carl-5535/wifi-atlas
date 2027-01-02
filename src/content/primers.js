@@ -785,9 +785,12 @@ function visualPrimer(id,p){
       strip([['时刻',['第一拍','第二拍']],['天线甲',['A = 1',i?'−B = −2':'不发']],['天线乙',[['B = 2','idle'],[i?'A = 1':'不发','idle']]],
         ['甲路收到',['1',i?'−2':'—']],['还原',['A = 1',i?'B = −(−2)':['缺 B','orange']]]]),
       i?'第二拍从甲路收到 −2，取反找回 B。复数符号还要按规则取共轭。':'乙路听不见，第一拍仅剩 A，没有第二拍就无法补 B。');
-    case 'fils':return chart('从已发现目标开始','示例常规 50 ms，快速 20 ms，失败后重来多花 10 ms',
+    case 'fils':{
+      const budget=path=>filsBudget(path,extraLessons.fils.setting);
+      return chart('从已发现目标开始',`示例常规 ${budget('normal').total} ms，快速 ${budget('success').total} ms，失败后重来多花 ${budget('authFailure').fast} ms`,
       strip([['资料',[['无可用资料','资料有效','尝试失败'][i]]],['认证',i===1?['快速认证']:i===2?[['尝试失败','orange'],'常规认证']:['常规认证']],
         ['关联',i===1?['关联时确认']:['关联','另行确认']]]));
+    }
     }
   }};
 }

@@ -94,7 +94,7 @@ function soundingAnnouncement(token){
     'B0–1 取 2，表示 HE 格式。B2–7 取 '+token+'，应与报告的六位令牌匹配。','wlan.ndp.token',oneByte);
   for(const aid of [3,4]){
     evidenceField(p,group,'ndpaSta'+aid,'STA Info','探测终端信息',[aid,0,32,10],
-      'B0–10 是 AID '+aid+'。RU 起止索引为 0 和 8。请求 MU 反馈，Ng 为 4，码本 0，列数索引 0。','wlan.he_ndp.sta_info');
+      'B0–10 是 AID '+aid+'。RU 起止索引为 0 和 8。末字节 0x0A 中，B25～26 编码 1 请求 MU 反馈，Ng 为 4。B27 置 1 用于消歧，B28 选码本 0，B29～31 编码 0 表示一列。','wlan.he_ndp.sta_info');
   }
   return p.finish(true);
 }
@@ -151,7 +151,7 @@ function queueReportFrame(station,count,remaining){
     'B0–1 为 3，B2–5 为 3。B6–9 只选 BE，B10–11 为 0，B12–13 为 0。B14–15 为 1，每单位 256 B。B16–23 和 B24–31 分别为最高优先级队列和全部所报队列的量化值。','wlan.htc.he.a_control.ctrl_id');
   return p.finish(true);
 }
-function gcrResponse(member,received){
+function gcrResponse(member,acknowledged){
   const p=wireFrame(),g='块确认';
   p.add(g,'fc','Frame Control',[148,0],'Block Ack。检查 BA Control 判断是否为组播反馈。');
   p.add(g,'duration','Duration/ID',[0,0],'本例不继续预约。');
@@ -160,7 +160,7 @@ function gcrResponse(member,received){
   p.add(g,'control','BA Control',[12,0],'B1–4 取 6，GCR BlockAck。B12–15 取 0，本例核对 TID 0。');
   p.add(g,'ssn','Starting Sequence Control',wireLE(100*16,2),'高 12 位为起始序号 100，低四位为零。');
   evidenceField(p,g,'gcrGroup','GCR Group Address','组地址',[1,0,94,0,0,1],'6 B 组地址相同，同一 TID 下再核对起始序号。','wlan.ba.gcr_group_addr',byOrder);
-  p.add(g,'bitmap','Block Ack Bitmap',[+received,...dummyOctets(7)],'只发了序号 100，故只读首字节 B0。未返回 BA 时没有位图可读。',byOrder);
+  p.add(g,'bitmap','Block Ack Bitmap',[+acknowledged,...dummyOctets(7)],'这份 BA 已收到。只发了序号 100，读首字节 B0，1 表示已确认，0 表示未确认。',byOrder);
   return {...p.finish(true),sentCounts:[1]};
 }
 function prepFrame(relayed,sn){

@@ -161,7 +161,7 @@ function widthTrail(mode,condition=0) {
 }
 const widthModes=['40 MHz 绑定','160 MHz 回退','320 MHz 打孔','Multi-RU 分配'];
 function reuseBeacon(off) {
-  const p=trailCopy(managementSample('acs',1));
+  const p=trailCopy(acsColorBeacon(11));
   p.add('空间复用','spr','Spatial Reuse Parameter Set',[255,off?2:3,39],'扩展 ID 39，长度随 Non-SRG 门限偏移是否出现而变。',byOrder);
   p.add('空间复用','srControl','SR Control',[off?2:4],off?'B1 = 1，禁止 Non-SRG OBSS_PD 复用。B2 = 0，未给偏移。':'B1 清零，B2 置位，后接 Non-SRG 最大偏移。其余位在本例为零。',oneByte);
   if(!off)p.add('空间复用','maxOffset','Non-SRG OBSS PD Max Offset',[10],'10 dB。本例在 20 MHz 下从 −82 dBm 加 10 dB 得到 −72 dBm 上界。',oneByte);

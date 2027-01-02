@@ -132,25 +132,36 @@ function timingFrame(v) {
   return finish(true);
 }
 
-// In 20 MHz, indexes 53 and 54 are separate 106-tone RUs. Index 61 spans 242 tones.
+// 5 GHz HE TB examples only: GI 1.6 µs, 2× HE-LTF, no PE or midambles.
+// Keep symbol time in tenths of a microsecond until after rounding.
+const tbExample={legacy:20,legacySymbol:4,lengthOffset:5,symbolTenths:144,ltf:8,budget:768};
+function heTbTime(ltfCount,{symbols,length}){
+  const {legacy,legacySymbol,lengthOffset,symbolTenths,ltf}=tbExample;
+  const preamble=legacy+4+8+8+ltfCount*ltf; // RL-SIG, HE-SIG-A, HE-STF, HE-LTF
+  const duration=n=>preamble+n*symbolTenths/10;
+  if(length==null)length=3*Math.ceil((duration(symbols)-legacy)/legacySymbol)-lengthOffset;
+  const bound=legacy+legacySymbol*Math.ceil((length+lengthOffset)/3);
+  if(symbols==null)symbols=Math.floor((bound-preamble)*10/symbolTenths);
+  return {length,bound,preamble,symbolTime:symbolTenths/10,symbols,duration:duration(symbols)};
+}
+// IEEE 802.11ax-2021 Table 9-29i, not the HE-SIG-B layout in Table 27-26.
 function triggerFrame(v,bsrp=false) {
   const {add,finish}=wireFrame(),shared=v===1,swap=v===2;
   const g='控制头',h='公共信息';
   add(g,'fc','Frame Control',[36,0],'类型 1、子类型 2，帧类型为 Trigger。具体用途还要看 Common Info 的最低四位。');
-  add(g,'duration','Duration/ID',[0,3],'示例预留 768 μs，包含后续交换的预算。此处不模拟完整 TXOP。');
+  add(g,'duration','Duration/ID',wireLE(tbExample.budget,2),'示例预留 '+tbExample.budget+' μs，包含后续交换的预算。此处不模拟完整 TXOP。');
   add(g,'ra','Receiver Address',broadcastAddr,'广播接收地址。是否有资格发送还需检查用户信息中的 AID12。',byOrder);
   add(g,'ta','Transmitter Address',exampleAp,'AP 在下行发出 Trigger，被选中的终端随后在上行发 HE TB。',byOrder);
-  // HE TB at 5 GHz, no packet extension. One or two 8 µs HE-LTFs.
-  const symbols=bsrp?5:40,txTime=40+(shared?16:8)+symbols*14.4;
-  const length=3*Math.ceil((txTime-20)/4)-5;
+  const {symbols,length,duration:txTime}=heTbTime(shared?2:1,{symbols:bsrp?5:40});
   add(h,'length','Common Info · B0–15',wireLE(length*16+(bsrp?4:0),2),
     (bsrp?'B0–3 为 4，BSRP 询问队列。':'B0–3 为 0，Basic Trigger。')+`B4–15 为 UL Length ${length}，供响应方填写 L-SIG 长度。按 5 GHz、无分组扩展和 ${symbols} 个数据符号构造，响应时长 ${txTime} μs。`);
   add(h,'uplink','Common Info · B16–31',[shared?146:18,128],`B16 无后续触发指示，B17 要求侦听，B18–19 为 0（20 MHz），B20–21 为 1（2× LTF、GI 1.6 μs）。B22 为 0，B23–25 取 ${+shared}。B26–27 清零。B28–33 的功率值跨到下一段。`,undefined,16);
   add(h,'power','Common Info · B32–47',[2,0],'连同上段最高四位，B28–33 取 40，AP 发射功率编码为 40 − 20 = 20 dBm。B34–35 填充因子编码和 B36 扩展消歧位清零。',undefined,32);
   add(h,'reserved','Common Info · B48–63',[192,127],'B37–52 的空间复用字段均取 0，B53 Doppler 为 0，B54–62 的 HE-SIG-A2 保留字段全置 1，B63 为 0。',undefined,48);
   if(v===3){
-    add('随机接入','raUser','User Info',wireLE(53*2**13+2**21+2**26+2**31+50*2**32,5),
-      'B0～11 AID12 为 0，已关联终端可随机接入。B13～19 是起始编号 53，B26～30 编码 1 表示连续两块。B31 置位，本例没有更多随机块。');
+    // IEEE 802.11be-2024 Fig. 9-90h (HE variant): More TF = 0 reserves B31.
+    add('随机接入','raUser','User Info',wireLE(53*2**13+2**21+2**26+50*2**32,5),
+      'B0～11 的 AID12 为 0，供已关联终端随机接入。B13～19 从 53 开始，B26～30 编码 1 表示连续两块，即 53 和 54。公共信息的 More TF 为 0，B31 保留，本例填 0。');
     add('随机接入','basicA','Basic Trigger Dependent User Info',[0],'Basic 触发的附加用户信息，本例全零。',oneByte);
     return finish(true);
   }
@@ -168,7 +179,14 @@ const triggerGuide=[
   ['空间复用','userB','两人使用相同的 242-tone RU 61。起始空间流编码分别为 0 和 1，对应第 1 和第 2 条流。AP 需要能分离两条流，是否收到要看 HE TB 解码和后续确认。'],
   ['调换 RU','userB','AID 保持 3、4，RU 编号换为 54、53。帧中的先后顺序不能代替资源编号，漏收触发的终端也不会按旧分配发送。']
 ];
-const triggerSources={'Wireshark 4.6 · 公共字段':dissector+'#L55699-L55778','GI 与 LTF 取值':dissector+'#L38030-L38036','逐用户位号':dissector+'#L55875-L55928','Basic 附加字节':dissector+'#L55822-L55836','20 MHz RU 编号':dissector+'#L9235-L9256'};
+const nsWifi='https://github.com/nsnam/ns-3-dev-git/blob/4059af204636298c061df368e241941fa3ff97bf/src/wifi/model/';
+const triggerSources={
+  'IEEE 802.11ax-2021 · 表 9-29i 与表 27-26':'https://ieeexplore.ieee.org/document/9442429',
+  'IEEE 802.11be-2024 · HE 用户表 9-46j、图 9-90h':'https://ieeexplore.ieee.org/document/11090080',
+  'ns-3.45 · Trigger 逐用户编码':nsWifi+'ctrl-headers.cc#L1419-L1475',
+  'Wireshark 4.6 · 公共字段':dissector+'#L55699-L55778','GI 与 LTF 取值':dissector+'#L38030-L38036',
+  '逐用户位号':dissector+'#L55875-L55928','Basic 附加字节':dissector+'#L55822-L55836','20 MHz 解码显示':dissector+'#L9235-L9256'
+};
 // Each entry binds a direction and a consequence to the field that supports it.
 const exchangeNotes={
   ofdma:triggerGuide,mu:triggerGuide,

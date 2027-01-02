@@ -1,6 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {extraLessons,packetModel,trailModel,trailOffers,wireTreeModel,wifiCrc}=require('./trail-samples.cjs');
+const {extraLessons,packetModel,trailModel,trailOffers,wireTreeModel,wifiCrc,
+  evidenceModes,exampleTbTime,bsrUnits,filsBudget}=require('./trail-samples.cjs');
 
 const record=(id,condition=0)=>trailModel(id,{mode:trailModel(id).modes.length-1,condition});
 const field=(frame,key)=>frame.fields.find(f=>f.key===key);
@@ -9,10 +10,12 @@ const row=(frame,key)=>wireTreeModel(frame).rows.find(r=>r.f.key===key);
 const number=(frame,key)=>bytes(frame,key).readUIntLE(0,bytes(frame,key).length);
 
 test('independent records retain existing modes and point at decoded bytes for each condition',()=>{
-  for(const id of 'bsr pmksa fils ranging gcr hwmp qosmap autorate trigger reorder smps puncture beam ehtdup btm neighbor dpp owe cca color obss interference sounding preamble wur rtwt addba emlsr aware direct'.split(' ')){
+  const withSecondMode=new Set(['trigger','puncture','btm','neighbor','owe','obss','sounding','emlsr','addba']);
+  for(const [id,extra] of Object.entries(evidenceModes)){
     const {mode,modes,conditions}=record(id);
-    assert.equal(mode,['trigger','puncture','btm','neighbor','owe','obss','sounding','emlsr','addba'].includes(id)?2:1,id);
-    if(mode===2)assert.equal(modes[1],({owe:'公共热点报文',obss:'OBSS_PD 复用',emlsr:'EMLSR 切换'})[id]||'独立例帧');
+    assert.equal(mode,withSecondMode.has(id)?2:1,id);
+    assert.equal(modes[mode],extra.name,id);
+    if(mode===2)assert.notEqual(modes[1],extra.name,id);
     assert.ok(trailOffers(id,mode));
     for(const c of conditions.keys()){
       const t=record(id,c);
@@ -39,7 +42,8 @@ test('WUR compares the unicast ID before applying the main-radio startup delay',
       assert.match(wake.excerpt.raw,/^[01]{12}$/);
       assert.equal(parseInt(wake.excerpt.raw,2),target);
     }
-    assert.equal(boot.value,ready?'5 ms 才就绪':'未启动');
+    if(ready)assert.equal(parseInt(boot.value),ready);
+    else assert.match(boot.value,/未启动/);
     assert.equal(bytes(tx.frame,'ra').toString('hex'),'020000000002');
     assert.equal(tx.warn,ready===null||parseInt(tx.role)<ready);
     assert.equal(tx.value,['早了 2 ms','可以接收','仍在睡眠','仍在睡眠'][c]);
@@ -62,7 +66,7 @@ test('R-TWT membership, traffic direction, service window and packet deadline ar
     assert.equal(number(down.frame,'fc')>>8&3,2);
     const [,start,end]=period.role.match(/(\d+)～(\d+)/).map(Number);
     assert.equal(start>=2000&&end<=3024,c<2);
-    assert.equal(period.value,c<2?'本期计 1 份':'本期计 0 份');
+    assert.equal(Number(period.value.match(/(\d+) 份/)[1]),Number(c<2));
     assert.equal(due.warn,end>3000);
     if(c===1)assert.equal(due.value,'迟到 20 μs');
   }
@@ -81,7 +85,7 @@ test('DELBA direction follows the original data source even when the receiver te
     assert.equal(number(frame,'delbaSet'),(tid<<12)|(initiator<<11));
     assert.equal(number(frame,initiator?'sa':'da'),number(request.frame,'sa'));
     assert.equal(number(why.frame,'delbaReason'),37);
-    assert.equal(kept.value,'上行保留 TID '+(tid?0:6));
+    assert.match(kept.value,new RegExp('上行.*TID '+(tid?0:6)+'$'));
   }
 });
 
@@ -227,13 +231,23 @@ test('two HE announcements identify the same station, then report token and age 
       const ndpa=step.frame;
       assert.equal(ndpa.bytes[0],0x54);
       assert.equal(number(ndpa,'ndpaToken'),((11+j)<<2)|2);
-      for(const id of [3,4])assert.equal(number(ndpa,'ndpaSta'+id)&2047,id);
+      for(const id of [3,4]){
+        const key='ndpaSta'+id,word=number(ndpa,key);
+        assert.equal(word&2047,id);
+        const parts=row(ndpa,key).parts;
+        assert.deepEqual(Array.from(parts,p=>[p.start,p.width,+p.value]),
+          [[0,11,id],[11,7,0],[18,7,8],[25,2,1],[27,1,1],[28,1,0],[29,3,0]]);
+        assert.equal(parts[4].display.filter,'wlan.he_ndp.sta_info.disambiguation');
+        assert.equal(parts[4].at,field(ndpa,key).offset+3);
+        assert.match(parts[4].meaning,/VHT.*AID/);
+      }
     }
     const report=steps[2].frame;
     if(!token){assert.equal(report,null);assert.match(result,/缺少报告/);continue}
     assert.equal(number(report,'da'),number(steps[1].frame,'ta'));
     assert.equal(bytes(report,'sa').toString('hex'),'020000000002');
     assert.equal(Math.floor(number(report,'mimo')/2**30)%64,token);
+    assert.equal(number(report,'seq')>>4,token===11?47:48);
     assert.equal(steps[2].warn,token!==12);
     assert.equal(steps[3].value,'年龄 '+age+' ms');
     assert.equal(steps[3].warn,age>10);
@@ -396,6 +410,19 @@ test('one neighbor response encodes both entries and actual dwell includes any f
   assert.match(record('neighbor',2).result,/48 ms/);
   assert.equal(record('neighbor',2).steps[1].frame,null);
 });
+test('HE Trigger reserves the More RA-RU bit when More TF is clear',()=>{
+  const frame=trailModel('uora').steps[0].frame;
+  const more=row(frame,'uplink').parts.find(p=>p.display.filter==='wlan.trigger.he.more_tf');
+  const [aid,start,count,last]=row(frame,'raUser').parts;
+  assert.equal(more.at,18);
+  assert.equal(more.display.value,'False');
+  assert.deepEqual([+aid.value,+start.value,+count.value,+last.value],[0,53,2,0]);
+  assert.equal(last.at,27);
+  assert.equal(last.start,31);
+  assert.equal(last.display.filter,'wlan.trigger.he.ru_no_more_ra_ru');
+  assert.equal(last.display.value,'False');
+  assert.match(last.meaning,/More TF.*保留/);
+});
 test('BSRP reply duration subtracts SIFS and one simultaneous uplink, independently of No Ack',()=>{
   for(const c of [0,1,2]){
     const [poll,a,b]=record('bsr',c).steps;
@@ -425,6 +452,7 @@ test('CSA ties the two-count target to a later beacon on the same TSF clock',()=
   }
 });
 test('BSRP carries two five-byte assignments, zero has a report and timeout has none',()=>{
+  assert.deepEqual(Array.from(bsrUnits),[16,256,2048,32768]);
   const [poll,a,b]=record('bsr').steps;
   assert.equal(number(poll.frame,'length')&15,4);
   for(const [i,s] of [a,b].entries()){
@@ -455,6 +483,16 @@ test('a PMKID is a candidate, not a successful reuse event',()=>{
   assert.equal(absent.at(-1).value,'执行完整 EAP');
 });
 
+test('FILS fallback charges the elapsed slots and five normal slots at each unit',()=>{
+  for(const [v,unit] of [5,10,20].entries()){
+    for(const [path,slots] of Object.entries({normal:5,success:2,authFailure:6,assocTimeout:7})){
+      const {total,fast,normal}=filsBudget(path,v);
+      assert.equal(total,unit*slots);
+      assert.equal(normal,path==='success'?0:5*unit);
+      assert.equal(fast+normal,total);
+    }
+  }
+});
 test('FILS pairs the same BSS and distinguishes failure before association from no association reply',()=>{
   const ok=record('fils'),fail=record('fils',1),timeout=record('fils',2);
   for(const [i,{frame}] of ok.steps.entries()){
@@ -468,9 +506,10 @@ test('FILS pairs the same BSS and distinguishes failure before association from 
   assert.equal(number(fail.steps[1].frame,'status'),1);
   assert.equal(fail.steps.filter(s=>s.frame).length,2);
   assert.equal(timeout.steps[3].frame,null);
+  assert.equal(timeout.steps[4].value,fail.steps[2].value);
+  assert.match(timeout.result,/20 ms.*50 ms.*70 ms/);
   assert.match(ok.result,/20 ms/);
   assert.match(fail.result,/60 ms/);
-  assert.match(timeout.result,/70 ms/);
 });
 
 test('one ranging round gives a distance only to stations with a complete timestamp pair in both directions',()=>{
@@ -521,6 +560,9 @@ test('Basic Trigger lengths round-trip through L-SIG and match or contradict a s
     assert.equal(length%3,1);
     const time=20+4*Math.ceil((length+5)/3);
     assert.equal(time,(i===1?56:48)+40*14.4);
+    const actual=exampleTbTime(frame);
+    assert.equal(actual.symbols,40);
+    assert.equal(actual.duration,i===1?632:624);
   }
   const [start,,calc,observed]=record('trigger').steps;
   assert.equal(number(start.frame,'length')>>4,448);

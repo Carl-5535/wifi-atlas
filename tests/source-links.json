@@ -94,6 +94,9 @@
     "L2795-L2826": ["he_6ghz_op->ccfs0", "he_6ghz_op->ccfs1"],
     "L2873-L2899": ["eht_oper_info->ccfs0", "NL80211_CHAN_WIDTH_320"]
   },
+  "https://github.com/nsnam/ns-3-dev-git/blob/4059af204636298c061df368e241941fa3ff97bf/src/wifi/model/ctrl-headers.cc": {
+    "L1419-L1475": ["CtrlTriggerUserInfoField::SetRuAllocation", "RU_106_TONE: m_ruAllocation = ruIndex + 52", "RU_242_TONE: m_ruAllocation = ruIndex + 60", "m_ruAllocation <<= 1"]
+  },
   "https://github.com/nsnam/ns-3-dev-git/blob/4059af204636298c061df368e241941fa3ff97bf/src/wifi/model/he/he-phy.cc": {
     "L250-L293": ["ConvertLSigLengthToHeTbPpduDuration", "uint8_t m = 2;"]
   },
@@ -105,7 +108,7 @@
     "L59541-L59559": ["wlan.twt.traffic_info.dl_tid_bitmap_valid", "wlan.twt.traffic_info.dl_tid_bitmap"],
     "L43694-L43706": ["wlan.ndp.token.variant", "wlan.ndp.token.number"],
     "L45651-L45654": ["wlan.he.mimo.sounding_dialog_token_num"],
-    "L56532-L56564": ["wlan.he_ndp.sta_info.aid11", "wlan.he_ndp.sta_info.ru_end", "wlan.he_ndp.sta_info.feedback_type_and_ng"],
+    "L56532-L56564": ["wlan.he_ndp.sta_info.aid11", "wlan.he_ndp.sta_info.ru_end", "wlan.he_ndp.sta_info.feedback_type_and_ng", "wlan.he_ndp.sta_info.disambiguation", "0x08000000", "wlan.he_ndp.sta_info.codebook_size", "wlan.he_ndp.sta_info.nc"],
     "L1397-L1398": ["PA_FTM_REQUEST 32", "PA_FTM 33"],
     "L2085-L2097": ["AUTH_ALG_FILS_SK_WITHOUT_PFS"],
     "L2765-L2768": ["Static SM Power Save mode", "Dynamic SM Power Save mode"],
@@ -132,9 +135,9 @@
     "L49501-L49509": ["rsn_cap_mfpr", "rsn_cap_mfpc"],
     "L49815-L49817": ["wlan.rnr.tbtt_info.psd_subfield", "CF_FUNC(tpe_psd_custom)"],
     "L55602-L55625": ["bsr.scaling_factor", "bsr.queue_size_all"],
-    "L55699-L55778": ["he_trigger_common_info", "he_trigger_gi_and_ltf_type", "0x0000000000300000", "he_trigger_ul_length"],
+    "L55699-L55778": ["he_trigger_common_info", "he_trigger_gi_and_ltf_type", "0x0000000000300000", "he_trigger_ul_length", "wlan.trigger.he.more_tf", "0x0000000000010000"],
     "L55822-L55836": ["he_trigger_tid_aggregation_limit", "he_trigger_preferred_ac"],
-    "L55875-L55928": ["he_trigger_aid12", "he_trigger_ru_allocation", "he_trigger_ru_number_spatial_stream"],
+    "L55875-L55928": ["he_trigger_aid12", "he_trigger_ru_allocation", "he_trigger_ru_number_spatial_stream", "wlan.trigger.he.ru_no_more_ra_ru", "0x0080000000"],
     "L59398-L59579": ["twt_control_field", "twt_wake_interval_mantissa"]
   },
   "https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/wpa_common.h": {

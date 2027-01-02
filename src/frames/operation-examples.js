@@ -1,4 +1,14 @@
 // Read the advertised operating parameters separately from a data PPDU.
+// Preserve public variant order. Other lessons select by field values, not by button position.
+const acsSamples=[
+  {label:'颜色 7',color:7},{label:'颜色 11',color:11},{label:'禁用颜色',color:11,disabled:true},
+  {label:'环境 A',environment:0},{label:'环境 B',environment:1},{label:'环境 C',environment:2}
+];
+function acsColorBeacon(color,disabled=false){
+  const variant=acsSamples.findIndex(s=>s.color===color&&!!s.disabled===disabled);
+  if(variant<0)throw Error('Missing ACS color sample: '+color+', disabled='+disabled);
+  return managementSample('acs',variant);
+}
 const operationExamples={
   bond:['HT 主信道与辅助方向',['20 MHz','36 主、40 辅','40 主、36 辅'],1,'offset'],
   band5:['5 GHz 主信道',['CH 36','CH 40'],0,'primary'],
@@ -8,7 +18,7 @@ const operationExamples={
   psc:['6 GHz 主信道与 PSC',['主信道 5','主信道 9'],0,'primary'],
   band6:['6 GHz 工作信道',['20 MHz','80 MHz','160 MHz'],1,'heWidth'],
   bw320:['从 HE 到 EHT 的中心段',['160 MHz','320 MHz','320 MHz 打孔'],1,'eht1'],
-  acs:['核对选频后的信标',['颜色 7','颜色 11','禁用颜色','环境 A','环境 B','环境 C'],3,'color'],
+  acs:['核对选频后的信标',acsSamples.map(s=>s.label),acsSamples.findIndex(s=>s.environment===0),'color'],
   mbssid:['非发送配置与 BSSID 索引',['独立通告','附一个配置','附两个配置'],2,'index1'],
   mlo:['链路地址和多链路设备地址',['链路 0','链路 1','不含 EML 能力','EMLSR 位为零'],0,'mld']
 };
@@ -52,8 +62,8 @@ function networkFields(add,id,v) {
   return ['链路 '+link,['同一 MLD 的第一份信标。切换链路 1，跟踪地址和 Link ID。','BSSID 已改变，MLD 地址保持一致。要判断是否确实并发，还需比较两条链路上的数据时刻。','B7 为 0，EML 字段未出现。不能从它的原偏移处读出支持位。','EML 字段存在，支持位为 0。与省略字段相比，长度仍增加 2 B。'][v]];
 }
 function beaconGuide(add,id,v) {
-  if(id==='acs'&&v>=3){
-    const {channel,busy}=acsChoice(v-3);
+  if(id==='acs'&&acsSamples[v].environment!=null){
+    const {channel,busy}=acsChoice(acsSamples[v].environment);
     add('工作信道','dsHead','DS Parameter Set · ID / Length',[3,1],'元素 3 的内容为一个字节，给出当前信道编号。',byOrder);
     Object.assign(add('工作信道','dsChannel','Current Channel',[channel],
       '2.4 GHz 信标通告 CH '+channel+'。接收端还应核对同一 BSSID 的实际收帧信道。',oneByte),{cn:'当前信道',filter:'wlan.ds.current_channel'});
@@ -65,13 +75,13 @@ function beaconGuide(add,id,v) {
 }
 function heFields(add,id,v) {
   const six=id!=='acs',eht=id==='bw320';
-  const color=six||v===0?7:11,disabled=!six&&v===2;
+  const {color,disabled=false}=six?{color:7}:acsSamples[v];
   const g='HE 工作信息';
   add(g,'he','HE Operation · ID / Length / Ext',[255,six?12:7,36],`扩展 ID 36。长度含扩展编号本身${six?'及末尾 5 B 的 6 GHz 信息':'，这里未附 6 GHz 信息'}。`,byOrder);
   add(g,'params','HE Operation Parameters',[240,63,six?2:0],`B4–13 取 1023，B14、B15 为 0，跳过 VHT 和共址 BSS 信息。B17 = ${+six}，${six?'基本速率集之后再读 5 B':'本例没有 6 GHz 子字段'}。其他位置零。`);
   add(g,'color','BSS Color Information',[color+(disabled?128:0)],`B0–5 是颜色 ${color}，B6 部分颜色标志为 0。B7 禁用位为 ${+disabled}，${disabled?'不能按该颜色判断异色复用。':'还需在 HE 前导中观察实际收发。'}`,oneByte);
   add(g,'basic','Basic HE-MCS and NSS Set',[252,255],'低两位为 0，本例要求一流 MCS 0～7。其余两位一组取 3，未列入基本要求。');
-  if(!six) return [disabled?'颜色已禁用':'颜色 '+color,disabled?'低六位仍为 11。先看禁用位，再决定能否使用这个值。':'假设本地颜色为 7。'+(v?'邻居通告不同颜色，还需核对 HE 前导、接收功率、门限和发射约束。':'同色可能来自本 BSS，也可能是邻居颜色冲突。')];
+  if(!six) return [disabled?'颜色已禁用':'颜色 '+color,disabled?'低六位仍为 '+color+'。先看禁用位，再决定能否使用这个值。':'假设本地颜色为 7。'+(color!==7?'邻居通告不同颜色，还需核对 HE 前导、接收功率、门限和发射约束。':'同色可能来自本 BSS，也可能是邻居颜色冲突。')];
   const p=id==='psc'&&v?9:5;
   const width=eht?3:id==='psc'?2:[0,2,3][v],seg0=width===0?p:7,seg1=width===3?15:0;
   const h='6 GHz 信息';
