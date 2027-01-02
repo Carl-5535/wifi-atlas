@@ -9,10 +9,10 @@ const row=(frame,key)=>wireTreeModel(frame).rows.find(r=>r.f.key===key);
 const number=(frame,key)=>bytes(frame,key).readUIntLE(0,bytes(frame,key).length);
 
 test('independent records retain existing modes and point at decoded bytes for each condition',()=>{
-  for(const id of 'bsr pmksa fils ranging gcr hwmp qosmap autorate trigger reorder smps puncture beam ehtdup btm neighbor dpp owe cca color obss interference sounding preamble'.split(' ')){
+  for(const id of 'bsr pmksa fils ranging gcr hwmp qosmap autorate trigger reorder smps puncture beam ehtdup btm neighbor dpp owe cca color obss interference sounding preamble wur rtwt addba emlsr aware direct'.split(' ')){
     const {mode,modes,conditions}=record(id);
-    assert.equal(mode,['trigger','puncture','btm','neighbor','owe','obss','sounding'].includes(id)?2:1,id);
-    if(mode===2)assert.equal(modes[1],({owe:'公共热点报文',obss:'OBSS_PD 复用'})[id]||'独立例帧');
+    assert.equal(mode,['trigger','puncture','btm','neighbor','owe','obss','sounding','emlsr','addba'].includes(id)?2:1,id);
+    if(mode===2)assert.equal(modes[1],({owe:'公共热点报文',obss:'OBSS_PD 复用',emlsr:'EMLSR 切换'})[id]||'独立例帧');
     assert.ok(trailOffers(id,mode));
     for(const c of conditions.keys()){
       const t=record(id,c);
@@ -28,6 +28,127 @@ test('independent records retain existing modes and point at decoded bytes for e
       }
     }
   }
+});
+
+test('WUR compares the unicast ID before applying the main-radio startup delay',()=>{
+  for(const [c,target,ready] of [[0,301,5],[1,301,5],[2,302,null],[3,null,null]]){
+    const [setup,wake,boot,tx]=record('wur',c).steps;
+    assert.equal(setup.value,'本机 ID 0x12d');
+    if(target===null)assert.equal(wake.excerpt,undefined);
+    else{
+      assert.match(wake.excerpt.raw,/^[01]{12}$/);
+      assert.equal(parseInt(wake.excerpt.raw,2),target);
+    }
+    assert.equal(boot.value,ready?'5 ms 才就绪':'未启动');
+    assert.equal(bytes(tx.frame,'ra').toString('hex'),'020000000002');
+    assert.equal(tx.warn,ready===null||parseInt(tx.role)<ready);
+    assert.equal(tx.value,['早了 2 ms','可以接收','仍在睡眠','仍在睡眠'][c]);
+  }
+});
+
+test('R-TWT membership, traffic direction, service window and packet deadline are independent',()=>{
+  const beacon=record('rtwt').steps[0].frame;
+  assert.equal(number(beacon,'wakeInfo')>>3&31,1);
+  assert.equal(number(beacon,'trafficFlags'),1);
+  assert.equal(number(beacon,'dlMap'),64);
+  assert.equal(number(beacon,'wakeMin')*256,1024);
+  for(const c of [0,1,2,3]){
+    const [announcement,a,b,down,period,due]=record('rtwt',c).steps;
+    assert.deepEqual(announcement.frame.bytes,beacon.bytes);
+    assert.equal(a.value,'允许加入');
+    assert.equal(b.value,'拒绝加入');
+    assert.equal(bytes(down.frame,'ra')[5],c===2?4:2);
+    assert.equal(number(down.frame,'qos')&15,c===3?0:6);
+    assert.equal(number(down.frame,'fc')>>8&3,2);
+    const [,start,end]=period.role.match(/(\d+)～(\d+)/).map(Number);
+    assert.equal(start>=2000&&end<=3024,c<2);
+    assert.equal(period.value,c<2?'本期计 1 份':'本期计 0 份');
+    assert.equal(due.warn,end>3000);
+    if(c===1)assert.equal(due.value,'迟到 20 μs');
+  }
+});
+
+test('DELBA direction follows the original data source even when the receiver tears down the agreement',()=>{
+  for(const [c,initiator,tid] of [[0,1,0],[1,0,0],[2,1,6]]){
+    const [request,reply,tear,why,kept]=record('addba',c).steps;
+    const frame=tear.frame;
+    assert.equal(number(request.frame,'token'),number(reply.frame,'token'));
+    assert.equal(number(reply.frame,'status'),0);
+    assert.equal(number(reply.frame,'parameters')>>6,64);
+    assert.equal(frame.bytes.length,34);
+    assert.equal(number(frame,'action'),2);
+    assert.equal(field(frame,'token'),undefined);
+    assert.equal(number(frame,'delbaSet'),(tid<<12)|(initiator<<11));
+    assert.equal(number(frame,initiator?'sa':'da'),number(request.frame,'sa'));
+    assert.equal(number(why.frame,'delbaReason'),37);
+    assert.equal(kept.value,'上行保留 TID '+(tid?0:6));
+  }
+});
+
+test('EMLSR matches the addressed MU-RTS and CTS before applying the post-exchange transition delay',()=>{
+  const [cap,mode,initial,swap,ack,recover]=record('emlsr').steps;
+  assert.equal(number(cap.frame,'eml')>>4&7,3);
+  assert.equal(number(mode.frame,'links'),3);
+  assert.equal(bytes(initial.frame,'muCommon')[0]&15,3);
+  assert.equal(number(initial.frame,'muTarget')&4095,3);
+  assert.equal(number(initial.frame,'muTarget')>>13&127,61);
+  const duration=frame=>20+4*Math.ceil((16+frame.bytes.length*8+6)/24);
+  assert.equal(duration(initial.frame),68);
+  assert.equal(duration(ack.frame),44);
+  assert.equal(swap.value,'80 μs 就绪');
+  assert.equal(ack.role,'84～128 μs');
+  assert.equal(number(ack.frame,'duration'),number(initial.frame,'duration')-16-duration(ack.frame));
+  assert.equal(number(ack.frame,'ra'),number(initial.frame,'ta'));
+  assert.equal(field(ack.frame,'ta'),undefined);
+  assert.equal(recover.value,(268+64)+' μs 恢复');
+  const other=record('emlsr',1),missing=record('emlsr',2);
+  assert.equal(number(other.steps[2].frame,'muTarget')&4095,4);
+  assert.equal(other.steps.at(-1).value,'仍在链路 0');
+  assert.equal(missing.steps.at(-1).frame,null);
+  assert.match(missing.result,/无法确认/);
+});
+
+test('NAN discovery stays successful when a paired NDP response explicitly rejects the path',()=>{
+  const [matches,request,response]=record('aware').steps;
+  assert.equal(matches.value,'匹配 2 台');
+  assert.equal(number(request.frame,'publishId'),7);
+  const attr=Buffer.from(response.excerpt.raw.replaceAll(' ',''),'hex');
+  assert.equal(attr[0],0x10);
+  assert.equal(attr.readUInt16LE(1),attr.length-3);
+  assert.equal(attr[3],number(request.frame,'ndpToken'));
+  assert.equal(attr[4]&15,1);
+  assert.equal(attr[4]>>4,2);
+  assert.equal(attr[5],2);
+  assert.deepEqual(attr.subarray(6,12),bytes(request.frame,'ndpInitiator'));
+  assert.equal(attr[12],number(request.frame,'ndpId'));
+  assert.equal(attr[13]&16,0);
+  assert.equal(attr.length,14);
+  for(const c of [0,1,2,3]){
+    const {steps}=record('aware',c);
+    assert.equal(steps.at(-1).value,c===1?'可用 1 条':'可用 0 条');
+    if(c===1||c===3){
+      const accepted=steps[2].frame;
+      assert.equal(number(accepted,'ndpState'),0x11);
+      assert.equal(number(accepted,'sa'),number(request.frame,'da'));
+      for(const k of ['ndpToken','ndpInitiator','ndpId'])assert.deepEqual(bytes(accepted,k),bytes(request.frame,k));
+    }else if(c===2)assert.ok(!steps[2].frame&&!steps[2].excerpt);
+  }
+  assert.deepEqual(Array.from(extraLessons.aware.run(3,1).stats,r=>r[1]),[2,1,0]);
+});
+
+test('P2P negotiation uses complementary tie bits at 8, rejects two 15s and preserves the higher intent rule',()=>{
+  for(const [c,x,y,go] of [[0,17,16,'甲'],[1,16,17,'乙'],[2,30,31,null],[3,24,17,'甲']]){
+    const [request,reply,decision,last]=record('direct',c).steps;
+    assert.equal(number(request.frame,'goIntent'),x);
+    assert.equal(number(reply.frame,'goIntent'),y);
+    assert.equal(number(reply.frame,'sa'),number(request.frame,'da'));
+    assert.equal(number(decision.frame,'goStatus'),go?0:9);
+    for(const msg of [request,reply,last])if(msg.frame)assert.equal(number(msg.frame,'goToken'),5);
+    assert.equal(last.value,go?go+' 当组主':'没有组主');
+    if(go)assert.equal(number(last.frame,'peerSubtype'),2);
+    else assert.equal(last.frame,null);
+  }
+  assert.deepEqual(Array.from(extraLessons.direct.run(3,1).stats,r=>r[1]),[8,8,'甲']);
 });
 
 test('CTS reservations start at the frame end and expire concurrently with physical busy time',()=>{

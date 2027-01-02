@@ -6,6 +6,84 @@ function evidenceField(p,group,key,name,cn,bytes,note,filter='',format='低字�
 function evidenceValue(frame,key){
   return wireNumber(frame.fields.find(f=>f.key===key));
 }
+function deleteAgreement(byOriginator,tid){
+  const p=exchangeHeader(208,exampleAp,!byOriginator,41);
+  p.add('动作','category','Category',[3],'类别 3 为块确认动作。',oneByte);
+  p.add('动作','action','Block Ack Action',[2],'2 为 DELBA。后面直接给出拆除参数和原因，不复用 ADDBA 对话令牌。',oneByte);
+  evidenceField(p,'拆除','delbaSet','DELBA Parameter Set','拆除参数',wireLE((tid<<12)|(+byOriginator<<11),2),
+    'B0～10 保留。B11 指示发送 DELBA 的一方是否为原数据发起方，B12～15 为 TID。','wlan.fixed.delba.param');
+  evidenceField(p,'拆除','delbaReason','Reason Code','拆除原因',[37,0],
+    '37 表示发送方不再使用这项约定。具体会话取决于地址、方向和 TID。','wlan.fixed.reason_code');
+  return p.finish(true);
+}
+function initialMuRts(aid){
+  const p=wireFrame(),g='控制头';
+  p.add(g,'fc','Frame Control',[36,0],'类型 1、子类型 2 为 Trigger，具体用途见后面的公共信息。');
+  p.add(g,'duration','Duration/ID',[200,0],'本例在 MU-RTS 帧尾后再预约 200 μs，包含 CTS 及后续交换。');
+  p.add(g,'ra','Receiver Address',broadcastAddr,'广播地址，具体目标在 User Info 内。',byOrder);
+  p.add(g,'ta','Transmitter Address',targetAp,'本例发起交换的 AP 在链路 1 的地址为 …:03。',byOrder);
+  evidenceField(p,'初始控制','muCommon','Common Info','触发公共信息',[3,0,2,128,2,0,192,127],
+    'B0～3 取 3，为 MU-RTS。B17 要求检查介质，B18～19 取 0，对应 20 MHz。这里请求 CTS，不能套用 Basic Trigger 的上行时长计算。','wlan.trigger.he.common_info');
+  evidenceField(p,'初始控制','muTarget','User Info','目标用户',wireLE(aid+61*2**13,5),
+    'B0～11 给出目标 AID12。RU Allocation 的高七位取 61，在本例的主 20 MHz 回 CTS。其余保留位清零。','wlan.trigger.he.user_info');
+  return p.finish(true);
+}
+// Public Action fragments. Address 3 is the NAN cluster ID or the P2P responder address.
+function peerAction(nan,subtype,reply){
+  const p=wireFrame(),g='MAC 头',group=nan?'数据路径':'组主协商';
+  p.add(g,'fc','Frame Control',[208,0],'管理动作帧。这里展示未加密的教学片段。');
+  p.add(g,'duration','Duration/ID',[44,0],'示例预留 16 μs 帧间隔和 28 μs 确认。');
+  p.add(g,'da','Address 1 · DA',reply?exampleSta:targetAp,'当前接收方的管理地址。',byOrder);
+  p.add(g,'sa','Address 2 · SA',reply?targetAp:exampleSta,'当前发送方的管理地址。',byOrder);
+  p.add(g,'bssid','Address 3 · BSSID',nan?[80,111,154,1,0,1]:targetAp,nan?'示例 NAN 集群标识。':'使用本轮协商响应者乙的设备地址。',byOrder);
+  p.add(g,'seq','Sequence Control',wireLE((40+subtype)*16,2),'高 12 位是帧序号。配对本轮交换要另查对话令牌。');
+  p.add('动作','category','Category',[4],'类别 4 为公共动作。',oneByte);
+  p.add('动作','action','Public Action',[9],'9 为厂商特定公共动作，继续读组织标识和类型。',oneByte);
+  evidenceField(p,group,'peerOui','OUI','组织标识',[80,111,154],'50 6f 9a 为 Wi-Fi 联盟的组织标识。','wlan.tag.oui',byOrder);
+  evidenceField(p,group,'peerKind','OUI Type','公共动作类型',[nan?24:9],nan?'0x18 为 NAN Action。':'0x09 为 P2P 公共动作。','wlan.tag.oui.wfa_subtype',oneByte);
+  evidenceField(p,group,'peerSubtype','Subtype','消息子类型',[subtype],nan?'5 为数据路径请求，6 为响应。':'0 为组主协商请求，1 为响应，2 为确认。',nan?'wifi_nan.action.subtype':'wifi_p2p.public_action.subtype',oneByte);
+  return p;
+}
+function ownerFrame(subtype,intent,tie,status=0){
+  const p=peerAction(false,subtype,subtype===1),g='组主协商';
+  const byte=(key,name,cn,x,note,filter)=>evidenceField(p,g,key,name,cn,[x],note,'wifi_p2p.'+filter,oneByte);
+  byte('goToken','Dialog Token','对话令牌',5,'本轮请求、响应与确认都使用令牌 5。','public_action.dialog_token');
+  const attrs=[];
+  if(subtype)attrs.push([0,'goStatus','Status','协商状态',status,status?'状态 9 表示两端都要求成为组主，本轮失败。':'状态 0 表示这一步成功，仍需检查后续入组。','status']);
+  if(subtype!==2)attrs.push([4,'goIntent','GO Intent','组主意愿',intent*2+tie,
+    'B1～4 取 '+intent+'，B0 裁决位为 '+tie+'。高三位保留。响应的裁决位与请求相反。','go_intent']);
+  evidenceField(p,g,'p2pIe','ID / Length','直连信息元素',[221,4+4*attrs.length],'厂商元素 221，长度含组织标识、类型和各属性。','wlan.tag.number',byOrder);
+  evidenceField(p,g,'p2pVendor','OUI','直连元素组织标识',[80,111,154],'该元素由 Wi-Fi 联盟定义。','wlan.tag.oui',byOrder);
+  evidenceField(p,g,'p2pKind','OUI Type','直连元素类型',[9],'类型 9，后续按 P2P 属性读取。','wlan.tag.vendor.oui.type',oneByte);
+  for(const [id,key,...args] of attrs){
+    byte(key+'Id','Attribute ID','属性编号',id,'编号 '+id+' 代表'+args[1]+'属性。','type');
+    evidenceField(p,g,key+'Length','Length','属性长度',[1,0],'属性长度占两字节，按小端读为 1，只计属性值。','wifi_p2p.length');
+    byte(key,...args);
+  }
+  return p.finish(true);
+}
+// Wireshark 4.6.0 reads both nibbles from the low half when deciding whether
+// to read the responder NDI. Show a rejected response as the exact attribute
+// slice, without padding it with a nonexistent address or relaxing PDML checks.
+function pathAttribute(reply,rejected=false){
+  const tail=!reply?[8,7]:rejected?[0]:[16,2,0,0,0,0,19];
+  return [16,10+tail.length,0,9,reply?(rejected?33:17):0,rejected?2:0,2,0,0,0,0,18,3,...tail];
+}
+function nanPathFrame(reply,bytes){
+  const p=peerAction(true,reply?6:5,reply);
+  const part=(at,n,key,name,cn,note,filter)=>evidenceField(p,'数据路径',key,name,cn,bytes.slice(at,at+n),note,'wifi_nan.'+filter,n===1?oneByte:byOrder);
+  part(0,1,'ndpHead','Attribute ID','数据路径属性','编号 0x10 表示 NDP 属性。','attribute.type');
+  part(1,2,'ndpLength','Length','属性长度','两字节按低字节在前读出属性体长度。','attribute.len');
+  part(3,1,'ndpToken','Dialog Token','对话令牌','令牌 9 配对本轮请求和响应。','dialog_token');
+  part(4,1,'ndpState','Type and Status','消息类型与状态',reply?'低四位 1 表示响应，高四位 1 表示接受。':'低四位 0 表示请求。此时还没有对方的接受结果。','type_status');
+  part(5,1,'ndpReason','Reason Code','原因码','本例未报告失败原因，值为零。','reason_code');
+  part(6,6,'ndpInitiator','Initiator NDI','发起方数据接口','数据接口 …:12 与发起方发现接口 …:02 分开。','ndp.initiator_ndi');
+  part(12,1,'ndpId','NDP ID','数据路径编号','本例路径编号 3，需与发起方数据接口一起核对。','ndp.id');
+  part(13,1,'ndpControl','NDP Control','数据路径控制',reply?'B4 为 1，附响应方数据接口。':'B3 为 1，附服务发布实例编号。','ndp.ctrl');
+  if(reply)part(14,6,'ndpResponder','Responder NDI','响应方数据接口','对端给出 …:13，能否交付仍查路径状态。','ndp.responder.ndi');
+  else part(14,1,'publishId','Publish ID','发布实例编号','选择 …:03 的发布实例 7，未向另一发布者发起请求。','publish_id');
+  return p.finish(true);
+}
 function soundingAnnouncement(token){
   const p=wireFrame(),g='控制头',group='探测名单';
   p.add(g,'fc','Frame Control',[84,0],'类型 1、子类型 5 为 NDP Announcement。具体格式看探测令牌的低两位。');

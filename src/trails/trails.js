@@ -218,11 +218,12 @@ function trailView(id,state) {
       <div class="trail-nav"><button aria-label="上一步" data-trail-move="-1" ${index===0?'disabled':''}>${icon('left',16)}</button>
         <span>${index+1} / ${steps.length}</span>
         <button aria-label="下一步" data-trail-move="1" ${index===steps.length-1?'disabled':''}>${icon('right',16)}</button>
-        ${frame?`<button data-trail-inspect aria-expanded="${!!show}">${show?'收起解析':'报文解析'} · ${frame.bytes.length} B ${icon('down',14)}</button>`:t.calculation?'': `<small>此步无报文字节</small>`}
+        ${frame?`<button data-trail-inspect aria-expanded="${!!show}">${show?'收起解析':'报文解析'} · ${frame.bytes.length} B ${icon('down',14)}</button>`:t.calculation?'': `<small>${a.excerpt?'字段摘录':'此步无报文字节'}</small>`}
       </div>
       <div class="trail-detail" role="status">
         <div class="trail-stamp"><b>${trailRole(a.role)}</b><span>${a.value}</span></div>
         <p>${a.note}</p>
+        ${a.excerpt?`<div class="trail-focus"><span>${icon('field',14)}${wireEscape(a.excerpt.label)}</span><code>${wireEscape(a.excerpt.raw)}</code></div>`:''}
         ${field?`<div class="trail-focus"><span>${icon('field',16)}${wireEscape(decoded.name)}</span>
           <code>${wireEscape(decoded.value)}</code>
           <span class="trail-offset">${fieldPosition(field,frame.bytes.length)}偏移 ${offsetLabel(field)}</span></div>`:''}

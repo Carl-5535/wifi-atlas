@@ -32,6 +32,8 @@ function searchText(value) {
   return value.normalize('NFKC').toLowerCase().replace(/[\s.‑—–_/?？！，、。-]/g,'');
 }
 const searchAliases={
+  wur:['WUR ID','WID','单播唤醒'],rtwt:['R-TWT 成员','受限业务位图'],addba:['DELBA','拆除参数','拆除会话'],
+  emlsr:['MU-RTS','初始控制帧','ICF'],direct:['GO Intent','Tie Breaker','平局裁决位'],aware:['NDP ID','NAN 数据路径','路径被拒'],
   edca:['WMM','EDCAF'],fourway:['EAPOL','EAPOL-Key','4-way handshake'],ft:['FTIE','MDIE','11r'],dot1x:['EAP','EAP Failure','身份响应'],obss:['Non-SRG','发射功率上限'],
   color:['同色异网','BSS Color Information'],sounding:['探测令牌','Sounding Dialog Token'],preamble:['L-SIG LENGTH','信令算时长'],
   bss:['SSID','BSS','网络名称','Service Set Identifier'],neighbor:['11k','邻居清单'],btm:['11v','重关联拒绝'],

@@ -118,6 +118,10 @@ function wireTreeModel(frame) {
 function wireAction(row) {
   const k=localKey(row.f),g=wireOrigin(wireGroup(row.f));
   if(row.next)return row.next;
+  if(g==='拆除')return '用 DELBA 发送者、发起方标志和 TID 找出要释放的那条会话。保留其他方向或队列。';
+  if(g==='初始控制')return '核对本机 AID 和链路，查看主收发资源何时就绪，并查找对应的 CTS。';
+  if(g==='组主协商')return '按令牌匹配协商消息。先排除双方都选 15，再比较意愿和裁决位，最后核对状态。';
+  if(g==='数据路径')return '核对发布实例、对话令牌和数据路径编号，检查对方响应以及后续可用事件。';
   if(g==='过渡入口')return '在另一份信标中核对 BSSID，再看终端向哪个地址发出关联请求。';
   if(g==='缓存状态')return '先核对报告的范围和单位，再汇总已收到的队列量。授权和实际发送需要另外核对。';
   if(g==='业务标记')return '比较 IP 的 DSCP 和 QoS Control 的 TID，区分原标记和实际映射。';

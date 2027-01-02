@@ -113,6 +113,39 @@ for key, sample in samples.items():
         assert [x-16 if x >= 8 else x for x in delta] == [1, 2, 1, 0, -1, -2, -1, 0]*8, key
         continue
     frame = check_mac(body, label == 'HE TB · B' and c == '2')
+    if topic == 'addba' and body[24:26] == bytes([3, 2]):
+        assert len(body) == 34 and body[28:30] == bytes([37, 0]), key
+        param = int.from_bytes(body[26:28], 'little')
+        assert param & 0x7ff == 0 and param >> 12 in (0, 6), key
+        assert (body[15] if param & 0x800 else body[9]) == 2, key
+    if topic == 'emlsr' and body[0] == 0x24:
+        assert body[10:16] == bytes.fromhex('020000000003') and len(body) == 33, key
+        assert body[16] & 15 == 3 and int.from_bytes(body[2:4], 'little') == 200, key
+        user = int.from_bytes(body[24:29], 'little')
+        assert user & 4095 in (3, 4) and (user >> 13) & 127 == 61, key
+    if topic == 'emlsr' and body[0] == 0xc4:
+        assert len(body) == 14 and body[9] == 3 and body[2:4] == bytes([140, 0]), key
+    if topic == 'direct':
+        assert body[24:30] == bytes.fromhex('04 09 50 6f 9a 09') and body[31] == 5, key
+        assert body[32] == 221 and body[33] == len(body)-38, key
+        assert body[34:38] == bytes.fromhex('50 6f 9a 09'), key
+        attrs = {}
+        for pos in range(38, len(body)-4, 4):
+            assert body[pos+1:pos+3] == bytes([1, 0]), key
+            attrs[body[pos]] = body[pos+3]
+        if body[30] in (0, 1):
+            assert attrs[4] >> 1 in (8, 12, 15), key
+        if body[30] in (1, 2):
+            assert attrs[0] in (0, 9), key
+    if topic == 'aware':
+        assert body[24:30] == bytes.fromhex('04 09 50 6f 9a 18'), key
+        attr = body[31:-4]
+        assert attr[0] == 16 and int.from_bytes(attr[1:3], 'little') == len(attr)-3, key
+        assert attr[3] == 9 and attr[6:13] == bytes.fromhex('02 00 00 00 00 12 03'), key
+        if body[30] == 5:
+            assert attr[4] == 0 and attr[13:] == bytes([8, 7]), key
+        else:
+            assert body[30] == 6 and attr[4] == 0x11 and attr[13:] == bytes.fromhex('10 02 00 00 00 00 13'), key
     if frame.type == 1 and frame.subtype == 10:
         assert int.from_bytes(body[2:4], 'little') == 0xc003, key
     if frame.type == 2 and frame.subtype == 12:

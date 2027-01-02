@@ -123,7 +123,7 @@ function decodeWireField(frame,f) {
   }else if(k==='algo'||k==='algorithm'){
     value=({0:'Open System',2:'Fast BSS Transition',3:'SAE',4:'FILS Shared Key without PFS'})[n]||n;
   }else if(k==='action'){
-    const action={0:{4:'Channel Switch Announcement'},30:{0:'HE Compressed Beamforming and CQI'},3:['ADDBA Request','ADDBA Response'],4:{32:'FTM Request',33:'FTM',34:'FILS Discovery'},5:{4:'Neighbor Report Request',5:'Neighbor Report Response'},6:{1:'FT Request',2:'FT Response'},10:{7:'BSS Transition Management Request',8:'BSS Transition Management Response'},22:{6:'TWT Setup'},37:{0:'TID-to-Link Mapping Request',1:'TID-to-Link Mapping Response',6:'EML Operating Mode Notification'}}[get('category')?.octets[0]]?.[b];
+    const action={0:{4:'Channel Switch Announcement'},30:{0:'HE Compressed Beamforming and CQI'},3:['ADDBA Request','ADDBA Response','DELBA'],4:{9:'Vendor Specific',32:'FTM Request',33:'FTM',34:'FILS Discovery'},5:{4:'Neighbor Report Request',5:'Neighbor Report Response'},6:{1:'FT Request',2:'FT Response'},10:{7:'BSS Transition Management Request',8:'BSS Transition Management Response'},22:{6:'TWT Setup'},37:{0:'TID-to-Link Mapping Request',1:'TID-to-Link Mapping Response',6:'EML Operating Mode Notification'}}[get('category')?.octets[0]]?.[b];
     if(action){value=action+' ('+b+')';meaning='本帧执行的动作是 '+action+'。'}
   }else if(family==='CSA'){
     if(k==='count'){
@@ -447,6 +447,28 @@ function decodeWireField(frame,f) {
     if(!wireHeader(f))meaning=f.note;
     next=commit?(down?'检查两份 Commit 的组号和口令标识是否一致，再看双方的 Confirm。':'查看 AP 发回的 Commit，核对组号、标识和发送地址。'):
       down?'本例假设双方核验通过。继续核对关联响应和 EAPOL 四次握手。':'AP 核验来自终端的确认值。再看反方向的 Confirm。';
+  }
+  if(k==='delbaSet'){
+    add('Initiator','原数据发起方',11,1,bit(11),'1 表示发送 DELBA 的是原数据发起方，0 表示原数据接收方。','fixed.delba.param.initiator');
+    add('TID','业务标识',12,4,bit(12,4),'只释放这个方向上对应业务的块确认会话。','fixed.delba.param.tid');
+  }
+  if(k==='muCommon'){
+    add('Trigger Type','触发类型',0,4,b&15,'类型 3 是 MU-RTS，要求符合条件的目标回复 CTS。','trigger.he.trigger_type');
+    add('UL BW','信道宽度',18,2,(a[2]>>2)&3,'编码 0 代表 20 MHz。','trigger.he.ul_bw');
+  }
+  if(k==='muTarget'){
+    add('AID12','目标关联标识',0,12,bit(0,12),'核对本机的关联标识，不能只看广播接收地址。','trigger.he.user_info.aid12');
+    add('RU Allocation','响应频段',13,7,bit(13,7),'本例取 61，在主 20 MHz 上回复 CTS。','trigger.he.ru_allocation');
+  }
+  if(k==='goIntent'){
+    add('Tie Breaker','平局裁决位',0,1,bit(0),'双方都选 8 时，裁决位为 1 的一方成为组主。');
+    parts.at(-1).filter='wifi_p2p.go_intent_tie_breaker';
+  }
+  if(k==='ndpState'){
+    add('Type','消息类型',0,4,bit(0,4),'类型 0 为请求，1 为响应。');
+    parts.at(-1).filter='wifi_nan.ndp.type';
+    add('Status','响应状态',4,4,bit(4,4),'响应中 0 为继续，1 为接受，2 为拒绝。');
+    parts.at(-1).filter='wifi_nan.status';
   }
   if(k==='ndpaToken'){
     add('Variant','公告格式',0,2,bit(0,2),'编码 2 表示 HE，每个 STA Info 占 4 字节。','ndp.token.variant');

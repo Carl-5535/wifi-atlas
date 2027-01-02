@@ -1,6 +1,12 @@
 // Add an independent walkthrough after existing modes. The named conditions
 // and their data stay in this layer. Lab settings and URLs never change.
 const evidenceModes={
+  wur:{name:'核对唤醒时刻',wire:true,build:wakeEvidence},
+  rtwt:{name:'查成员与期限',wire:true,build:membershipEvidence},
+  addba:{name:'按方向拆会话',wire:true,build:teardownEvidence},
+  emlsr:{name:'追踪初始控制',wire:true,build:initialControlEvidence},
+  aware:{name:'查数据路径响应',wire:true,build:awareEvidence},
+  direct:{name:'核对组主裁决',wire:true,build:ownerEvidence},
   cca:{name:'从 CTS 算预约',wire:true,build:reservationEvidence},
   color:{name:'用地址核对颜色',wire:true,build:colorEvidence},
   obss:{name:'核对发射功率',wire:true,build:reusePowerEvidence},
@@ -38,6 +44,136 @@ function lessonTrailBuilder(id,p){
   };
 }
 const nsWifi='https://github.com/nsnam/ns-3-dev-git/blob/4059af204636298c061df368e241941fa3ff97bf/src/wifi/model/';
+function wakeEvidence(c){
+  const assigned=0x12d,bits=c===3?null:c===2?'000100101110':'000100101101';
+  const target=bits===null?null:parseInt(bits,2),arrival=c===1?6:3;
+  const boot=5,match=assigned===target,ready=match?boot:null,canReceive=match&&arrival>=ready;
+  const packet=dataUnit([0],48,false,0,exampleSta,true);
+  const id=x=>'0x'+x.toString(16).padStart(3,'0');
+  return {conditions:['第 3 ms 发数据','第 6 ms 发数据','叫醒别人','漏听唤醒帧'],figure:'从唤醒帧结束到主无线电就绪',
+    scope:'终端 …:02 已进入 WUR 模式。低功耗接收机负责守听，主无线电休眠。以 AP 唤醒帧结束为 0 ms，主无线电启动需 5 ms。',
+    steps:[
+      trailStep('查协商','此前 · WUR Mode Setup','本机 ID '+id(assigned),'AP …:01 给终端 …:02 分配 WUR ID '+assigned+'，双方已确认生效。此处读协商日志，不能把 MAC 地址末字节或关联标识当成 WUR ID。'),
+      bits?{...trailStep('读目标','0 ms · 单播唤醒','目标 '+id(target),
+        '普通 WUR Wake-up 帧包含 12 位 ID，换算为十进制是 '+target+'。'+(match?'与本机相符，开始启动。':'与本机不符，保持休眠。')),
+        excerpt:{label:'WUR ID · 高位在左',raw:bits}}:
+        trailStep('读目标','0 ms · 单播唤醒','未收到','终端没有收到有效唤醒帧，本轮没有启动事件。',null,'',true),
+      trailStep('查启动','主无线电 · 本机日志',match?ready+' ms 才就绪':'未启动',match?'0 + '+boot+' = '+ready+' ms。启动期间，低功耗接收机无法代收普通 Wi-Fi 数据。':'没有本机唤醒事件，就没有本轮就绪时间。'),
+      trailStep('对数据',arrival+' ms · AP 发送',canReceive?'可以接收':match?'早了 '+(ready-arrival)+' ms':'仍在睡眠','这是 AP 发往 …:02 的普通下行数据，序号 '+(evidenceValue(packet,'seq')>>4)+'。'+(canReceive?'发出时主无线电已就绪 '+(arrival-ready)+' ms。':match?'此时离就绪还差 '+(ready-arrival)+' ms，可能错过首发。':'此时主无线电仍在睡眠。'),packet,'ra',!canReceive)],
+    result:canReceive?'已具备接收条件。要确认首发成功，仍要查接收或确认记录。':match?'叫对了终端，数据却早了 '+(ready-arrival)+' ms。应等主无线电就绪后再安排业务。':'本机没有被叫醒，无法接收这次普通数据。',
+    limit:'前两步使用协商与帧头解码摘要，省略短唤醒、组播和完整性校验。报文字节只展示 AP 侧普通数据。5 ms 和提前发送均为教学条件。',
+    refs:{'IEEE Access 2020 · WUR 帧头与单播标识':'https://doi.org/10.1109/ACCESS.2020.3013023'}};
+}
+function membershipEvidence(c){
+  const beacon=lessonPacket('restricted'),id=evidenceValue(beacon,'wakeInfo')>>3&31;
+  const start=2000,end=start+evidenceValue(beacon,'wakeMin')*256,deadline=3000;
+  const members=[{name:'甲',addr:exampleSta,token:7,accept:true},{name:'乙',addr:[2,0,0,0,0,4],token:8,accept:false}];
+  const data=dataUnit([0],52,false,c===3?0:6,c===2?members[1].addr:exampleSta,true);
+  const recipient=members.find(m=>m.addr.every((b,i)=>b===data.bytes[4+i])),tid=evidenceValue(data,'qos')&15;
+  const selected=!!(evidenceValue(beacon,'trafficFlags')&1&&evidenceValue(beacon,'dlMap')&(1<<tid));
+  const eligible=recipient.accept&&selected;
+  const tx=eligible?(c===1?2820:2300):3200,finish=tx+200,inside=tx>=start&&finish<=end;
+  const onTime=finish<=deadline,count=+(eligible&&inside);
+  return {conditions:['甲按时','甲遇到干扰','乙未获准','甲换成 TID 0'],figure:'同一份公告，分开查成员、业务和期限',
+    scope:'本轮 AP 调度日志把服务期起点记为 2000 μs。数据在 1000 μs 入队，要求在 3000 μs 前发完，恰好到点也算按时。',
+    steps:[
+      trailStep('读公告','广播 TWT ID '+id,'下行 TID 6','下行有效位为 1，位图 0x40 选中 TID 6。最短时长 4 × 256 = 1024 μs。本轮按此安排，服务期为 '+start+'～'+end+' μs。',beacon,'dlMap'),
+      ...members.map(m=>trailStep('查'+m.name+'的申请','…:'+frameHex(m.addr[5])+' · 令牌 '+m.token,m.accept?'允许加入':'拒绝加入',
+        '协商记录中，'+m.name+'请求加入广播 TWT ID '+id+'。AP 在相同令牌下返回 '+(m.accept?'Accept TWT，甲成为本期成员。':'Reject TWT，乙仍可正常关联，但不享有该时段。'))),
+      trailStep('对下行','AP → '+recipient.name,'TID '+tid,'Address 1 给出接收者，QoS Control 低四位给出 TID。'+(!recipient.accept?'乙的 TID 符合，成员资格却未获准。':!selected?'甲是成员，但该业务未被下行位图选中。':'甲的成员资格和 TID 都符合。'),data,'qos'),
+      trailStep('对时段','发送 '+tx+'～'+finish+' μs','本期计 '+count+' 份',!eligible?'这份数据在服务期后按普通竞争发送，不计入本期。':(c===1?'邻居占用导致推迟。':'')+'整次发送在服务期内。是否按时还要与业务期限比较。'),
+      trailStep('对期限','截止 '+deadline+' μs',onTime?'提前 '+(deadline-finish)+' μs':'迟到 '+(finish-deadline)+' μs','入队到发完用了 '+finish+' − 1000 = '+(finish-1000)+' μs，业务预算为 2000 μs。',null,'',!onTime)],
+    result:!eligible?'本期只有甲获准使用下行 TID 6。选中的数据未计入本期。':onTime?'甲的这份语音在服务期内发完，也赶上了业务期限。':'仍在服务期内，却比业务期限晚了 20 μs。服务期结束与业务截止是两个时刻。',
+    limit:'成员响应和时刻为合成日志，先前已完成协商。时钟以本轮为原点，未从短目标时刻单独推算 TSF。字节展示信标与一次下行中的一个 MPDU，未模拟整段占空与重传。',
+    refs:{'Wireshark 4.6 · 受限业务位图':dissector+'#L59541-L59559'}};
+}
+function teardownEvidence(c){
+  const request=agreementFrame(4),response=agreementFrame(5),del=deleteAgreement(c!==1,c===2?6:0);
+  const token=evidenceValue(request,'token'),params=evidenceValue(response,'parameters');
+  const tid=params>>2&15,size=params>>6,set=evidenceValue(del,'delbaSet'),origin=!!(set&0x800),released=set>>12;
+  const source=evidenceValue(del,origin?'sa':'da'),up=source===evidenceValue(request,'sa');
+  const kept=[tid,6].filter(x=>!up||x!==released);
+  return {conditions:['终端拆 TID 0','AP 拆 TID 0','改拆 TID 6'],figure:'先对建约方向，再查哪条会话被拆掉',
+    scope:'终端 …:02 向 AP …:01 发数据。此前已建立上行 TID 6，会话表还记录着独立的下行 TID 0。现在为上行 TID 0 建约。',
+    steps:[
+      trailStep('发请求','终端 → AP','令牌 '+token+' · TID '+tid,'ADDBA 请求的参数集 B2～5 指定业务。起始序号 100，立即块确认。',request,'parameters'),
+      trailStep('查回应','AP → 终端','状态 '+evidenceValue(response,'status')+' · '+size+' 帧','ADDBA 响应令牌 '+evidenceValue(response,'token')+'，参数与请求一致。上行 TID 0 现在也有自己的接收窗口。',response,'status'),
+      trailStep('读拆除',origin?'终端 → AP':'AP → 终端','B11 = '+Number(origin)+' · TID '+released,'动作码 2 是 DELBA。B11 为 '+Number(origin)+'，说明发送通知的是原数据'+(origin?'发起方终端。':'接收方 AP。')+'结合两端地址，可知要拆的是'+(up?'上行':'下行')+' TID '+released+'。',del,'delbaSet'),
+      trailStep('查原因','同一份 DELBA','原因 '+evidenceValue(del,'delbaReason'),'25 00 按低字节在前读为 37，表示不再使用这项约定。DELBA 没有 ADDBA 对话令牌，不能靠令牌找会话。',del,'delbaReason'),
+      trailStep('查会话','双方处理后','上行保留 TID '+kept.join('、'),'另一条上行会话仍然有效，反向的下行 TID 0 也没有被释放。')],
+    result:'本例只释放上行 TID '+released+'。上行 TID '+kept[0]+' 和下行 TID 0 仍可按原约定使用块确认。',
+    limit:'仅考虑同一对设备的单 TID 会话。假设通知有效、双方均已处理，省略保护封装和清理缓存的细节。',
+    refs:{'Wireshark 4.6 · DELBA 位段':dissector+'#L46039-L46057','hostap · 原因 37':hostFields+'#274'}};
+}
+const nsDesign='https://github.com/nsnam/ns-3-dev-git/blob/4059af204636298c061df368e241941fa3ff97bf/src/wifi/doc/source/wifi-design.rst';
+function initialControlEvidence(c){
+  const setup=setupLink(false),aid=evidenceValue(setupLink(true),'aid')&0x3fff;
+  const capability=evidenceValue(setup,'eml'),recovery=[0,16,32,64,128,256][capability>>4&7];
+  const notice=linkAction('eml',true,false),rts=initialMuRts(c===1?4:3),target=evidenceValue(rts,'muTarget')&4095;
+  const hit=target===aid,ctsStart=68+16,ctsEnd=ctsStart+44,remaining=evidenceValue(rts,'duration')-16-44;
+  const cts=hit&&c!==2?amendTrail(controlSample('rts',1),{
+    ra:[targetAp,'回应链路 1 发起交换的 AP …:03。CTS 不携带终端的发送地址。'],
+    duration:[wireLE(remaining,2),'原预约减去 16 μs 和 44 μs 的 CTS，剩 '+remaining+' μs。']
+  }):null;
+  const end=268;
+  return {conditions:['链路 1 应答','叫到其他终端','未见 CTS'],figure:'链路先启用，再看谁被叫到、何时能回应',
+    scope:'链路 0、1 已建立，本机 AID '+aid+'。链路 1 上 AP 地址 …:03，终端地址 …:04。以本轮 MU-RTS 开始为 0 μs，主收发资源起初在链路 0。',
+    steps:[
+      trailStep('查能力','此前 · 终端通告','恢复 '+recovery+' μs','EML 能力 B1～3 为 0，本例无需额外填充。B4～6 为 3，约定交换结束后的过渡时延。',setup,'eml'),
+      trailStep('查模式','此前 · AP 通知','链路 0、1','令牌 8 对应此前终端的启用请求。位图低两位都为 1，假设模式已生效。哪条链路先用还要查初始控制帧。',notice,'links'),
+      trailStep('初始控制','链路 1 · 0～68 μs','MU-RTS · AID '+target,'公共信息的触发类型为 3。不能只看广播地址。读 User Info 的低 12 位，'+(hit?'与本机 AID 一致，且本例介质检查通过。':'与本机 AID 不符，本机无需回应。'),rts,'muTarget'),
+      trailStep('查切换','终端 · 主收发资源',hit?'80 μs 就绪':'仍在链路 0',hit?'终端日志记录从 68 μs 开始切换，12 μs 后可在链路 1 回应。切换记录与帧字节分开读取。':'初始控制没有选中本机，继续监听两条链路。'),
+      ...(hit?[cts?trailStep('核对 CTS',ctsStart+'～'+ctsEnd+' μs','回应 …:03','帧尾 68 + SIFS 16 = 84 μs。终端发送日志与 AP 记录吻合。CTS 在 6 Mbps 下占 44 μs，剩余预约 200 − 16 − 44 = '+remaining+' μs。',cts,'ra'):
+        trailStep('查应答','AP · 预期 84 μs','未见 CTS','终端已就绪，但 AP 没有收到对应 CTS。缺少发送记录，无法区分未发与丢失，不能按成功交换推算恢复时刻。',null,'',true)]:[]),
+      ...(cts?[trailStep('恢复监听','交换结束 '+end+' μs',end+recovery+' μs 恢复','后续交换结束时刻取自日志。再留 '+recovery+' μs 过渡，'+end+' + '+recovery+' = '+(end+recovery)+' μs。不能从收到 MU-RTS 或发完 CTS 时开始算。')]:[])],
+    result:!hit?'本机没有参与这轮交换，不扣本机的恢复预算。':!cts?'主收发资源已转到链路 1。仅凭这份记录无法确认整轮成功或何时恢复。':'80 μs 就绪，84 μs 开始回 CTS，332 μs 恢复监听。准备发送和恢复监听用的是两段时间。',
+    limit:'20 MHz，MU-RTS 与 CTS 取 6 Mbps，SIFS 取 16 μs。只选中一台终端，交换起止与实际切换用时均为合成日志。CTS 只有 RA，不能单独识别应答终端。',
+    refs:{'Linux 6.12 · EML 能力':wlanSource+'#L4975-L5018','ns-3.45 · 初始控制与恢复':nsDesign+'#L1232-L1262','CTS 速率与宽度':nsWifi+'he/he-frame-exchange-manager.cc#L1214-L1236'}};
+}
+const nanDissector='https://github.com/wireshark/wireshark/blob/v4.6.0/epan/dissectors/packet-wifi-nan.c';
+function awareEvidence(c){
+  const req=pathAttribute(false),reqFrame=nanPathFrame(false,req);
+  const resp=c===2?null:pathAttribute(true,c===0),status=resp?resp[4]>>4:null;
+  const rejected=status===2,available=status===1&&c===1;
+  const paired=resp&&resp[3]===req[3]&&resp.slice(6,13).every((b,i)=>b===req[6+i]);
+  const response=!resp?trailStep('等响应','…:03 → …:02','未收到','查不到匹配的响应。超时只能说明本机没收到结果，不能把它记成对方拒绝。',null,'',true):
+    rejected?{...trailStep('读拒绝','…:03 → …:02','状态 '+status+' · 原因 '+resp[5],
+      '属性号 10 后的 0b 00 表示属性体长 11 B。令牌 09 后的 21，低四位 1 为响应，高四位 2 为拒绝。下一字节 02 表示资源受限。',null,'',true),
+      excerpt:{label:'NDP 属性 · 十六进制',raw:resp.map(frameHex).join(' ')}}:
+    trailStep('读接受','…:03 → …:02','状态 '+status+' · 接受','类型与状态字节 0x11。响应者给出数据接口 …:13。对方同意后仍要核对数据路径是否已经可用。',nanPathFrame(true,resp),'ndpState');
+  return {conditions:['资源不足被拒','接受并可用','未见响应','接受后待建立'],figure:'匹配两台，只向其中一台申请',
+    scope:'订阅端 …:02 在同一 NAN 集群中找到两台打印设备。本例只跟踪一条 NAN 数据路径（NDP），用管理地址配对消息，用数据接口和编号识别路径。',
+    steps:[
+      trailStep('查匹配','服务发现日志','匹配 2 台','…:03 发布实例 7，…:04 发布实例 8。应用选择前者，匹配成功时还没有文件通道。'),
+      trailStep('核请求','…:02 → …:03','申请 1 条','Publish ID 为 '+evidenceValue(reqFrame,'publishId')+'。对话令牌 '+req[3]+'，发起方数据接口 …:12，NDP ID '+req[12]+'。只向所选发布者申请。',reqFrame,'publishId'),
+      response,
+      ...(resp?[trailStep('对路径','同一对设备',paired?'令牌 9 · 路径 3':'无法配对','回查响应中的对话令牌、发起方数据地址 …:12 与 NDP ID。三项都与请求一致。'+(rejected?'拒绝时不携带响应者的数据接口。':'再查本机的路径可用事件。'))]:[]),
+      trailStep('查可用','本机 · 路径事件','可用 '+Number(available)+' 条',available?'已记录本路径可用，可交给应用。':rejected?'请求已被拒绝。另一台也被发现，但没有自动重试。':'还没有可用事件，当前不能交付文件。')],
+    result:available?'两台匹配，一条请求，一条路径可用。':rejected?'服务发现成功，失败发生在数据路径响应阶段。两台匹配，一条申请，零条可用。':resp?'对端同意，尚未确认路径可用。':'未见应答，无法判断对端是否拒绝。',
+    limit:'仅展示 NDP 属性，省略其他调度和安全属性。'+(rejected?'TShark 4.6.0 会继续读取拒绝响应中不存在的地址，本步直接列出属性片段，未补造地址。':'未模拟实际文件传送。'),
+    refs:{'Wireshark 4.6 · 类型与状态':nanDissector+'#L630-L690','NDP 属性与地址读取':nanDissector+'#L1518-L1561','状态位掩码':nanDissector+'#L2956-L2967'}};
+}
+const p2pDecision='https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/p2p/p2p_go_neg.c';
+const p2pDissector='https://github.com/wireshark/wireshark/blob/v4.6.0/epan/dissectors/packet-wifi-p2p.c';
+function ownerEvidence(c){
+  const a=[8,8,15,12][c],b=c===2?15:8,bit=c===0?1:0;
+  const request=ownerFrame(0,a,bit),response=ownerFrame(1,b,1-bit,a===15&&b===15?9:0);
+  const x=evidenceValue(request,'goIntent'),y=evidenceValue(response,'goIntent');
+  const left=x>>1&15,right=y>>1&15,go=directOwner(left,right,x&1),status=evidenceValue(response,'goStatus');
+  const tie=left===right,failed=status!==0,confirm=failed?null:ownerFrame(2);
+  const read=(who,value)=>who+' 的组主意愿属性值为 0x'+frameHex(value)+'。B1～4 取 '+(value>>1&15)+'，B0 为 '+(value&1)+'。';
+  return {conditions:['双方 8 · 甲为 1','双方 8 · 甲为 0','双方坚持 15','甲 12 对乙 8'],figure:'先比意愿，再检查平局裁决位',
+    scope:'新建 Wi-Fi Direct 组。甲 …:02 发起，乙 …:03 回应。只跟踪对话令牌 5。假设其他协商条件均满足。',
+    steps:[
+      trailStep('查请求','甲 → 乙','意愿 '+left+' · 位 '+(x&1),read('甲',x)+'先按位拆开，不能把整个字节当成意愿。',request,'goIntent'),
+      trailStep('对响应','乙 → 甲','意愿 '+right+' · 位 '+(y&1),read('乙',y)+'响应中的裁决位与请求相反。',response,'goIntent'),
+      trailStep('判角色','响应 · 令牌 '+evidenceValue(response,'goToken'),'状态 '+status,failed?'双方都选 15，状态 9 表示协商失败，裁决位不能打破这个冲突。':tie?'双方意愿都是 8。请求裁决位为 '+(x&1)+'，因此由'+go+'当组主。':'先比意愿，12 高于 8。即使请求裁决位为 0，也是甲当组主。',response,'goStatus',failed),
+      confirm?trailStep('查确认','甲 → 乙',go+' 当组主','确认使用相同令牌，状态为 0。确认由请求者甲发送，无论谁胜出。组主身份由前两帧共同决定。',confirm,'goStatus'):
+        trailStep('查结果','协商终止','没有组主','收到失败响应后停止本轮，不能再补一份成功确认。')],
+    result:failed?'双方都要求当组主，本轮没有建组。':'甲的意愿 '+left+'，乙的意愿 '+right+'。'+go+' 成为组主，'+(go==='甲'?'乙':'甲')+' 仍需完成配置与入组。',
+    limit:'只保留 P2P 公共动作中的相关属性，省略信道、设备能力和安全配置。裁决位为本轮示例值，不表示某台设备永久优先。',
+    refs:{'hostap · 组主判断':p2pDecision+'#21','响应裁决位':p2pDecision+'#1097','双方坚持 15':hostFields+'#1790','Wireshark 4.6 · 属性掩码':p2pDissector+'#L1383-L1388'}};
+}
 function reservationEvidence(c){
   const cts=amendTrail(controlSample('rts',1),{duration:[wireLE(60,2),'从这帧结束起再预约 60 μs。旁听者用自己的接收时间计算到期点。']});
   const duration=evidenceValue(cts,'duration'),end=100,now=c===2?170:120,clear=[140,180,140][c];

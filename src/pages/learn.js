@@ -163,6 +163,7 @@ function prepareProcess(root){
 // A shortcut opens the characteristic frame. Process playback always starts
 // at step 01, and an explicit reader selection takes priority over this map.
 const packetFocus={
+  wur:'ra',rtwt:'dlMap',addba:'delbaSet',aware:'publishId',direct:'goIntent',
   cca:'duration',color:'color',obss:'maxOffset',sounding:'ndpaToken',
   bsr:'bsrControl',pmksa:'cacheId',fils:'algo',gcr:'bitmap',hwmp:'prep_targ_sn',qosmap:'dsByte',smps:'flags',
   fd:'control',upr:'da',ft:'ft',wpa3:'saeGroup',wpa2:'info',dot1x:'code',owe:'group',

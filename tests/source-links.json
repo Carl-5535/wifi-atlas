@@ -1,4 +1,19 @@
 {
+  "https://github.com/nsnam/ns-3-dev-git/blob/4059af204636298c061df368e241941fa3ff97bf/src/wifi/doc/source/wifi-design.rst": {
+    "L1232-L1262": ["MU-RTS Trigger Frame", "main PHY", "transition delay"]
+  },
+  "https://github.com/wireshark/wireshark/blob/v4.6.0/epan/dissectors/packet-wifi-nan.c": {
+    "L630-L690": ["ndp_type_values", "status_type1_values", "Rejected", "RESOURCE_LIMITATION"],
+    "L1518-L1561": ["hf_nan_attr_ndp_type", "bits_status", "hf_nan_attr_ndp_responder_ndi"],
+    "L2956-L2967": ["wifi_nan.reason_code", "wifi_nan.status", "0xF0"]
+  },
+  "https://github.com/wireshark/wireshark/blob/v4.6.0/epan/dissectors/packet-wifi-p2p.c": {
+    "L1383-L1388": ["wifi_p2p.go_intent", "0x1e", "wifi_p2p.go_intent_tie_breaker", "0x01"]
+  },
+  "https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/p2p/p2p_go_neg.c": {
+    "21": ["static int p2p_go_det(u8 own_intent, u8 peer_value)"],
+    "1097": ["!tie_breaker);"]
+  },
   "https://github.com/nsnam/ns-3-dev-git/blob/4059af204636298c061df368e241941fa3ff97bf/src/wifi/model/he/obss-pd-algorithm.cc": {
     "L37-L51": ["DoubleValue(-82.0)", "TxPowerRefSiso", "DoubleValue(21)"],
     "L102-L109": ["txPowerMaxSiso = m_txPowerRefSiso - (m_obssPdLevel - m_obssPdLevelMin)", "phy->ResetCca"]
@@ -10,6 +25,7 @@
     "L256-L268": ["MicroSeconds(4)", "ceil((GetNumberServiceBits() + size * 8.0 + 6.0) / (numDataBitsPerSymbol))"]
   },
   "https://github.com/nsnam/ns-3-dev-git/blob/4059af204636298c061df368e241941fa3ff97bf/src/wifi/model/he/he-frame-exchange-manager.cc": {
+    "L1214-L1236": ["GetCtsModeAfterMuRts", "GetOfdmRate6Mbps", "GetMuRtsRuAllocation()", "MHz_u{20}"],
     "L1877-L1913": ["SendQosNullFramesInTbPpdu", "trigger.IsBsrp()", "header.SetDuration(hdr.GetDuration() - m_phy->GetSifs() - ppduDuration)"]
   },
   "https://android.googlesource.com/platform/external/wpa_supplicant_8/+/2d52b3e57e5fee158a15f26ab9977ce0c62688a4/src/common/common_module_tests.c": {
@@ -85,6 +101,8 @@
     "L428-L464": ["PREP_IE_TARGET_SN", "SN_GT(mpath->sn, orig_sn)"]
   },
   "https://github.com/wireshark/wireshark/blob/v4.6.0/epan/dissectors/packet-ieee80211.c": {
+    "L46039-L46057": ["wlan.fixed.delba.param.initiator", "0x0800", "wlan.fixed.delba.param.tid", "0xf000"],
+    "L59541-L59559": ["wlan.twt.traffic_info.dl_tid_bitmap_valid", "wlan.twt.traffic_info.dl_tid_bitmap"],
     "L43694-L43706": ["wlan.ndp.token.variant", "wlan.ndp.token.number"],
     "L45651-L45654": ["wlan.he.mimo.sounding_dialog_token_num"],
     "L56532-L56564": ["wlan.he_ndp.sta_info.aid11", "wlan.he_ndp.sta_info.ru_end", "wlan.he_ndp.sta_info.feedback_type_and_ng"],
@@ -123,6 +141,8 @@
     "400": ["struct rsn_ftie"]
   },
   "https://android.googlesource.com/platform/external/wpa_supplicant_8/+/88611417f21e6329aadf8f0e300392dd3738e804/src/common/ieee802_11_defs.h": {
+    "274": ["WLAN_REASON_END_TS_BA_DLS 37"],
+    "1790": ["P2P_SC_FAIL_BOTH_GO_INTENT_15 = 9"],
     "54": ["WLAN_FC_STYPE_PROBE_RESP"],
     "95": ["WLAN_AUTH_FT"],
     "109": ["WLAN_CAPABILITY_PRIVACY"],

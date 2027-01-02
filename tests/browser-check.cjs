@@ -219,7 +219,14 @@ async function checkEvidence(page,touch=false){
     ['interference',1,1,3,null,/FCS 失败/],
     ['mru',null,3,1,null,/STA-ID 4 → B 拿 106 \+ 26/],
     ['sounding',2,1,2,'mimo',/返回令牌 11/],
-    ['preamble',1,1,2,null,/6 个符号/]
+    ['preamble',1,1,2,null,/6 个符号/],
+    ['wur',1,0,3,'ra',/还差 2 ms/],
+    ['rtwt',1,1,5,null,/迟到 20 μs/],
+    ['addba',2,1,2,'delbaSet',/B11 = 0/],
+    ['emlsr',2,0,2,'muTarget',/MU-RTS · AID 3/],
+    ['aware',1,0,2,null,/状态 2 · 原因 2/],
+    ['aware',1,1,2,'ndpState',/状态 1 · 接受/],
+    ['direct',1,1,1,'goIntent',/意愿 8 · 位 1/]
   ]){
     await page.goto(url+'#features/'+id);
     await press('[data-readpart=process]');

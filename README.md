@@ -93,7 +93,7 @@ Wi-Fi 8 的 [NPCA](index.html#stories/research/0)、[DSO](index.html#stories/res
 
 [图谱目录](preview/catalog-jump.png)可以跳转到指定主题，或先收起全部再展开一组。点技术页顶部的星标收藏，回到图谱可查看收藏和最近阅读的六项。记录和紧凑列表偏好只保存在本地浏览器，限制存储时仅在当前标签页保留。
 
-113 个技术页都可以先看一个小例子，共有 296 种演示条件和 56 组概念对照。打开 [OFDMA](index.html#features/ofdma)，切换「轮流发」和「同时发」，看三台手机收到各自的消息需要几轮。点「概念对照」可比较 OFDM、OFDMA、MU-MIMO 和 Multi-RU。图下的追问解释少发几轮为什么不保证更快。选择「继续比较」下的问题，可以从同一项技术换到另一个对照。
+113 个技术页都可以先看一个小例子，共有 298 种演示条件和 56 组概念对照。打开 [OFDMA](index.html#features/ofdma)，切换「轮流发」和「同时发」，看三台手机收到各自的消息需要几轮。点「概念对照」可比较 OFDM、OFDMA、MU-MIMO 和 Multi-RU。图下的追问解释少发几轮为什么不保证更快。选择「继续比较」下的问题，可以从同一项技术换到另一个对照。
 
 [消息何时能收到](preview/tim-delivery.png)可以单独改到达时间、DTIM 周期和查单播的时刻。[换站被谁拒绝](preview/btm-roles.png)分清手机拒绝建议和目标拒绝关联。[队列报告](preview/bsr-queue.png)与[三台手机上传](index.html#stories/upload/0-1-2-3-1)共用 1200、600、300 B 这组示例。
 
@@ -198,6 +198,19 @@ RNR 的参数实验对照两个频段的网名和信道提示，信标表区分�
 | [BSS](index.html#features/bss) · [802.11r 快速过渡](index.html#features/ft) | 对照主动和被动扫描、基本速率、双方 MCS 表。接着看[空口与经分布系统的 FT](preview/trail-ft-mobile.png)，分别检查移动域无效和超时回退。 |
 
 示例使用合成字节和教学日志。计时及载荷长度只在各自示例内比较。保留的认证材料、密文和完整性标签是占位值。省略的物理层信令、未收到的帧和没有 MAC 载荷的步骤单独说明。
+
+### 从协商记录查到本次收发
+
+进入技术页点「收发过程」，选择对应的核对示例。完整例帧可展开「报文解析」。只有部分位或属性的步骤会直接显示「字段摘录」。
+
+| 要核对的问题 | 对照方法 |
+| --- | --- |
+| 唤醒目标匹配，为什么还会错过数据？ | [802.11ba](index.html#features/wur) 选「核对唤醒时刻」，对照[单播 WUR ID](preview/trail-wur-mobile.png)和协商记录。保持 5 ms 启动时间，比较第 3 ms 与第 6 ms 首发。 |
+| 在约定时段内发完就能按时吗？ | [R-TWT](index.html#features/rtwt) 选「查成员与期限」。核对甲、乙的加入结果与下行 TID 6，再看[甲遇到干扰](preview/trail-rtwt-member-mobile.png)时，为什么仍在服务期内却迟到 20 μs。 |
+| AP 发出拆除通知，拆的是哪个方向？ | [ADDBA / DELBA](index.html#features/addba) 选「按方向拆会话」。[AP 拆 TID 0](preview/trail-delba.png)时，按发送地址和 B11 还原原数据方向，核对原因 37 与剩余会话。 |
+| 主收发资源何时切到链路 1？ | [EMLSR](index.html#features/emlsr) 选「追踪初始控制」。在 [MU-RTS](preview/trail-emlsr-icf.png) 里找本机 AID，查 CTS 的接收地址，再分开计算切换准备与交换后的恢复时间。 |
+| 找到两台打印设备，为什么仍不能发文件？ | [Wi-Fi Aware](index.html#features/aware) 选「查数据路径响应」。核对一条申请和[资源不足的拒绝响应](preview/trail-aware-mobile.png)。再比较没有回复、已接受但尚未可用。 |
+| 两台意愿都为 8，谁当组主？ | [Wi-Fi Direct](index.html#features/direct) 选「核对组主裁决」。[甲请求位为 0](preview/trail-direct-mobile.png) 时，乙回应 1。反转裁决位看角色变化，再与双方都选 15 对照。 |
 
 ### 从侦听到接收，逐步核对一次发送
 
